@@ -2,13 +2,24 @@ from collections.abc import Generator
 from pathlib import Path
 
 import pytest
+from alembic.config import Config
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from alembic import command
 from app.core.config import Settings
 from app.main import create_app
 
 TEST_JWT_SECRET = "test-only-secret-key-with-at-least-32-chars-0123456789"
+
+
+def run_migrations_head(database_url: str) -> None:
+    backend_dir = Path(__file__).resolve().parent.parent
+    cfg = Config(str(backend_dir / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend_dir / "alembic"))
+    cfg.attributes["database_url"] = database_url
+    cfg.attributes["skip_logging_config"] = True
+    command.upgrade(cfg, "head")
 
 
 @pytest.fixture
@@ -42,4 +53,19 @@ def app(test_settings: Settings) -> Generator[FastAPI, None, None]:
 @pytest.fixture
 def client(app: FastAPI) -> Generator[TestClient, None, None]:
     with TestClient(app, raise_server_exceptions=False) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def migrated_app(test_settings: Settings) -> Generator[FastAPI, None, None]:
+    """FastAPI app backed by an Alembic-migrated temp SQLite database."""
+    run_migrations_head(test_settings.database_url)
+    application = create_app(test_settings)
+    yield application
+    application.state.engine.dispose()
+
+
+@pytest.fixture
+def migrated_client(migrated_app: FastAPI) -> Generator[TestClient, None, None]:
+    with TestClient(migrated_app, raise_server_exceptions=False) as test_client:
         yield test_client
