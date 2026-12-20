@@ -1,0 +1,83 @@
+@import 'tailwindcss';
+
+@theme {
+  /* Obsidian Surfaces (UI_UX.md §4 — Dark-Only v1.0, OD-09) */
+  --color-canvas: #0b0d10;
+  --color-surface: #12161c;
+  --color-surface-elevated: #181e27;
+  --color-surface-hover: #1f2733;
+
+  /* Borders & Hairlines */
+  --color-border-subtle: #1f2631;
+  --color-border-default: #252d3a;
+  --color-border-strong: #364152;
+
+  /* Text Hierarchy (WCAG 2.1 AA >= 4.5:1) */
+  --color-text-primary: #f3f5f8;
+  --color-text-secondary: #9aa6b8;
+  --color-text-muted: #6e7b8f;
+
+  /* Brand & Interactive Accent */
+  --color-accent: #6366f1;
+  --color-accent-hover: #818cf8;
+  --color-accent-soft: rgba(99, 102, 241, 0.14);
+
+  /* Score Band & Semantic Tokens */
+  --color-score-elite: #10b981;
+  --color-score-strong: #38bdf8;
+  --color-score-steady: #f59e0b;
+  --color-score-drift: #f43f5e;
+  --color-score-missing: #475569;
+
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --color-info: #38bdf8;
+
+  /* Typography */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 9999px;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-canvas);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-canvas);
+    color: var(--color-text-primary);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--color-accent-hover);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+.metric-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
