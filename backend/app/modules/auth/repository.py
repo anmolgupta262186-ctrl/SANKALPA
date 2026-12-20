@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, exists, func, or_, select, update
+from sqlalchemy.orm import Session, aliased
 
 from app.modules.auth.models import AuthSession, User
 
@@ -32,6 +32,130 @@ def create_session(db: Session, session_row: AuthSession) -> AuthSession:
 
 def get_session_by_token_hash(db: Session, token_hash: str) -> AuthSession | None:
     return db.scalar(select(AuthSession).where(AuthSession.token_hash == token_hash))
+
+
+def get_active_session_and_user(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    session_id: uuid.UUID,
+    now_utc: datetime,
+) -> tuple[AuthSession, User] | None:
+    """Return (session, user) if the access token's session is active or belongs to an active
+    rotated lineage within the same family.
+
+    - Active session (unrevoked and unexpired): accepted via direct PK lookup.
+    - Rotated session (revoked_reason='rotated', replaced_by_session_id IS NOT NULL):
+      accepted only while at least one unrevoked, unexpired session remains in its family,
+      preserving normal rotation while ensuring logout or reuse detection immediately
+      invalidates every access token in that family.
+    """
+    active_family = aliased(AuthSession)
+    has_active_family_session = exists(
+        select(1).where(
+            active_family.family_id == AuthSession.family_id,
+            active_family.user_id == AuthSession.user_id,
+            active_family.revoked_at_utc.is_(None),
+            active_family.expires_at_utc > now_utc,
+        )
+    )
+    stmt = (
+        select(AuthSession, User)
+        .join(User, User.id == AuthSession.user_id)
+        .where(
+            AuthSession.id == session_id,
+            AuthSession.user_id == user_id,
+            or_(
+                and_(
+                    AuthSession.revoked_at_utc.is_(None),
+                    AuthSession.expires_at_utc > now_utc,
+                ),
+                and_(
+                    AuthSession.revoked_reason == "rotated",
+                    AuthSession.replaced_by_session_id.is_not(None),
+                    has_active_family_session,
+                ),
+            ),
+        )
+    )
+    row = db.execute(stmt).first()
+    if row is None:
+        return None
+    return row[0], row[1]
+
+
+def claim_session_for_rotation(
+    db: Session,
+    *,
+    token_hash: str,
+    revoked_at_utc: datetime,
+) -> bool:
+    """Atomically claim an active, unexpired refresh session for single-use rotation.
+
+    Executing this conditional UPDATE before any SELECT ensures SQLite acquires a
+    RESERVED write lock immediately (avoiding WAL read-to-write lock upgrade errors)
+    and PostgreSQL locks the matching row so only one concurrent refresh can succeed.
+    """
+    result = db.execute(
+        update(AuthSession)
+        .where(
+            AuthSession.token_hash == token_hash,
+            AuthSession.revoked_at_utc.is_(None),
+            AuthSession.expires_at_utc > revoked_at_utc,
+        )
+        .values(
+            revoked_at_utc=revoked_at_utc,
+            revoked_reason="rotated",
+            last_used_at_utc=revoked_at_utc,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    return int(result.rowcount or 0) == 1  # type: ignore[attr-defined]
+
+
+def mark_session_expired_if_active(
+    db: Session,
+    *,
+    session_id: uuid.UUID,
+    revoked_at_utc: datetime,
+) -> bool:
+    result = db.execute(
+        update(AuthSession)
+        .where(
+            AuthSession.id == session_id,
+            AuthSession.revoked_at_utc.is_(None),
+        )
+        .values(
+            revoked_at_utc=revoked_at_utc,
+            revoked_reason="expired",
+            last_used_at_utc=revoked_at_utc,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    return int(result.rowcount or 0) == 1  # type: ignore[attr-defined]
+
+
+def revoke_session_by_token_hash(
+    db: Session,
+    token_hash: str,
+    *,
+    revoked_at_utc: datetime,
+    reason: str,
+) -> bool:
+    result = db.execute(
+        update(AuthSession)
+        .where(
+            AuthSession.token_hash == token_hash,
+            AuthSession.revoked_at_utc.is_(None),
+        )
+        .values(
+            revoked_at_utc=revoked_at_utc,
+            revoked_reason=reason,
+            last_used_at_utc=revoked_at_utc,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    return int(result.rowcount or 0) == 1  # type: ignore[attr-defined]
 
 
 def revoke_session(

@@ -20,6 +20,13 @@ _PASSWORD_HASHER = PasswordHasher(
     salt_len=16,
 )
 
+# Precomputed valid Argon2id hash matching _PASSWORD_HASHER parameters for unknown-email
+# login timing equalization (SEC-L2). Always discarded; never grants authentication.
+_DUMMY_PASSWORD_HASH = (
+    "$argon2id$v=19$m=19456,t=2,p=1$b0jm3/0IdMO8tU4Heh8acg$"
+    "7BaePbUwzJwKCfy5qcDaOz44w/dfuNfaQqAMMdttiMU"
+)
+
 
 def hash_password(plain_password: str) -> str:
     """Hash a plaintext password using OWASP-baseline Argon2id."""
@@ -32,6 +39,11 @@ def verify_password(password_hash: str, plain_password: str) -> bool:
         return _PASSWORD_HASHER.verify(password_hash, plain_password)
     except (VerifyMismatchError, VerificationError, InvalidHashError):
         return False
+
+
+def verify_dummy_password(plain_password: str) -> None:
+    """Run constant-cost Argon2id verification for unknown-email timing protection."""
+    verify_password(_DUMMY_PASSWORD_HASH, plain_password)
 
 
 def needs_password_rehash(password_hash: str) -> bool:

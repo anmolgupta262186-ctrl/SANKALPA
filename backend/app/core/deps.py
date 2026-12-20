@@ -3,13 +3,13 @@ from typing import Annotated
 import jwt
 from fastapi import Depends, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.security import decode_access_token
+from app.modules.auth import service as auth_service
 from app.modules.auth.models import User
 
 CSRF_HEADER_NAME = "X-Requested-With"
@@ -56,12 +56,16 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
-    user = db.scalar(select(User).where(User.id == claims.user_id))
+    user = auth_service.resolve_active_user_for_session(
+        db,
+        user_id=claims.user_id,
+        session_id=claims.session_id,
+    )
     if user is None:
         raise AppError(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            code="UNAUTHORIZED",
-            message="Account not found.",
+            code="INVALID_ACCESS_TOKEN",
+            message="Access token session is invalid, expired, or revoked.",
             headers={"WWW-Authenticate": "Bearer"},
         )
     if not user.is_active:

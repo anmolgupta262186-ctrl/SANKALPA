@@ -13,6 +13,7 @@ from app.core.security import (
     hash_password,
     hash_refresh_token,
     needs_password_rehash,
+    verify_dummy_password,
     verify_password,
 )
 from app.core.timezones import utc_now
@@ -74,6 +75,24 @@ def _issue_session_tokens(
 
 def is_initialized(db: Session) -> bool:
     return repository.count_users(db) > 0
+
+
+def resolve_active_user_for_session(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    session_id: uuid.UUID,
+) -> User | None:
+    """Resolve user only if the access token's session (or rotated family) is still active."""
+    result = repository.get_active_session_and_user(
+        db,
+        user_id=user_id,
+        session_id=session_id,
+        now_utc=utc_now(),
+    )
+    if result is None:
+        return None
+    return result[1]
 
 
 def run_setup(
@@ -147,7 +166,14 @@ def login(
 ) -> tuple[AuthTokenResponse, str]:
     """Authenticate email/password with Argon2id and create a persistent session."""
     user = repository.get_user_by_email(db, payload.email)
-    if user is None or not verify_password(user.password_hash, payload.password):
+    if user is None:
+        verify_dummy_password(payload.password)
+        raise AppError(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            code="INVALID_CREDENTIALS",
+            message="Invalid email or password.",
+        )
+    if not verify_password(user.password_hash, payload.password):
         raise AppError(
             status_code=status.HTTP_401_UNAUTHORIZED,
             code="INVALID_CREDENTIALS",
@@ -185,7 +211,7 @@ def refresh_session(
     user_agent: str | None,
     ip_address: str | None,
 ) -> tuple[AuthTokenResponse, str]:
-    """Rotate a persistent opaque refresh token with reuse detection and expiry checks."""
+    """Atomically rotate a persistent opaque refresh token with reuse detection."""
     if not raw_refresh_token:
         raise AppError(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -194,15 +220,52 @@ def refresh_session(
         )
 
     token_hash = hash_refresh_token(raw_refresh_token)
+    now = utc_now()
+    claimed = repository.claim_session_for_rotation(
+        db,
+        token_hash=token_hash,
+        revoked_at_utc=now,
+    )
+
+    if claimed:
+        session_row = repository.get_session_by_token_hash(db, token_hash)
+        if session_row is None:
+            db.rollback()
+            raise AppError(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                code="INVALID_REFRESH_TOKEN",
+                message="Refresh session is invalid.",
+            )
+        user = repository.get_user_by_id(db, session_row.user_id)
+        if user is None or not user.is_active:
+            session_row.revoked_reason = "admin_revoked"
+            db.commit()
+            raise AppError(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                code="UNAUTHORIZED",
+                message="Account is unavailable.",
+            )
+        token_response, new_session, new_raw_refresh = _issue_session_tokens(
+            db,
+            user,
+            settings,
+            user_agent=user_agent,
+            ip_address=ip_address,
+            family_id=session_row.family_id,
+        )
+        session_row.replaced_by_session_id = new_session.id
+        db.commit()
+        return token_response, new_raw_refresh
+
     session_row = repository.get_session_by_token_hash(db, token_hash)
     if session_row is None:
+        db.rollback()
         raise AppError(
             status_code=status.HTTP_401_UNAUTHORIZED,
             code="INVALID_REFRESH_TOKEN",
             message="Refresh session is invalid.",
         )
 
-    now = utc_now()
     if session_row.revoked_at_utc is not None:
         if (
             session_row.revoked_reason == "rotated"
@@ -226,6 +289,7 @@ def refresh_session(
                 code="REFRESH_TOKEN_REUSE_DETECTED",
                 message="Refresh token reuse detected; session family revoked. Please sign in.",
             )
+        db.rollback()
         raise AppError(
             status_code=status.HTTP_401_UNAUTHORIZED,
             code="INVALID_REFRESH_TOKEN",
@@ -233,7 +297,11 @@ def refresh_session(
         )
 
     if session_row.expires_at_utc <= now:
-        repository.revoke_session(db, session_row, revoked_at_utc=now, reason="expired")
+        repository.mark_session_expired_if_active(
+            db,
+            session_id=session_row.id,
+            revoked_at_utc=now,
+        )
         db.commit()
         raise AppError(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -241,33 +309,12 @@ def refresh_session(
             message="Session expired. Please sign in again.",
         )
 
-    user = repository.get_user_by_id(db, session_row.user_id)
-    if user is None or not user.is_active:
-        repository.revoke_session(db, session_row, revoked_at_utc=now, reason="admin_revoked")
-        db.commit()
-        raise AppError(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            code="UNAUTHORIZED",
-            message="Account is unavailable.",
-        )
-
-    token_response, new_session, new_raw_refresh = _issue_session_tokens(
-        db,
-        user,
-        settings,
-        user_agent=user_agent,
-        ip_address=ip_address,
-        family_id=session_row.family_id,
+    db.rollback()
+    raise AppError(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        code="INVALID_REFRESH_TOKEN",
+        message="Refresh session is invalid.",
     )
-    repository.revoke_session(
-        db,
-        session_row,
-        revoked_at_utc=now,
-        reason="rotated",
-        replaced_by_session_id=new_session.id,
-    )
-    db.commit()
-    return token_response, new_raw_refresh
 
 
 def logout(db: Session, raw_refresh_token: str | None) -> None:
@@ -275,8 +322,12 @@ def logout(db: Session, raw_refresh_token: str | None) -> None:
     if not raw_refresh_token:
         return
     token_hash = hash_refresh_token(raw_refresh_token)
-    session_row = repository.get_session_by_token_hash(db, token_hash)
-    if session_row is None or session_row.revoked_at_utc is not None:
-        return
-    repository.revoke_session(db, session_row, revoked_at_utc=utc_now(), reason="logout")
-    db.commit()
+    if repository.revoke_session_by_token_hash(
+        db,
+        token_hash,
+        revoked_at_utc=utc_now(),
+        reason="logout",
+    ):
+        db.commit()
+    else:
+        db.rollback()

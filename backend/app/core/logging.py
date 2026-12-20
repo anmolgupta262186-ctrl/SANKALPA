@@ -8,11 +8,35 @@ _SENSITIVE_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
         "Bearer [REDACTED]",
     ),
     (
+        re.compile(r'(?i)(["\']?(?:set-cookie|cookie|authorization)["\']?\s*[:=]\s*)"[^"\r\n]*"'),
+        r'\1"[REDACTED]"',
+    ),
+    (
+        re.compile(r"(?i)(['\"]?(?:set-cookie|cookie|authorization)['\"]?\s*[:=]\s*)'[^'\r\n]*'"),
+        r"\1'[REDACTED]'",
+    ),
+    (
+        re.compile(r"(?i)(\bset-cookie\s*:\s*)[^\r\n}'\"]+"),
+        r"\1[REDACTED]",
+    ),
+    (
         re.compile(
-            r"(?i)(authorization|cookie|set-cookie|password|passcode|refresh_token|access_token|secret)"
-            r"(['\"]?\s*[:=]\s*['\"]?)([^'\",\s}]+)"
+            r"(?i)(\b(?:set-cookie|cookie)\s*[:=]\s*)"
+            r"(?:[^\s;,\r\n}'\"]+(?:\s*;\s*[^\s;,\r\n}'\"]+)*)"
         ),
-        r"\1\2[REDACTED]",
+        r"\1[REDACTED]",
+    ),
+    (
+        re.compile(r"(?i)(\bsankalpa_refresh['\"]?\s*[:=]\s*['\"]?)([^'\",\s;}\r\n]+)"),
+        r"\1[REDACTED]",
+    ),
+    (
+        re.compile(
+            r"(?i)(\b(?:authorization|password|passcode|refresh_token|access_token|"
+            r"secret|jwt_secret_key|token_hash)"
+            r"['\"]?\s*[:=]\s*['\"]?)([^'\",\s;}\r\n]+)"
+        ),
+        r"\1[REDACTED]",
     ),
 )
 
@@ -55,12 +79,12 @@ def configure_logging(level: str = "INFO") -> None:
                 existing_handler.addFilter(SensitiveDataFilter())
 
 
-def safe_log_extra(data: dict[str, Any]) -> dict[str, Any]:
-    """Return a shallow dict copy with sensitive keys redacted."""
-    sensitive_keys = {
+_SENSITIVE_KEYS: frozenset[str] = frozenset(
+    {
         "authorization",
         "cookie",
         "set-cookie",
+        "sankalpa_refresh",
         "password",
         "password_hash",
         "passcode",
@@ -72,4 +96,19 @@ def safe_log_extra(data: dict[str, Any]) -> dict[str, Any]:
         "refresh_token",
         "jwt_secret_key",
     }
-    return {k: ("[REDACTED]" if k.lower() in sensitive_keys else v) for k, v in data.items()}
+)
+
+
+def safe_log_extra(data: dict[str, Any]) -> dict[str, Any]:
+    """Return a copy with sensitive keys, nested dicts, and embedded token strings redacted."""
+    sanitized: dict[str, Any] = {}
+    for key, value in data.items():
+        if key.lower() in _SENSITIVE_KEYS:
+            sanitized[key] = "[REDACTED]"
+        elif isinstance(value, dict):
+            sanitized[key] = safe_log_extra(value)
+        elif isinstance(value, str):
+            sanitized[key] = redact_sensitive_text(value)
+        else:
+            sanitized[key] = value
+    return sanitized

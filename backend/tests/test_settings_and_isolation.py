@@ -1,11 +1,17 @@
 import uuid
+from datetime import timedelta
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.security import create_access_token, hash_password
+from app.core.security import (
+    create_access_token,
+    generate_refresh_token,
+    hash_password,
+    hash_refresh_token,
+)
 from app.core.timezones import utc_now
-from app.modules.auth.models import User
+from app.modules.auth.models import AuthSession, User
 from app.modules.settings.defaults import build_default_targets
 from app.modules.settings.models import UserSettings
 
@@ -108,6 +114,7 @@ def test_settings_tenant_isolation_between_users(migrated_client: TestClient) ->
     app_settings = migrated_client.app.state.settings  # type: ignore[attr-defined]
 
     bob_id = uuid.uuid4()
+    bob_session_id = uuid.uuid4()
     now = utc_now()
     with sf() as db:
         bob = User(
@@ -131,10 +138,21 @@ def test_settings_tenant_isolation_between_users(migrated_client: TestClient) ->
             updated_at_utc=now,
             version=1,
         )
-        db.add_all([bob, bob_settings])
+        bob_session = AuthSession(
+            id=bob_session_id,
+            user_id=bob_id,
+            family_id=uuid.uuid4(),
+            token_hash=hash_refresh_token(generate_refresh_token()),
+            created_at_utc=now,
+            last_used_at_utc=now,
+            expires_at_utc=now + timedelta(days=14),
+        )
+        db.add(bob)
+        db.flush()
+        db.add_all([bob_settings, bob_session])
         db.commit()
 
-    bob_token, _ = create_access_token(bob_id, uuid.uuid4(), app_settings)
+    bob_token, _ = create_access_token(bob_id, bob_session_id, app_settings)
 
     alice_resp = migrated_client.get(
         "/api/v1/settings", headers={"Authorization": f"Bearer {alice_token}"}
