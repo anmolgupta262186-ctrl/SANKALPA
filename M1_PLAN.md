@@ -3,7 +3,7 @@
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence System  
 > **Milestone:** **M1 — Project Foundation and Core Application**  
 > **Baseline:** M0 Approved (`master` @ `af0b0e825ce7cf4af3ffb70a5acf8bc62cc6ec4b`, tag `m0-complete`)  
-> **Status:** Approved with Amendments A–E — Executing on `milestone/m1-foundation`  
+> **Status:** Implemented & Verified on `milestone/m1-foundation` — Ready for User Review  
 > **Prepared:** 2026-12-21  
 > **Canonical References:** [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) · [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) · [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md)
 
@@ -213,7 +213,7 @@ All versions below were validated on **2026-12-21** against current PyPI/npm rel
 | `recharts` | `^3.11.3` | Responsive SVG charts (`ChartCard` base wrapper + sample Dashboard sparkline; satisfies `>=2.15`) |
 | `lucide-react` | `^1.94.0` | Clean, tree-shakeable minimal icons matching Obsidian Minimal aesthetic |
 | **Dev:** `vite` | `^8.4.4` | Fast dev server & production bundler (Rolldown); fallback `^7.3.x` documented |
-| **Dev:** `@vitejs/plugin-react` | `^5.0.0` *(or latest Vite 8-compatible)* | React JSX transform & Fast Refresh |
+| **Dev:** `@vitejs/plugin-react` | `^6.0.0` (resolved `6.3.1`) | React JSX transform & Fast Refresh (native Vite 8 support) |
 | **Dev:** `tailwindcss` / `@tailwindcss/vite` | `^4.3.5` | CSS-first Tailwind v4 `@theme` Obsidian tokens; native Vite 8 support (`>=4.2.2`) |
 | **Dev:** `typescript` | `~6.0.0` | Strict TS compiler compatible with `typescript-eslint` without TS 7 Go-API breaks |
 | **Dev:** `vitest` | `^5.1.2` | Fast Vite-native unit & component test runner (supports Vite `6.4`–`8.x`) |

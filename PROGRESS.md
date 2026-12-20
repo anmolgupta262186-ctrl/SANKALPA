@@ -1,7 +1,7 @@
 # PROGRESS.md — SANKALPA Project Status & Decision Log
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence System  
-> **Active Milestone:** **M1 — Project Foundation and Core Application** (`In Progress` on branch `milestone/m1-foundation`)  
+> **Active Milestone:** **M1 — Project Foundation and Core Application** (`Implemented — Ready for Review, Merge & m1-complete Tag`)  
 > **M0 Checkpoint:** `af0b0e825ce7cf4af3ffb70a5acf8bc62cc6ec4b` (tag `m0-complete` on `master`)  
 > **Code Written:** Starting M1 implementation (M0 was strictly documentation & research)  
 > **Last Updated:** 2026-12-21
@@ -13,7 +13,7 @@
 | Milestone | Title | Status | Notes |
 | :---: | :--- | :--- | :--- |
 | **M0** | Research and architecture | **Completed (`m0-complete`)** | Committed at `af0b0e8` and tagged `m0-complete` on `master` |
-| **M1** | Project foundation and core application | **In Progress** | Executing `M1_PLAN.md` with Amendments A–E on `milestone/m1-foundation` |
+| **M1** | Project foundation and core application | **Implemented — Ready for Review** | All Stages 1–6 verified on `milestone/m1-foundation`; awaiting user review before merge & `m1-complete` tag |
 | **M2** | Study, tasks, goals and habits | Not Started | Includes AES-256-GCM Private Vault |
 | **M3** | Finance, nutrition and fitness | Not Started | Exact `Decimal` math, templates, sleep wake-date |
 | **M4** | Scoring engine | Not Started | `SC-01`–`SC-06` approved; editable targets, zero hardcoding |
@@ -112,12 +112,12 @@ Automated read-only verification executed across all 8 documentation files (`git
 ## 7. M1 Implementation Checklist (Branch `milestone/m1-foundation`)
 
 - [x] Create `milestone/m1-foundation` branch from `m0-complete` (`af0b0e8`) and record M0 completion + Amendments A–B in docs (`DATABASE.md`, `ARCHITECTURE.md`, `AGENTS.md`, `PLANS.md`, `PROGRESS.md`, `M1_PLAN.md`).
-- [ ] **Stage 1 — Backend Foundation:** `.gitignore`, `backend/.python-version` (`3.12`), `pyproject.toml`, `uv.lock`, `.env.example`, `app/core/` (config, logging redaction, timezones, error envelope, SQLite WAL/FK + `0o700`/`0o600` permissions, `/api/v1/health`), Stage 1 tests + `ruff` + `mypy --strict`.
-- [ ] **Stage 2 — Database & Migrations:** 5 core SQLAlchemy 2.0 models (`users`, `auth_sessions`, `user_settings`, `daily_records`, `scoring_formula_versions`), Alembic `render_as_batch=True` + `0001_initial_core_tables` with `v1.0.0` seed, upgrade/downgrade/upgrade round-trip test.
-- [ ] **Stage 3 — Authentication & Core Settings API:** Argon2id hashing, HS256 access JWT, persistent `auth_sessions` hashed opaque refresh cookie (rotation, family-wide reuse detection, persistent logout revocation, expiry), `/api/v1/setup/*`, `/api/v1/auth/*`, `/api/v1/settings` (`user_id` isolation, optimistic concurrency), full backend tests + `ruff` + `mypy --strict`.
-- [ ] **Stage 4 — Frontend Foundation:** React 19 + TS ~6.0 + Vite 8 + Tailwind v4 `@theme` Obsidian shell, peer-dependency validation, exact lockfile, reusable UI primitives, `ScoreRing`, Recharts `ChartCard`, responsive navigation for all 11 routes, `Cmd/Ctrl+K`, clearly labelled synthetic Sample Data Dashboard (`/`), route stubs, Stage 4 `Vitest` + lint/typecheck/build.
-- [ ] **Stage 5 — API Integration:** In-memory access token `apiClient` with silent refresh, `AuthProvider`, `/setup` wizard, `/login`, live `/settings`, `scripts/dev.sh`, Stage 5 `Vitest` tests + lint/typecheck/build.
-- [ ] **Stage 6 — Final Verification & Review:** Full backend + frontend suites, live smoke test + RAM measurement + `0o700`/`0o600` permission check, final verification report, stop for user review before merge/`m1-complete` tag.
+- [x] **Stage 1 — Backend Foundation:** `.gitignore`, `backend/.python-version` (`3.12`), `pyproject.toml`, `uv.lock`, `.env.example`, `app/core/` (config, logging redaction, timezones, error envelope, SQLite WAL/FK + `0o700`/`0o600` permissions, `/api/v1/health`), Stage 1 tests + `ruff` + `mypy --strict` (`a4c4db3`).
+- [x] **Stage 2 — Database & Migrations:** 5 core SQLAlchemy 2.0 models (`users`, `auth_sessions`, `user_settings`, `daily_records`, `scoring_formula_versions`), Alembic `render_as_batch=True` + `0001_initial_core_tables` with `v1.0.0` seed, upgrade/downgrade/upgrade round-trip test (`b04c11b`).
+- [x] **Stage 3 — Authentication & Core Settings API:** Argon2id hashing, HS256 access JWT, persistent `auth_sessions` hashed opaque refresh cookie (rotation, family-wide reuse detection, persistent logout revocation, expiry), `/api/v1/setup/*`, `/api/v1/auth/*`, `/api/v1/settings` (`user_id` isolation, optimistic concurrency), full backend tests (`20/20`) + `ruff` + `mypy --strict` (`e2263bb`).
+- [x] **Stage 4 — Frontend Foundation:** React 19.3.1 + TS 6.0.3 + Vite 8.4.4 + Tailwind v4.3.5 `@theme` Obsidian shell, strict peer-dep check (0 errors, 0 vulnerabilities), `package-lock.json`, reusable UI primitives, `ScoreRing`, Recharts 3.11.3 `ChartCard`, responsive navigation for all 11 routes, `Cmd/Ctrl+K`, clearly labelled synthetic Sample Data Dashboard (`/`), route stubs, Stage 4 `Vitest` (`5/5`) + lint/typecheck/build (`b2886e9`).
+- [x] **Stage 5 — API Integration:** In-memory access token `apiClient` with silent refresh, `AuthProvider`, `/setup` wizard, `/login`, live `/settings`, `scripts/dev.sh`, Stage 5 `Vitest` (`9/9`) + lint/typecheck/build (`c718c86`).
+- [x] **Stage 6 — Final Verification & Review:** Full backend (`20/20 pytest`, `ruff`, `mypy --strict`), full frontend (`9/9 Vitest`, `eslint`, `prettier`, `tsc --noEmit`, `vite build`), live smoke test (`WAL`, `FK=1`, `0o700`/`0o600`, rotation/reuse/logout), RSS memory **`125.9 MiB`** (`<= 500 MiB` budget). Ready for user review before merge & `m1-complete` tag.
 
 ## 8. Next Steps
 
