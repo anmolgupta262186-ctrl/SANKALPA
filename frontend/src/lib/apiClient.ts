@@ -2,6 +2,7 @@ import { ApiError } from './errors';
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1';
 const CSRF_HEADER_VALUE = 'sankalpa-web';
+const REFRESH_LOCK_NAME = 'sankalpa_auth_refresh';
 
 export interface HealthResponse {
   status: string;
@@ -181,25 +182,52 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
   });
 }
 
+async function executeRefreshFetch(): Promise<AuthTokenResponse | null> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'X-Requested-With': CSRF_HEADER_VALUE,
+      },
+    });
+    if (!response.ok) {
+      setAccessToken(null);
+      return null;
+    }
+    const data = (await response.json()) as AuthTokenResponse;
+    setAccessToken(data.access_token);
+    return data;
+  } catch {
+    setAccessToken(null);
+    return null;
+  }
+}
+
+async function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && typeof navigator.locks?.request === 'function') {
+    let result!: T;
+    try {
+      await navigator.locks.request(REFRESH_LOCK_NAME, async () => {
+        result = await task();
+      });
+      return result;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'SecurityError') {
+        return task();
+      }
+      throw err;
+    }
+  }
+  return task();
+}
+
 async function performSilentRefresh(): Promise<AuthTokenResponse | null> {
   if (refreshInFlight) return refreshInFlight;
 
   refreshInFlight = (async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'X-Requested-With': CSRF_HEADER_VALUE,
-        },
-      });
-      if (!response.ok) {
-        setAccessToken(null);
-        return null;
-      }
-      const data = (await response.json()) as AuthTokenResponse;
-      setAccessToken(data.access_token);
-      return data;
+      return await withRefreshLock(executeRefreshFetch);
     } catch {
       setAccessToken(null);
       return null;
@@ -219,8 +247,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (body !== undefined) {
     headers.set('Content-Type', 'application/json');
   }
-  if (!skipAuth && inMemoryAccessToken) {
-    headers.set('Authorization', `Bearer ${inMemoryAccessToken}`);
+  const tokenUsed = !skipAuth ? inMemoryAccessToken : null;
+  if (tokenUsed) {
+    headers.set('Authorization', `Bearer ${tokenUsed}`);
   }
 
   let response: Response;
@@ -240,6 +269,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 
   if (response.status === 401 && !skipAuth && !skipRefresh) {
+    if (inMemoryAccessToken && inMemoryAccessToken !== tokenUsed) {
+      return request<T>(path, { ...options, skipRefresh: true });
+    }
     const refreshed = await performSilentRefresh();
     if (refreshed) {
       return request<T>(path, { ...options, skipRefresh: true });
