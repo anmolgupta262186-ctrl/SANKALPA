@@ -37,30 +37,31 @@ flowchart LR
 ---
 
 ### M0: Research and Architecture
-- **Status:** Finalized — Ready for Review, Commit & Tag (`m0-complete`)
-- **Scope:** Technical feasibility validation (Android, Web, Backend, Sync, Security), competitor & market analysis, complete product requirements (`M01`–`M10`), modular monolith architecture, 26-table relational schema, scoring methodology (`v1.0.0`), UI/UX design system, and milestone roadmap. Strictly **zero** application code.
+- **Status:** Completed (`af0b0e8`, tag `m0-complete`)
+- **Scope:** Technical feasibility validation (Android, Web, Backend, Sync, Security), competitor & market analysis, complete product requirements (`M01`–`M10`), modular monolith architecture, 26-table baseline relational schema (expanded to 27 tables with `auth_sessions` in M1), scoring methodology (`v1.0.0`), UI/UX design system, and milestone roadmap. Strictly **zero** application code.
 - **Dependencies:** None (all 9 decisions `OD-01`–`OD-09` approved on `2026-12-21`).
 - **Deliverables:** All 8 root documentation files (`AGENTS.md`, `SPEC.md`, `ARCHITECTURE.md`, `DATABASE.md`, `SCORING.md`, `UI_UX.md`, `PLANS.md`, `PROGRESS.md`).
 - **Acceptance Criteria:** All 10 M0 criteria verified; cross-document consistency, Mermaid, and link audit passed; all decisions `OD-01`–`OD-09` resolved and recorded.
-- **Testing Requirements:** Cross-document consistency check (modules, category keys, `data_status`, 26 tables, 11 routes, milestones, decisions, Mermaid syntax, internal links).
-- **Git Checkpoint:** Review finalized diff (`git status`), await user approval to create initial commit & tag `m0-complete`.
+- **Testing Requirements:** Cross-document consistency check (modules, category keys, `data_status`, 26 baseline tables, 11 routes, milestones, decisions, Mermaid syntax, internal links).
+- **Git Checkpoint:** Committed at `af0b0e825ce7cf4af3ffb70a5acf8bc62cc6ec4b` and tagged `m0-complete`.
 
 ---
 
 ### M1: Project Foundation and Core Application
-- **Scope:** Scaffold `backend/` (FastAPI, SQLAlchemy 2.0, Alembic with `render_as_batch=True`, SQLite WAL + pragmas, `users`, `user_settings`, `daily_records`, `scoring_formula_versions` seed) and `frontend/` (React 19, TypeScript strict, Vite, Tailwind CSS v4 `@theme` Obsidian tokens, Recharts base wrapper, collapsible sidebar shell with all 11 routes stubbed cleanly, `Cmd/Ctrl+K` shell, mobile bottom nav). First-run setup wizard, Argon2id auth, JWT + `HttpOnly` refresh cookie, and Settings base page (`/settings`).
-- **Dependencies:** `M0` finalized and user authorization to start `M1` (`OD-01` Python `3.12` pinned, `OD-02` LUKS + AES-256-GCM posture, and `OD-09` Dark-only Obsidian UI locked).
+- **Status:** In Progress (Branch `milestone/m1-foundation`)
+- **Scope:** Scaffold `backend/` (FastAPI, SQLAlchemy 2.0 LTS, Alembic with `render_as_batch=True`, SQLite WAL + pragmas + owner-only `0o700`/`0o600` permissions, 5 core tables: `users`, `auth_sessions`, `user_settings`, `daily_records`, `scoring_formula_versions` + `v1.0.0` seed) and `frontend/` (React 19, TypeScript strict, Vite, Tailwind CSS v4 `@theme` Obsidian tokens, Recharts base wrapper, collapsible sidebar shell with all 11 routes stubbed cleanly, `Cmd/Ctrl+K` shell, mobile bottom nav). First-run setup wizard, Argon2id auth, JWT access token + persistent server-side `auth_sessions` hashed opaque `HttpOnly` refresh cookie (rotation, persistent logout revocation, expiry, family-wide reuse detection), sample-data Dashboard placeholder (`/`), and live Settings base page (`/settings`). Private Vault and other 9 modules remain strictly out of M1 scope.
+- **Dependencies:** `M0` completed (`m0-complete`), `M1_PLAN.md` approved with Amendments A–E (`OD-01` Python `3.12` pinned, `OD-02` / `R-06` disk-security amendment, and `OD-09` Dark-only Obsidian UI locked).
 - **Deliverables:**
-  - Runnable backend (`uvicorn app.main:app` on `127.0.0.1`) with `/api/v1/health`, `/api/v1/setup`, `/api/v1/auth/*`, `/api/v1/settings`.
-  - Runnable frontend (`npm run dev` / `npm run build`) with complete dark shell, responsive navigation, and `/` Command Centre skeleton.
-  - Initial Alembic migration creating core tables + `scripts/dev.sh` local runner.
+  - Runnable backend (`uvicorn app.main:create_app --factory` on `127.0.0.1`) with `/api/v1/health`, `/api/v1/setup/*`, `/api/v1/auth/*`, `/api/v1/settings`.
+  - Runnable frontend (`npm run dev` / `npm run build`) with complete dark shell, responsive navigation, `/` sample-data Command Centre skeleton, and live `/settings`.
+  - Initial Alembic migration creating 5 core tables + `scripts/dev.sh` local runner.
 - **Acceptance Criteria:**
   - Fresh SQLite DB migrates cleanly via `alembic upgrade head` (and `downgrade base` round-trips).
-  - Setup wizard creates primary user with Argon2id hash; login/refresh/logout flow works; unauthenticated `/api/v1/settings` returns `401`.
-  - `PRAGMA foreign_keys` verified `1` and `PRAGMA journal_mode` verified `wal` on every session.
-  - Zero TypeScript, Ruff, or mypy errors.
-- **Testing Requirements:** `pytest` auth, tenant scoping, pragma verification, and migration round-trip tests; `Vitest` shell & auth form tests.
-- **Git Checkpoint:** Branch `milestone/m1-foundation` → review → tag `m1-complete`.
+  - Setup wizard creates primary user with Argon2id hash; login, persistent rotating refresh, reuse detection, expiry, and persistent logout work; unauthenticated `/api/v1/settings` returns `401`.
+  - `PRAGMA foreign_keys` verified `1`, `PRAGMA journal_mode` verified `wal`, and owner-only permissions (`0o700`/`0o600`) verified on file-backed SQLite paths.
+  - Zero TypeScript, ESLint, Prettier, Ruff, or mypy errors.
+- **Testing Requirements:** `pytest` auth (incl. rotation, reuse detection, persistent logout, expiry), tenant scoping, pragma & file-permission verification, error envelope, and migration round-trip tests; `Vitest` shell, auth flow, sample dashboard, and settings tests.
+- **Git Checkpoint:** Branch `milestone/m1-foundation` → review → merge → tag `m1-complete`.
 
 ---
 
@@ -153,7 +154,7 @@ flowchart LR
 - **Deliverables:** `scripts/backup.py`, `scripts/restore.py`, `scripts/export_pg.py`, Playwright E2E suite, PostgreSQL verification report, security checklist, `v1.0.0` release notes.
 - **Acceptance Criteria:**
   - Restoring a live WAL backup into a fresh directory passes `PRAGMA quick_check` and matches source row counts.
-  - PostgreSQL 16+ dry-run migrates all 26 tables and preserves UUIDs, Decimals, and score checksums.
+  - PostgreSQL 16+ dry-run migrates all 27 tables and preserves UUIDs, Decimals, and score checksums.
   - All `pytest`, `Vitest`, `Playwright`, Android JUnit, `ruff`, `mypy`, and `tsc` suites pass green.
   - Measured runtime RAM `<= 500 MiB` on Ubuntu host.
   - Zero high/critical security findings.
@@ -171,7 +172,7 @@ flowchart LR
 | **R-03** | Technical | Host `Python 3.14.4` wheel gaps for C extensions *(mitigated by `OD-01`)* | Low | Low | Pin Python `3.12` venv via `uv`/`pyenv` during M1 setup |
 | **R-04** | Technical | SQLite WAL file corruption from naive file copy backups | Medium | High | Strictly mandate `sqlite3.Connection.backup()` + `PRAGMA quick_check` in scripts and app UI; documented in `AGENTS.md` |
 | **R-05** | Technical | **Tailscale HTTPS** setup/cert renewal or MagicDNS friction between Ubuntu laptop and Android phone (`OD-03`) | Medium | Low | Document step-by-step `tailscale serve` / cert setup in M6–M7; queue offline gracefully in Room if laptop is asleep or unreachable |
-| **R-06** | Technical / Security | Forgotten Private Vault passcode = permanently unrecoverable entries; non-vault SQLite tables rely on Ubuntu **LUKS** actually being enabled (`OD-02`) | Low | High | Verify LUKS status during M1 host checklist; display explicit Vault recovery warning; offer optional user-stored export inside Vault |
+| **R-06** | Technical / Security | Host Ubuntu root (`/dev/nvme0n1p7`) is currently unencrypted `ext4` (no LUKS); forgotten Vault passcode = permanently unrecoverable entries | Observed / Medium | High | Preserve Ubuntu installation (no in-place LUKS conversion). Apply owner-only `chmod 700/600` to `backend/data/` & DB files (**OS access control only, NOT encryption at rest**). Keep Private Vault out of M1; evaluate **`gocryptfs`** or equivalent user-space encrypted storage before M2 Private Vault. Never store sensitive personal records in plaintext; display explicit Vault recovery warning in M2 |
 | **R-07** | Product | Scoring calibration drift or sparse-day score gaming | Medium | Medium | Require `>= 5/10` active categories (`normalize_active`), show coverage % + `partial` badge, grant 1 streak grace token per 7 days, tune via versioned `v1.1.0` after 2–4 weeks of real use |
 | **R-08** | Product | Scope creep across 10 modules delaying daily usability | High | Medium | Enforce strict M0–M8 gates; defer Future (v1.1+) items (Health Connect, SM-2, Linux window tracker, light theme, Play Store) |
 | **R-09** | Technical | Android 13+ sideloaded APK **Restricted Settings** block on first install (`OD-04`) | Medium | Low | Include clear one-time "Allow restricted settings" walkthrough inside companion onboarding screen |

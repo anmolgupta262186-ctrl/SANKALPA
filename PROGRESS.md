@@ -1,9 +1,9 @@
 # PROGRESS.md — SANKALPA Project Status & Decision Log
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence System  
-> **Active Milestone:** **M0 — Research & Architecture** (`Finalized — Ready for Commit/Tag & M1 Authorization`)  
-> **Code Written:** `None` (strictly documentation & research only per M0 rules)  
-> **Git Commits Made:** `0` (awaiting user review & approval to commit/tag `m0-complete`)  
+> **Active Milestone:** **M1 — Project Foundation and Core Application** (`In Progress` on branch `milestone/m1-foundation`)  
+> **M0 Checkpoint:** `af0b0e825ce7cf4af3ffb70a5acf8bc62cc6ec4b` (tag `m0-complete` on `master`)  
+> **Code Written:** Starting M1 implementation (M0 was strictly documentation & research)  
 > **Last Updated:** 2026-12-21
 
 ---
@@ -12,8 +12,8 @@
 
 | Milestone | Title | Status | Notes |
 | :---: | :--- | :--- | :--- |
-| **M0** | Research and architecture | **Finalized — Ready for Commit/Tag** | All 8 docs finalized with `OD-01`–`OD-09` approved & re-audited on 2026-12-21 |
-| **M1** | Project foundation and core application | Ready (Awaiting Go-Ahead) | Blocked only on user review/approval of M0 commit & M1 start |
+| **M0** | Research and architecture | **Completed (`m0-complete`)** | Committed at `af0b0e8` and tagged `m0-complete` on `master` |
+| **M1** | Project foundation and core application | **In Progress** | Executing `M1_PLAN.md` with Amendments A–E on `milestone/m1-foundation` |
 | **M2** | Study, tasks, goals and habits | Not Started | Includes AES-256-GCM Private Vault |
 | **M3** | Finance, nutrition and fitness | Not Started | Exact `Decimal` math, templates, sleep wake-date |
 | **M4** | Scoring engine | Not Started | `SC-01`–`SC-06` approved; editable targets, zero hardcoding |
@@ -62,6 +62,8 @@
 | **AD-06** | Separate Daily Performance Score, Work Accuracy, and 14d Consistency | Prevents confusing raw effort hours with output quality or stability |
 | **AD-07** | Mandatory `sqlite3.Connection.backup()` + `PRAGMA quick_check` | Prevents WAL-mode corruption from naive file copies |
 | **AD-08** | Tailwind CSS v4 CSS-first `@theme` tokens (dark-first Obsidian) | Simplifies config, ensures WCAG 2.1 AA contrast, keeps light theme easy later |
+| **AD-09** | Persistent `auth_sessions` table (27th table, Amendment B) | Stores SHA-256 digests of opaque refresh tokens for single-use rotation, persistent logout revocation, expiration, and family-wide reuse detection without relying on volatile memory |
+| **AD-10** | `R-06` disk security policy (Amendment A) | Host `/dev/nvme0n1p7` is unencrypted `ext4` (preserved; no in-place LUKS conversion). Apply owner-only `0o700`/`0o600` permissions (OS access control only, NOT encryption at rest). Evaluate `gocryptfs`/equivalent before M2 Private Vault; Private Vault stays out of M1; zero plaintext sensitive personal records |
 
 ---
 
@@ -107,8 +109,18 @@ Automated read-only verification executed across all 8 documentation files (`git
 
 ---
 
-## 7. Next Steps
+## 7. M1 Implementation Checklist (Branch `milestone/m1-foundation`)
 
-1. Review the finalized M0 diff summary and confirm all updates match your expectations.
-2. Upon your approval, create the initial Git commit (`docs(m0): finalize M0 research, product, architecture, and roadmap specs`) and tag `m0-complete`.
-3. Authorize starting **`M1: Project Foundation and Core Application`**.
+- [x] Create `milestone/m1-foundation` branch from `m0-complete` (`af0b0e8`) and record M0 completion + Amendments A–B in docs (`DATABASE.md`, `ARCHITECTURE.md`, `AGENTS.md`, `PLANS.md`, `PROGRESS.md`, `M1_PLAN.md`).
+- [ ] **Stage 1 — Backend Foundation:** `.gitignore`, `backend/.python-version` (`3.12`), `pyproject.toml`, `uv.lock`, `.env.example`, `app/core/` (config, logging redaction, timezones, error envelope, SQLite WAL/FK + `0o700`/`0o600` permissions, `/api/v1/health`), Stage 1 tests + `ruff` + `mypy --strict`.
+- [ ] **Stage 2 — Database & Migrations:** 5 core SQLAlchemy 2.0 models (`users`, `auth_sessions`, `user_settings`, `daily_records`, `scoring_formula_versions`), Alembic `render_as_batch=True` + `0001_initial_core_tables` with `v1.0.0` seed, upgrade/downgrade/upgrade round-trip test.
+- [ ] **Stage 3 — Authentication & Core Settings API:** Argon2id hashing, HS256 access JWT, persistent `auth_sessions` hashed opaque refresh cookie (rotation, family-wide reuse detection, persistent logout revocation, expiry), `/api/v1/setup/*`, `/api/v1/auth/*`, `/api/v1/settings` (`user_id` isolation, optimistic concurrency), full backend tests + `ruff` + `mypy --strict`.
+- [ ] **Stage 4 — Frontend Foundation:** React 19 + TS ~6.0 + Vite 8 + Tailwind v4 `@theme` Obsidian shell, peer-dependency validation, exact lockfile, reusable UI primitives, `ScoreRing`, Recharts `ChartCard`, responsive navigation for all 11 routes, `Cmd/Ctrl+K`, clearly labelled synthetic Sample Data Dashboard (`/`), route stubs, Stage 4 `Vitest` + lint/typecheck/build.
+- [ ] **Stage 5 — API Integration:** In-memory access token `apiClient` with silent refresh, `AuthProvider`, `/setup` wizard, `/login`, live `/settings`, `scripts/dev.sh`, Stage 5 `Vitest` tests + lint/typecheck/build.
+- [ ] **Stage 6 — Final Verification & Review:** Full backend + frontend suites, live smoke test + RAM measurement + `0o700`/`0o600` permission check, final verification report, stop for user review before merge/`m1-complete` tag.
+
+## 8. Next Steps
+
+1. Complete M1 Stages 1–6 on `milestone/m1-foundation` with Git checkpoints after each stage.
+2. Evaluate `gocryptfs` or equivalent user-space encrypted storage before starting M2 Private Vault.
+3. Present final M1 verification report and await user review before merging to `master` and tagging `m1-complete`.

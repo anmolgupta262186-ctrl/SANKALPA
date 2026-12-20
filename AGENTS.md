@@ -1,7 +1,7 @@
 # AGENTS.md — SANKALPA Engineering & Collaboration Rules
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence System  
-> **Current Milestone:** M0 — Finalized (Ready for Review, Commit/Tag & M1 Authorization)  
+> **Current Milestone:** M1 — Project Foundation and Core Application (In Progress on `milestone/m1-foundation`; M0 completed at `af0b0e8`, tag `m0-complete`)  
 > **Last Updated:** 2026-12-21
 
 This file governs how human developers and AI coding agents (including OpenAI Codex and Antigravity) collaborate on SANKALPA. Read this file before planning, writing, reviewing, or committing any change.
@@ -27,7 +27,7 @@ All eight root documents are the single source of truth and must remain mutually
 | [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) | Engineering rules, tooling, security, testing, Git workflow |
 | [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) | Product requirements (`M01`–`M10`), competitor research, NFRs |
 | [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) | Technical feasibility, system diagrams, APIs, sync, offline, security |
-| [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) | Normalized 26-table schema, ER diagram, vault isolation, migrations |
+| [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) | Normalized 27-table schema, ER diagram, `auth_sessions`, vault isolation, migrations |
 | [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) | Formula `v1.0.0`, 10 category rubrics, anti-double-counting, gamification |
 | [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) | Design tokens, navigation (`11` routes), layouts, accessibility |
 | [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) | Milestone roadmap (`M0`–`M8`), acceptance criteria, risk register |
@@ -142,7 +142,7 @@ SANKALPA/
 ## 6. Security & Privacy Engineering Rules
 
 1. **Passwords & Vault Passcode:** Hash with **Argon2id** (`argon2-cffi`) at or above OWASP baseline (`memory_cost=19456` KiB, `time_cost=2`, `parallelism=1`). Never use MD5, SHA-1, SHA-256 without KDF, or plain `bcrypt` for new code.
-2. **Private Vault Encryption & At-Rest Posture (`OD-02`):** Protect the local SQLite database at rest with **Ubuntu LUKS full-disk encryption** (no `sqlcipher3` in v1.0) and encrypt Private Vault payloads at the application layer with **AES-256-GCM** (`cryptography.hazmat.primitives.ciphers.aead.AESGCM`). Generate a fresh 12-byte random nonce (`os.urandom(12)`) per write and bind Associated Authenticated Data (`user_id` + `entry_id`). Never reuse a nonce with the same key.
+2. **Private Vault Encryption & At-Rest Posture (`OD-02` / `R-06` M1 Amendment):** The current Ubuntu host root partition (`/dev/nvme0n1p7`) is unencrypted `ext4`; preserve the existing installation (no in-place LUKS conversion). Apply owner-only filesystem permissions (`0o700` on `backend/data/`, `0o600` on SQLite files) while clearly distinguishing OS permissions from actual encryption at rest. Evaluate `gocryptfs` or equivalent user-space encrypted storage **before** implementing the Private Vault (kept out of M1). Do not store sensitive personal records in plaintext. When implemented in M2, Private Vault payloads use application-layer **AES-256-GCM** (`cryptography.hazmat.primitives.ciphers.aead.AESGCM`) with a fresh 12-byte random nonce (`os.urandom(12)`) per write and Associated Authenticated Data (`user_id` + `entry_id`). Never reuse a nonce with the same key.
 3. **Zero Secrets in Repo or Logs:** Never commit `.env` files, private keys, JWT secrets, device tokens, SQLite databases, backups, or decrypted vault samples. Redact sensitive fields and `Authorization` headers in all structured logs.
 4. **Tenant Isolation:** Every domain table (except `users` and `scoring_formula_versions`) carries a non-null `user_id` FK. Every repository query MUST include `.where(Model.user_id == current_user_id)`.
 5. **Parameterized Queries Only:** Use SQLAlchemy bound parameters exclusively; never interpolate user input into SQL strings.

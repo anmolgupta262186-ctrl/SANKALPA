@@ -246,7 +246,7 @@ sequenceDiagram
 
 | Module / Layer | Owns Tables (Write) | Allowed Read Dependencies | Prohibited Access |
 | :--- | :--- | :--- | :--- |
-| `auth` | `users`, `user_settings` (auth/vault metadata) | None | Must never expose password hashes or salts |
+| `auth` | `users`, `auth_sessions`, `user_settings` (auth/vault metadata) | None | Must never expose password hashes, refresh token hashes, or salts |
 | `M01 command_centre` | None (pure read aggregator) | Public DTOs from M02–M09 | **Never** accesses `private_vault_entries` |
 | `M02 study` | `study_sessions`, `study_tasks` | `goals` (display link validation) | Direct SQL into other modules |
 | `M03 screen_time` | `tracked_apps`, `app_usage` | `sync_devices` | Direct access to vault or finance |
@@ -318,10 +318,10 @@ Full table-by-table design lives in [DATABASE.md](file:///home/anmol-gupta/Proje
 | Layer | Personal Local Mode (MVP) | Future Public Multi-User Mode |
 | :--- | :--- | :--- |
 | **Account Setup** | One-time local setup wizard creates single primary user (`users`) with Argon2id password hash | Standard registration/invite flow with email verification |
-| **Web Session** | Short-lived JWT access token (15 min) + `HttpOnly`, `SameSite=Lax` refresh cookie (7–30 days) | Same + `Secure` flag over HTTPS + strict CSRF/CORS |
+| **Web Session** | Short-lived JWT access token (`15 min`, in-memory) + persistent server-side `auth_sessions` hashed opaque refresh token (`SHA-256` in DB) delivered via `HttpOnly`, `SameSite=Lax` cookie (`14 days`) with single-use rotation, persistent logout revocation, expiration, and family-wide reuse detection | Same + `Secure` flag over HTTPS + strict CSRF/CORS |
 | **Android Companion Auth** | One-time QR/code pairing issues random 256-bit device token; only SHA-256 hash stored in `sync_devices.token_hash`; revocable anytime | Same + per-device rate limiting & token expiry |
 | **Private Vault (`M07`)** | Separate Argon2id vault passcode verifier + ephemeral AES-256-GCM key cached in memory (`5 min` TTL, zeroed on lock) | Option to move AES-256-GCM encryption client-side (zero-knowledge E2EE) |
-| **Database at Rest** | **Approved (`OD-02`):** Ubuntu LUKS full-disk encryption + field-level AES-256-GCM for `private_vault_entries` (no SQLCipher in v1.0) | Managed PostgreSQL encrypted storage + client-side vault E2EE |
+| **Database at Rest** | **M1 `R-06` Amendment:** Host Ubuntu root (`/dev/nvme0n1p7`) is currently unencrypted `ext4` (preserved without in-place LUKS conversion). Owner-only filesystem permissions (`0o700` dir / `0o600` DB) provide OS user-level access control only—**not** encryption at rest. Evaluate `gocryptfs` or equivalent user-space encrypted storage before M2 Private Vault (`OD-02`, no `sqlcipher3` in v1.0). Never store sensitive personal records in plaintext | Managed PostgreSQL encrypted storage + client-side vault E2EE |
 | **API Transport** | `127.0.0.1` loopback by default; **Tailscale HTTPS** for Android sync (`OD-03`) | Reverse proxy (Caddy/Nginx) with TLS 1.3 |
 | **Multi-User Isolation** | Every query scoped by `user_id == current_user.id` from day one | Same + optional PostgreSQL Row-Level Security (RLS) |
 

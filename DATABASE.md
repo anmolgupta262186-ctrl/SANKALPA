@@ -1,8 +1,8 @@
 # DATABASE.md — SANKALPA Relational Database Schema
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence System  
-> **Schema Version:** 1.0.0 (M0 Finalized — Approved Baseline)  
-> **Total Tables:** **26** (17 core entities + 9 justified supporting entities)  
+> **Schema Version:** 1.1.0 (M1 — Added `auth_sessions` per Amendment B)  
+> **Total Tables:** **27** (17 core entities + 10 justified supporting entities)  
 > **Databases:** SQLite 3 (WAL mode, MVP) → PostgreSQL 16+ (future multi-user)  
 > **Last Updated:** 2026-12-21
 
@@ -27,14 +27,15 @@
    PRAGMA synchronous = NORMAL;
    ```
 
-### 1.1 Table Inventory (26 Tables)
+### 1.1 Table Inventory (27 Tables)
 
 | Group | Count | Tables |
 | :--- | :---: | :--- |
 | **Core Entities (17)** | 17 | `users`, `user_settings`, `daily_records`, `study_sessions`, `study_tasks`, `app_usage`, `meals`, `workouts`, `sleep_records`, `expenses`, `habits`, `habit_logs`, `goals`, `goal_logs`, `category_scores`, `daily_scores`, `reflections` |
-| **Supporting Entities (9)** | 9 | `tracked_apps`, `hydration_logs`, `body_metrics`, `budgets`, `private_vault_entries`, `scoring_formula_versions`, `sync_devices`, `sync_batches`, `gamification_events` |
+| **Supporting Entities (10)** | 10 | `auth_sessions`, `tracked_apps`, `hydration_logs`, `body_metrics`, `budgets`, `private_vault_entries`, `scoring_formula_versions`, `sync_devices`, `sync_batches`, `gamification_events` |
 
-**Rationale for the 9 Supporting Entities:**
+**Rationale for the 10 Supporting Entities:**
+- `auth_sessions`: *(Added in M1 — Amendment B)* Persists server-side hashed opaque refresh tokens (`SHA-256`), single-use rotation lineage (`family_id`, `replaced_by_session_id`), persistent logout revocation, session expiration, and family-wide reuse detection—avoiding insecure in-memory-only revocation.
 - `tracked_apps`: Stores per-app classification (`distracting`/`neutral`/`productive`) and daily limits separately from daily `app_usage` facts (3NF).
 - `hydration_logs`: Separates fast `+250ml` water taps from meal records so hydration timestamps and targets stay clean.
 - `body_metrics`: Tracks daily weight, body fat, steps, resting HR, and soreness independently of workout sessions (users weigh in on rest days too).
@@ -52,6 +53,8 @@
 ```mermaid
 erDiagram
     users ||--|| user_settings : configures
+    users ||--o{ auth_sessions : authenticates
+    auth_sessions ||--o| auth_sessions : rotates_to
     users ||--o{ daily_records : tracks
     users ||--o{ study_tasks : owns
     users ||--o{ study_sessions : logs
@@ -148,6 +151,27 @@ Daily anchor table for day-level flags (prevents overloading unrelated tables wi
 
 - **Unique:** `UQ (user_id, record_date)`
 - **Index:** `idx_daily_records_user_date (user_id, record_date DESC)`
+
+#### 27. `auth_sessions` *(supporting — added in M1)*
+Persistent server-side session ledger storing SHA-256 digests of opaque refresh tokens for rotation, logout revocation, expiration, and family-wide reuse detection.
+
+| Column | SQLAlchemy Type | Constraints / Default | Notes |
+| :--- | :--- | :--- | :--- |
+| `id` | `Uuid` | `PK` | UUIDv4 |
+| `user_id` | `Uuid` | `FK → users.id CASCADE`, `NN` | Owning user |
+| `family_id` | `Uuid` | `NN` | Shared across rotated successors for family-wide reuse revocation |
+| `token_hash` | `String(64)` | `UQ`, `NN` | SHA-256 hex digest of raw 384-bit opaque refresh token (never stored raw) |
+| `replaced_by_session_id` | `Uuid` | `FK → auth_sessions.id SET NULL`, nullable | Points to rotated successor session |
+| `user_agent` | `String(255)` | nullable | Optional client diagnostics |
+| `ip_address` | `String(64)` | nullable | Optional client diagnostics |
+| `created_at_utc` | `DateTime(timezone=True)` | `NN` | UTC |
+| `last_used_at_utc` | `DateTime(timezone=True)` | `NN` | UTC |
+| `expires_at_utc` | `DateTime(timezone=True)` | `NN` | UTC expiry instant |
+| `revoked_at_utc` | `DateTime(timezone=True)` | nullable | Non-null once rotated/revoked |
+| `revoked_reason` | `String(40)` | nullable, `CK IN ('rotated','logout','reuse_detected','password_changed','admin_revoked','expired')` | Audit reason |
+
+- **Unique:** `uq_auth_sessions_token_hash (token_hash)`
+- **Indexes:** `idx_auth_sessions_user_active (user_id, revoked_at_utc, expires_at_utc)`, `idx_auth_sessions_family (family_id)`
 
 ---
 
@@ -613,7 +637,7 @@ Daily anchor table for day-level flags (prevents overloading unrelated tables wi
 ## 4. Private Data Isolation Architecture
 
 1. **Zero Relational Leakage:** `private_vault_entries` shares no FK with any analytics, study, habit, goal, or reflection table.
-2. **Cryptographic Isolation (`OD-02`):** **Ubuntu LUKS full-disk encryption** protects the SQLite database file at rest (no `sqlcipher3` in v1.0). Independently, each row in `private_vault_entries` uses a unique 12-byte random nonce (`os.urandom(12)`) and **AES-256-GCM** keyed by an Argon2id-derived 256-bit key held exclusively in volatile memory while unlocked. **AAD = `user_id.bytes + id.bytes`** binds ciphertext to both owner and row, preventing row-swap attacks.
+2. **Cryptographic Isolation & At-Rest Storage (`OD-02` / `R-06` M1 Amendment):** The current Ubuntu host root partition (`/dev/nvme0n1p7`) is unencrypted `ext4` (preserved as-is; no in-place LUKS conversion). Owner-only POSIX permissions (`0o700` on `backend/data/`, `0o600` on SQLite files) provide OS user-level access control only—**not** encryption at rest. Before implementing the Private Vault in **M2**, evaluate `gocryptfs` or an equivalent user-space encrypted storage solution. Do not store sensitive personal records in plaintext; once implemented in M2, each row in `private_vault_entries` will use a unique 12-byte random nonce (`os.urandom(12)`) and **AES-256-GCM** keyed by an Argon2id-derived 256-bit key held exclusively in volatile memory while unlocked. **AAD = `user_id.bytes + id.bytes`** binds ciphertext to both owner and row, preventing row-swap attacks.
 3. **Opaque Metadata:** `entry_bucket` uses neutral codes (`e1`, `e2`, ...) so even raw SQLite inspection cannot reveal whether an entry represents masturbation/frequency tracking, urges, or private notes.
 4. **Strict Service Gate:** Only `modules/vault/service.py` may query `private_vault_entries`, and every endpoint requires a valid unlocked `X-Vault-Token` (returning `423 Locked` otherwise).
 5. **Independent Wipe:** `DELETE /api/v1/vault/wipe` deletes all rows for `user_id`, zeroes vault passcode/salt if requested, and runs `VACUUM` on SQLite.
@@ -637,4 +661,4 @@ Daily anchor table for day-level flags (prevents overloading unrelated tables wi
 3. Run `alembic upgrade head` against empty PostgreSQL schema.
 4. Verify partial unique index (`daily_scores WHERE is_current = true`) and sentinel category uniqueness on `budgets` created cleanly.
 5. Run deterministic export script from SQLite → import script into PostgreSQL preserving all UUIDs, `Decimal` strings, binary `nonce`/`ciphertext`, and UTC timestamps.
-6. Compare row counts per table (all 26 tables) and SHA-256 checksums of `daily_scores.total_score` series before cutover.
+6. Compare row counts per table (all 27 tables) and SHA-256 checksums of `daily_scores.total_score` series before cutover.
