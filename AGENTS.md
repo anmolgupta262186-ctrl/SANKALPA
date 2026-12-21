@@ -1,7 +1,7 @@
 # AGENTS.md — SANKALPA Engineering & Collaboration Rules
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Current Milestone:** M1 — Project Foundation and Core Application (Implemented on `milestone/m1-foundation`, including ancestor `3f9f262` local-only recovery CLI — **NOT yet merged or tagged `m1-complete` per modified `ARD-08`**; pending manual browser verification, issue resolution, git verification, and final M1 readiness report). Platform Architecture Revision v2.0 (`ARD-01`–`ARD-14` & `Q1`–`Q9`) **approved `2026-12-21`** (implementation NOT yet started).  
+> **Current Milestone:** M1 — Project Foundation and Core Application (Implemented on `milestone/m1-foundation`, including ancestor `3f9f262` local-only recovery CLI — **NOT yet merged or tagged `m1-complete` per modified `ARD-08`**; pending manual browser verification, issue resolution, git verification, and final M1 readiness report). Platform Architecture Revision v2.0 (`ARD-01`–`ARD-15` & `Q1`–`Q12`) **approved `2026-12-21`** (implementation NOT yet started).  
 > **Last Updated:** 2026-12-21
 
 This file governs how human developers and AI coding agents (including OpenAI Codex and Antigravity) collaborate on SANKALPA. Read this file before planning, writing, reviewing, or committing any change.
@@ -25,14 +25,14 @@ All root documents below are the single source of truth and must remain mutually
 | File | Primary Ownership |
 | :--- | :--- |
 | [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) | Engineering rules, tooling, security, testing, Git workflow |
-| [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) | Approved ARD record (`ARD-01`–`ARD-14`, with rationale & consequences), table-count reconciliation, M1 UX gap audit |
+| [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) | Approved ARD record (`ARD-01`–`ARD-15`, with rationale & consequences), table-count reconciliation, M1 UX gap audit |
 | [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) | Platform v2.0 product requirements (`P01`–`P12`), competitor research, NFRs |
 | [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) | Technical feasibility, system diagrams, APIs, validation/rebuild/recovery pipelines, sync, security |
 | [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) | Approved `25`-table hybrid schema (`22` `ARD-01`–`08` base + `2` `ARD-10` + `1` `ARD-13`), ER diagram, vault isolation, linear migration sequence |
 | [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) | Configurable Scoring `v2.0.0` (`ARD-05` 8 conditions, `ARD-09` `range_tiers`) + historically preserved `v1.0.0` baseline |
 | [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) | Obsidian dark-only tokens (`OD-09`), Core System vs Workspaces nav, calendars, auth recovery, WCAG 2.1 AA |
 | [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) | Milestone roadmap (`M0`–`M8`), `ARD-08` M1 gate, acceptance criteria, risk register (`R-01`–`R-18`) |
-| [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md) | Active milestone status, approved ARD (`ARD-01`–`ARD-14`), `Q1`–`Q9`, & OD logs, next steps |
+| [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md) | Active milestone status, approved ARD (`ARD-01`–`ARD-15`), `Q1`–`Q12`, & OD logs, next steps |
 | [M1_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M1_PLAN.md) | Executed M1 foundation plan (preserved checkpoint record) |
 | [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | Approved 8-stage M2 Core Platform Engine plan (pre-implementation; awaiting `ARD-08` M1 gate & start approval) |
 
@@ -103,7 +103,7 @@ SANKALPA/
 ### 4.1 Python / Backend (`backend/`)
 - **Runtime:** **Python `3.12` (pinned via `uv` or `pyenv` in M1 — approved per `OD-01`)** for predictable prebuilt wheels. Host currently ships `Python 3.14.4`.
 - **No Hardcoded Targets (`OD-08` / `ARD-05`):** All personal scoring targets and coverage thresholds (`user_settings.scoring_min_coverage_pct`, `user_settings.targets_json`, per-tracker `scoring_config_json`) must be user-editable — never hardcoded in service or scoring code. Seed defaults are configurable starting values only.
-- **Declarative Rules & Dynamic Validation Only:** Every `tracker_entries.values_json` payload must be validated at runtime against its active `tracker_fields` definitions via strict Pydantic v2 logic (exact `Decimal`, payload caps, no user regex). Scoring rules execute **only** whitelisted declarative Python rules — **never** execute user-provided code, `eval()`, or `exec()`.
+- **Declarative Rules & Dynamic Validation Only:** Every `tracker_entries.values_json` payload must be validated at runtime against its active `tracker_fields` definitions via strict Pydantic v2 logic (exact `Decimal`, payload caps, no user regex). Both universal tracking modes (`manual_input` and `yes_no` per `ARD-15`) evaluate target conditions (`lt`, `lte`, `gt`, `gte`, `eq`, `neq`) and scoring rules using **only** whitelisted declarative Python rules — **never** execute user-provided code, `eval()`, or `exec()`.
 - **Non-Destructive Lifecycle & Rebuildable Summaries:** Archiving workspaces, categories, trackers, or fields uses `is_archived = true` and must never delete historical `tracker_entries`, `tracker_daily_summaries`, or `tracker_score_snapshots`. `field_key` is immutable once an entry exists. Materialized `tracker_daily_summaries` rows must remain 100% deterministically rebuildable from canonical records.
 - **Frameworks:** FastAPI, Pydantic v2, SQLAlchemy 2.0 (`DeclarativeBase`, `Mapped[...]`, `mapped_column(...)`), Alembic (`render_as_batch=True`).
 - **Data Types:**

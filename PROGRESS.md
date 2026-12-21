@@ -1,7 +1,7 @@
 # PROGRESS.md — SANKALPA Project Status & Decision Log
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Active State:** **M2 Architecture Approved (`ARD-01`–`ARD-14` & `Q1`–`Q9`, 2026-12-21) on `docs/m2-architecture-planning` — Pre-Implementation Only (ZERO code changed)**  
+> **Active State:** **M2 Architecture Approved (`ARD-01`–`ARD-15` & `Q1`–`Q12`, 2026-12-21) on `docs/m2-architecture-planning` — Pre-Implementation Only (ZERO code changed)**  
 > **M0 Checkpoint:** `af0b0e825ce7cf4af3ffb70a5acf8bc62cc6ec4b` (tag `m0-complete` on `master`)  
 > **M1 Branch:** `milestone/m1-foundation` (branch ancestor `3f9f262` adds local-only emergency account recovery CLI) — **NOT yet merged or tagged `m1-complete` per modified `ARD-08`**  
 > **Last Updated:** 2026-12-21
@@ -14,7 +14,7 @@
 | :---: | :--- | :--- | :--- |
 | **M0** | Research & architecture | **Completed (`m0-complete`)** | Committed at `af0b0e8`, tagged `m0-complete` on `master` |
 | **M1** | Project foundation & core app | **Implemented on Branch (`3f9f262` ancestor) — Pending `ARD-08` Gate** | Includes security hardening (`837a846`), Web Locks refresh (`8f21e00`), & local recovery CLI (`3f9f262`). **Pending manual browser verification, issue fixes, git verification & final M1 readiness report. DO NOT merge/tag yet.** |
-| **M2** | Core platform engine (`0002a` [`1`] + `0002b` [`10`] = `11` tables; `25` total) | **Architecture Approved — Awaiting `ARD-08` M1 Gate** | Approved [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) (8 stages): `ARD-01`–`ARD-14` & `Q1`–`Q9` locked in; zero code written *(Vault gated independently per `Q9`)* |
+| **M2** | Core platform engine (`0002a` [`1`] + `0002b` [`10`] = `11` tables; `25` total) | **Architecture Approved — Awaiting `ARD-08` M1 Gate** | Approved [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) (8 stages): `ARD-01`–`ARD-15` & `Q1`–`Q12` locked in; zero code written *(Vault gated independently per `Q9`)* |
 | **M3** | Full calendar suite & dashboard widgets | Not Started | 52–53w Yearly GitHub Heatmap, Weekly Matrix, interactive `sm`/`md`/`lg` widgets, dynamic `Cmd/Ctrl+K` (excludes private/Vault) |
 | **M4** | Scoring `v2.0.0` & reflections (`0003`) | Not Started | `ARD-05` 8 conditions, configurable coverage, `v1.0.0` preserved, core reflections |
 | **M5** | Analytics & intelligence (`0004`) | Not Started | Trends, comparisons, Pearson `r` (`n >= 14`), XP/streaks |
@@ -30,16 +30,16 @@
 | Document | Status | Summary |
 | :--- | :---: | :--- |
 | [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) | Updated | Platform v2.0 layout, declarative/validation rules, cross-FK isolation, secret/reset-token rules, `ARD-08` gate |
-| [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) | Updated | Approved `ARD-01`–`ARD-08` + §14 UX Gap Audit (`ARD-09`–`ARD-12`) + §15 M2 New Requirements (`ARD-13`–`ARD-14`) & table-count matrix |
-| [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) | Updated | Platform v2.0 (`P01`–`P12`), `US-P1`–`US-P18`, Resend email recovery, unrestricted trackers/delete, `range_tiers`, manual marks, private trackers, Settings UX |
-| [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) | Updated | Preserved research (A–E), 7 core mechanisms (incl. optional Resend recovery), API map, platform-aligned §8.2–§8.3 |
-| [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) | Updated | Schema v2.2.0 (**`25` approved canonical tables**), linear `0001 -> 0002a -> 0002b -> 0003..0005`, `tracker_categories.workspace_id` `NN CASCADE`, `trackers.workspace_id` nullable `SET NULL` |
-| [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) | Updated | Two-layer rating vs scoring (`ARD-09` approved), 8th rule `range_tiers`, delete snapshot preservation (`ARD-14`), `v1.0.0` preserved |
-| [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) | Updated | Auth recovery UX (`ARD-13`), zero hardcoded domain nav, Archive vs Delete modal (`ARD-14`), Calendar-first, Private Trackers (`Q7`), Settings sticky Save/Discard |
-| [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) | Updated | Approved M2 (`11` tables; `25` total) vs M3 split (`Q6`), `ARD-08`/`ARD-07` gates, risk register (`R-01`–`R-18`) |
-| [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md) | Updated | Current status, approved `ARD-01`–`ARD-14` (w/ rationale & consequences), resolved `Q1`–`Q9`, `25`-table accounting, M1 gate, next steps |
+| [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) | Updated | Approved `ARD-01`–`ARD-08` + §14 UX Gap Audit (`ARD-09`–`ARD-12`) + §15 M2 Requirements (`ARD-13`–`ARD-14`) + §16 Multi-Entry & Aggregation (`ARD-15`, `Q10`–`Q12`) |
+| [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) | Updated | Platform v2.0 (`P01`–`P12`), `US-P1`–`US-P19`, Resend email recovery, unrestricted trackers/delete, multi-entry aggregation (`ARD-15`), `range_tiers`, manual marks, private trackers, Settings UX |
+| [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) | Updated | Preserved research (A–E), 8 core mechanisms (incl. optional Resend recovery & reusable aggregation engine `ARD-15`), API map, platform-aligned §8.2–§8.3 |
+| [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) | Updated | Schema v2.2.0 (**`25` approved canonical tables**), linear `0001 -> 0002a -> 0002b -> 0003..0005`, `field_aggregates_json` & refined chronological index (`ARD-15`), `tracker_categories.workspace_id` `NN CASCADE`, `trackers.workspace_id` nullable `SET NULL` |
+| [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) | Updated | Two-layer rating vs scoring (`ARD-09` approved), 8th rule `range_tiers`, aggregation independence (`ARD-15`), delete snapshot preservation (`ARD-14`), `v1.0.0` preserved |
+| [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) | Updated | Auth recovery UX (`ARD-13`), zero hardcoded domain nav, reusable multi-entry & aggregation UI (`ARD-15`), Archive vs Delete modal (`ARD-14`), Calendar-first, Private Trackers (`Q7`), Settings sticky Save/Discard |
+| [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) | Updated | Approved M2 (`11` tables; `25` total, `ARD-01`–`ARD-15`) vs M3 split (`Q6`), `ARD-08`/`ARD-07` gates, risk register (`R-01`–`R-18`) |
+| [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md) | Updated | Current status, approved `ARD-01`–`ARD-15` (w/ rationale & consequences), resolved `Q1`–`Q12`, `25`-table accounting, M1 gate, next steps |
 | [M1_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M1_PLAN.md) | Preserved | Executed M1 foundation checkpoint reference (unmodified) |
-| [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | **Updated** | Approved 8-stage M2 plan (pre-implementation; `0002a`/`0002b`, `ARD-01`–`ARD-14`, `Q1`–`Q9`, readiness checklist) |
+| [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | **Updated** | Approved 8-stage M2 plan (pre-implementation; `0002a`/`0002b`, `ARD-01`–`ARD-15`, `Q1`–`Q12`, readiness checklist) |
 
 ---
 
@@ -56,7 +56,7 @@
 | **ARD-07** | Private Vault gating | **Approved** | Remains gated on separate encrypted-storage evaluation (`gocryptfs` or equivalent per `R-06`) |
 | **ARD-08** | M1 release & Git sequence | **Approved (Modified)** | **Do NOT merge M1 or tag `m1-complete` yet.** Complete manual browser verification → fix issues → verify working tree & branch history → present final M1 readiness report → wait for explicit user approval |
 
-### Individually Approved ARD Amendments (`ARD-09`–`ARD-14`, Approved 2026-12-21)
+### Individually Approved ARD Amendments (`ARD-09`–`ARD-15`, Approved 2026-12-21)
 
 | ID | Amendment | Status | Rationale | Consequences |
 | :--- | :--- | :---: | :--- | :--- |
@@ -66,8 +66,9 @@
 | **ARD-12** | M2/M3 Split, Nav Cleanup & Settings Redesign | **Approved (2026-12-21)** | Ships focused M2 while resolving M1 UX audit gaps | Retires legacy domain routes; sticky Save/Discard bar w/ legacy `targets_json` compat; **Yearly Heatmap & Weekly Matrix stay in M3 (`Q6`)** |
 | **ARD-13** | Optional Email Password Recovery via Resend (`Q2`, `Q3`) | **Approved (2026-12-21)** | Modern self-service reset while preserving offline local-first operation | Adds `0002a_password_reset_tokens` (`+1` table, **`30`-min TTL**); promotes **`httpx`** runtime dep; disabled by default (`EMAIL_RECOVERY_ENABLED=false`); anti-enumeration (`503`/`202`); offline CLI preserved |
 | **ARD-14** | Complete Custom Workspace, Category & Tracker Lifecycle (`Q4`, `Q5`, `Q8`) | **Approved (2026-12-21)** | Full user control without forced hierarchy or accidental bulk deletion | **Archive default**; confirmed `DELETE /trackers/{id}` preserves immutable `tracker_score_snapshots`; `DELETE /categories/{id}` `SET NULL`; `DELETE /workspaces/{id}` `409` (**no force delete**); nullable `trackers.workspace_id`; `status_label_snapshot`; `single_daily` upsert **`200 OK`** |
+| **ARD-15** | Flexible Multi-Entry Tracking, Universal Modes (`manual_input`/`yes_no`) & Reusable Aggregation Engine (`Q10`–`Q12`) | **Approved (2026-12-21)** | Full Expense, Nutrition, Study, Water & custom tracking (manual values, simple binary Yes/No, or declarative threshold Yes/No) without hardcoded modules or extra tables | **`0` new tables / `0` additional columns** (`11` M2 / `25` canonical total preserved). `4` justified columns in `0002b`: `trackers.tracking_mode`, `trackers.target_config_json` (nullable for `simple_binary` `yes_no`; 6 operators for `threshold_condition`; zero `eval()`, `422 INVALID_TARGET_CONFIG`, `409 TRACKING_MODE_LOCKED`), `tracker_entries.target_snapshot_json` (frozen target metadata only — `observed_value` & `evaluation_source` stored in `values_json`, `primary_boolean_value` canonical, XOR rule `422 AMBIGUOUS_TARGET_INPUT`/`OBSERVED_VALUE_UNSUPPORTED`, `422 RESERVED_FIELD_KEY`), `tracker_daily_summaries.status_source` (achieved/mixed `partial`/not achieved/manually marked/exemption/unlogged) + `field_aggregates_json` (w/ `unit_snapshot`), refined chronological index, `trackers/target_evaluator.py`, `trackers/aggregation_engine.py`, `GET /api/v1/trackers/{id}/aggregations` (`SUM`/`AVG`/`MIN`/`MAX`/`COUNT`/`latest`, **exact `Decimal` / zero float**, `422 INCOMPATIBLE_AGGREGATION_MODE`, deterministic `daily`/`weekly`/`monthly`/`custom` `<= 400d`, `group_by_field_key` w/ `overlap_notice`), `ARD-09` `422 INCOMPATIBLE_RATING_RULE` & `ARD-11` `condition_label` redaction, tz-safe `record_date`, dual-date PATCH & final-delete reset, forward-only config (`409 ENTRY_MODE_CONFLICT`), `user_id`/`ARD-11` authz, scoring independence, enriched manual `starter.nutrition` seed (Expense & Nutrition templates only), reusable `TrackerEntriesList`/`TrackerAggregationSummary` UI |
 
-### Resolved M2 Open Decisions (`Q1`–`Q9`, Approved 2026-12-21)
+### Resolved M2 Open Decisions (`Q1`–`Q12`, Approved 2026-12-21)
 
 | ID | Topic | Approved Decision |
 | :---: | :--- | :--- |
@@ -80,6 +81,9 @@
 | **Q7** | Ordinary private trackers (`ARD-11`) | **Session auth + `hide_private_mode` + strict backend authz** (NOT encryption or separate security boundary) |
 | **Q8** | `single_daily` duplicate `POST` | **Upsert** returning **`200 OK`** |
 | **Q9** | `gocryptfs` evaluation (`ARD-07`) | Evaluate **independently** without blocking M1 sign-off or M2 planning |
+| **Q10** | `entry_mode` transitions (`ARD-15`) | Approve `single_daily → multi_entry` forward-only; reject `multi_entry → single_daily` with **`409 ENTRY_MODE_CONFLICT`** whenever any date has `> 1` entry; never auto-delete, merge, or overwrite historical entries |
+| **Q11** | `group_by_field_key` behavior (`ARD-15`) | Single-valued fields = disjoint partitions (`is_disjoint_partition: true`, `share_pct` sums to `100.00%`); `multi_select` = non-disjoint partitions (**`is_disjoint_partition: false`, `share_pct: null`**) w/ explicit `overlap_notice` & UI warning not to sum overlapping group totals |
+| **Q12** | Empty periods vs explicit zero (`ARD-15`) | Empty periods return `has_entries: false`, `entry_count: 0`, `count: 0`, `sum/avg/min/max: null`; explicit numerical zero stays a valid logged entry (`has_entries: true`, `entry_count: 1`, `count: 1`, `sum: "0.00"`) |
 
 > [!NOTE]
 > **Reconciled Table-Count Accounting (`25` Active Approved Canonical Tables):** `ARD-01`–`ARD-08` baseline = `22` tables (`5` M1 + `8` `0002b` + `3` M4 + `1` M5 + `4` M6–M7 + `1` gated Vault). With approved **`ARD-10`** (`+2` calendar tables in `0002b`) and approved **`ARD-13`** (`+1` `password_reset_tokens` table in `0002a`), the **active approved canonical target is `25` tables** (`11` in M2 across linear `0001 -> 0002a -> 0002b`). Historical matrix: `22` (base) / `23` (+`ARD-13`) / `24` (+`ARD-10`) / **`25` (active approved)**.
@@ -121,7 +125,7 @@
 
 ## 6. Next Steps
 
-1. **Review & Commit Approval:** Review the final M2 architecture approval report, readiness checklist, and uncommitted docs on `docs/m2-architecture-planning`.
+1. **Review & Commit Approval:** Review the exact documentation diff for approved **`ARD-15`**, Universal Tracking Modes clarification (`manual_input` / `yes_no`), & **`Q10`–`Q12`**, and give separate approval before committing on `docs/m2-architecture-planning`.
 2. **M1 Gate (`ARD-08`):** Complete pending manual browser verification of M1, fix any issues, verify working tree & branch history, present final M1 readiness report, and wait for explicit merge/tag approval.
 3. **Independent Vault Gate (`ARD-07` / `R-06` / `Q9`):** Evaluate `gocryptfs` independently without blocking M1 sign-off or M2 planning before designing `000x_private_vault`.
 4. **Begin M2:** Only after explicit start approval and `ARD-08` completion, branch `milestone/m2-platform-core` and execute Stages 1–8 of [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md).

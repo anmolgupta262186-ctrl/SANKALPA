@@ -1,7 +1,7 @@
 # DATABASE.md — SANKALPA Relational Database Schema
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Schema Version:** 2.2.0 (**Approved `ARD-01`–`ARD-14`, 2026-12-21**)  
+> **Schema Version:** 2.2.0 (**Approved `ARD-01`–`ARD-15`, 2026-12-21**)  
 > **Total Tables:** **`25` Approved Canonical Tables** (`22` `ARD-01`–`ARD-08` baseline + `2` `ARD-10` + `1` `ARD-13`) — see §1.1 matrix  
 > **Databases:** SQLite 3 (WAL mode, initial) → PostgreSQL 16+ (future multi-user)  
 > **Last Updated:** 2026-12-21  
@@ -46,7 +46,7 @@
 | `ARD-01`–`ARD-08` baseline only | `8` (`0002b`) | `22` | Superseded historical baseline |
 | Baseline + `ARD-13` only | `9` (`1` in `0002a` + `8` in `0002b`) | `23` | Reference only |
 | Baseline + `ARD-10` only | `10` (`0002b`) | `24` | Reference only |
-| **Baseline + `ARD-10` + `ARD-13` (`ARD-01`–`ARD-14`)** | **`11` (`1` in `0002a` + `10` in `0002b`)** | **`25`** | **Active Approved Target (2026-12-21)** |
+| **Baseline + `ARD-10` + `ARD-13` (`ARD-01`–`ARD-15`)** | **`11` (`1` in `0002a` + `10` in `0002b`)** | **`25`** | **Active Approved Target (2026-12-21)** |
 
 ---
 
@@ -241,7 +241,9 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | `description` | `String(400)` | nullable | Purpose/guidance |
 | `icon` | `String(40)` | `NN DEFAULT 'activity'` | Whitelisted Lucide icon key |
 | `color_token` | `String(24)` | `NN DEFAULT 'indigo'` | Whitelisted token or `#RRGGBB` |
-| `entry_mode` | `String(20)` | `NN`, `CK IN ('single_daily','multi_entry')` | 1/day upsert vs multi-entry log |
+| `entry_mode` | `String(20)` | `NN`, `CK IN ('single_daily','multi_entry')` | 1/day upsert vs multi-entry log (orthogonal to `tracking_mode`) |
+| `tracking_mode` *(Approved `ARD-15` Clarification)* | `String(20)` | `NN DEFAULT 'manual_input'`, `CK IN ('manual_input','yes_no')` | Fundamental universal mode: typed manual entry vs declarative yes/no target achievement (locked once entries exist: `409 TRACKING_MODE_LOCKED`) |
+| `target_config_json` *(Approved `ARD-15` Clarification)* | `JSON` | nullable | Nullable for `simple_binary` `yes_no` (`NULL` or `{"kind":"simple_binary","condition_label"?}`) and default `manual_input`; required `{"kind":"threshold_condition","operator":"lt"|"lte"|"gt"|"gte"|"eq"|"neq","target_value":DecimalString,"unit","condition_label"?}` for threshold-based `yes_no`; optional non-forcing `{"kind":"reference_target",...,"auto_evaluate_status":false}` for `manual_input`; zero `eval()` |
 | `schedule_json` | `JSON` | `NN` | `daily`, `weekdays`, `weekly_target`, `flexible` |
 | `status_config_json` | `JSON` | `NN` | Custom labels, colors, thresholds mapped to 5 `status_kind` buckets |
 | `show_in_calendar` | `Boolean` | `NN DEFAULT true` | Independent of scoring |
@@ -269,14 +271,14 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | `field_key` | `String(64)` | `NN` | Immutable `snake_case` key once entries exist |
 | `label` | `String(80)` | `NN` | Editable label |
 | `field_type` | `String(20)` | `NN`, `CK IN ('boolean','number','duration','rating','checklist','text','select','multi_select','currency','time_of_day')` | Exact 10 `ARD-02` types |
-| `unit` | `String(20)` | nullable | e.g., `min`, `kcal`, `g`, `ml`, `INR` |
+| `unit` | `String(20)` | nullable | e.g., `min`, `kcal`, `g`, `ml`, `INR`; validated `<= 20` chars (`currency` ISO 4217 code match; never silently sum mismatched units/currencies per `ARD-15`) |
 | `is_required` | `Boolean` | `NN DEFAULT false` | Enforced on entry write |
 | `is_primary_metric` | `Boolean` | `NN DEFAULT false` | Max 1 active per tracker (partial unique index) |
-| `aggregation_mode` | `String(15)` | `NN DEFAULT 'sum'`, `CK IN ('sum','avg','latest','max','min','count')` | Daily summary rollup mode |
+| `aggregation_mode` | `String(15)` | `NN DEFAULT 'sum'`, `CK IN ('sum','avg','latest','max','min','count')` | Daily summary rollup mode; validated compatible w/ `field_type` (`422 INCOMPATIBLE_AGGREGATION_MODE`: `sum`/`avg`/`min`/`max` only for `number`, `duration`, `currency`, `rating`; non-numeric allow `count`/`latest` only per `ARD-15`) |
 | `default_value_json` | `JSON` | nullable | Quick-entry prefill |
 | `validation_json` | `JSON` | `NN` | Bounds, options (`<=30`), checklist items (`<=50`), lengths (`<=4000`) |
 | `sort_order` | `Integer` | `NN DEFAULT 0` | Form order |
-| `is_archived` | `Boolean` | `NN DEFAULT false` | Forward-only hide; history preserved |
+| `is_archived` | `Boolean` | `NN DEFAULT false` | Forward-only hide; history preserved (`0` new columns for `ARD-15` `yes_no` — reuses canonical boolean `achieved` field; reserved keys `achieved`, `observed_value`, `evaluation_source` rejected for custom fields on `yes_no` w/ `422 RESERVED_FIELD_KEY`) |
 | `created_at_utc` / `updated_at_utc` | `UTCDateTime` | `NN` | UTC |
 | `version` | `Integer` | `NN DEFAULT 1` | Optimistic concurrency |
 - **Unique:** `uq_tracker_fields_tracker_key (tracker_id, field_key)` · **Partial Unique:** `uq_tracker_fields_primary_metric (tracker_id) WHERE is_primary_metric = true AND is_archived = false` · **Index:** `idx_tracker_fields_tracker (user_id, tracker_id, is_archived, sort_order)`
@@ -289,9 +291,10 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | `tracker_id` | `Uuid` | `FK → trackers.id CASCADE`, `NN` | Verified same `user_id` |
 | `record_date` | `Date` | `NN` | Local logical date (`YYYY-MM-DD`) |
 | `occurred_at_utc` | `UTCDateTime` | `NN` | Exact UTC event instant |
-| `values_json` | `JSON` | `NN` | Validated map (`<= 32 KiB`, exact decimal strings for `number`/`currency`) |
+| `values_json` | `JSON` | `NN` | Validated map (`<= 32 KiB`, exact decimal strings for `number`/`currency`). On `yes_no`, stores `achieved: bool`, `evaluation_source: 'direct_answer'\|'observed_value'`, and optional `observed_value: DecimalString` *(never stored in `target_snapshot_json`)* |
 | `primary_numeric_value` | `Numeric(14, 4)` | nullable | Denormalized from primary metric for fast SQL trends |
-| `primary_boolean_value` | `Boolean` | nullable | Denormalized boolean/completion |
+| `primary_boolean_value` | `Boolean` | nullable | Canonical evaluated boolean outcome (reused directly for `yes_no` achievement outcome) |
+| `target_snapshot_json` *(Approved `ARD-15` Clarification)* | `JSON` | nullable | Freezes **only** target config & evaluation metadata `{tracking_mode, kind, operator?, target_value?, unit?, condition_label?}` at log time (**never** `observed_value`) so later target edits never silently reinterpret historical entries; editing `observed_value` re-evaluates `achieved`/`primary_boolean_value` strictly against this frozen snapshot |
 | `completion_ratio` | `Numeric(5, 4)` | nullable, `CK (0..1)` | Per-entry progress ratio |
 | `computed_status_key` | `String(40)` | `NN DEFAULT 'unlogged'` | Derived from `status_config_json` |
 | `status_override_key` | `String(40)` | nullable | Optional user status override |
@@ -300,8 +303,9 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | `client_entry_id` | `String(64)` | nullable | Idempotency key for PWA outbox / Android sync |
 | `created_at_utc` / `updated_at_utc` | `UTCDateTime` | `NN` | UTC |
 | `version` | `Integer` | `NN DEFAULT 1` | Optimistic concurrency |
-- **Partial Unique:** `uq_tracker_entries_user_client_id (user_id, client_entry_id) WHERE client_entry_id IS NOT NULL` *(SQLite/PG safe)* · **Index:** `idx_tracker_entries_tracker_date (user_id, tracker_id, record_date)` · **Index:** `idx_tracker_entries_user_date (user_id, record_date)`
+- **Partial Unique:** `uq_tracker_entries_user_client_id (user_id, client_entry_id) WHERE client_entry_id IS NOT NULL` *(SQLite/PG safe)* · **Index:** `idx_tracker_entries_tracker_date (user_id, tracker_id, record_date, occurred_at_utc)` *(extended with `occurred_at_utc` per Approved `ARD-15` for chronological scans)* · **Index:** `idx_tracker_entries_user_date (user_id, record_date)`
 - **Single-Daily Upsert Rule (`Q8`, Approved 2026-12-21):** Duplicate `POST /api/v1/trackers/{id}/entries` for the same `(user_id, tracker_id, record_date)` on `entry_mode = 'single_daily'` upserts atomically and returns **`200 OK`**.
+- **Timestamp & Cross-Date Recompute Rule *(Approved `ARD-15`, 2026-12-21)*:** When `record_date` is omitted on `POST`, derive via `occurred_at_utc.astimezone(ZoneInfo(user_settings.timezone)).date()`. Reject naive datetimes (`422`). `PATCH /entries/{id}` preserves `occurred_at_utc` and `created_at_utc` unless `occurred_at_utc` is explicitly updated; changing `record_date` (`D1` → `D2`) transactionally recomputes `tracker_daily_summaries` for **both** `D1` and `D2`.
 
 #### 11. `tracker_daily_summaries` *(Materialized Calendar & Heatmap Index — Rebuildable)*
 | Column | Type | Constraints | Notes |
@@ -314,11 +318,13 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | `is_exempt` | `Boolean` | `NN DEFAULT false` | From `daily_records` exemption |
 | `entry_count` | `Integer` | `NN DEFAULT 0`, `CK >= 0` | Entry count that day |
 | `aggregated_value` | `Numeric(14, 4)` | nullable | Rolled-up primary numeric metric |
+| `field_aggregates_json` *(Approved `ARD-15`, 2026-12-21)* | `JSON` | nullable | Default `{}`; per-field daily stats `{field_key: {mode, unit_snapshot, value, sum, avg, min, max, count, latest}}` serialized as exact `Decimal` strings (zero float for currency/numeric; `0` new tables) |
 | `target_value` | `Numeric(14, 4)` | nullable | Target active at computation time |
 | `completion_ratio` | `Numeric(5, 4)` | nullable, `CK (0..1)` | Normalized ratio |
 | `status_key` | `String(40)` | `NN` | Custom label key |
 | `status_label_snapshot` *(Approved `ARD-14`)* | `String(60)` | `NN` | Preserves custom status label in calendar history even if `status_config_json` is edited later |
 | `status_kind` | `String(20)` | `NN`, `CK IN ('complete','partial','missed','neutral','unlogged')` | Canonical 5 semantic states |
+| `status_source` *(Approved `ARD-15` Clarification)* | `String(20)` | `NN DEFAULT 'unlogged'`, `CK IN ('entry','manual_mark','exemption','unlogged')` | O(1) distinction of **achieved** (`entry`+`complete`), **not achieved** (`entry`+`missed`), **mixed/partial** (`entry`+`partial`, `status_key='mixed_achieved'` for conflicting `multi_entry` `yes_no` answers w/ `completion_ratio = A/N`), **manually marked** (`manual_mark`), **exemption** (`exemption`+`neutral`), and **unlogged** (`unlogged`). For `yes_no`, `field_aggregates_json['achieved']` records `{count, achieved_count, not_achieved_count, achievement_rate, latest}` |
 | `status_color_token` | `String(24)` | `NN` | Resolved color token / `#RRGGBB` snapshot |
 | `computed_rating` *(Approved `ARD-09`)* | `Numeric(8, 2)` | nullable | Per-tracker rating (`NULL` when unlogged/exempt/missing_field — never `0`) |
 | `rating_scale_max` *(Approved `ARD-09`)* | `Numeric(8, 2)` | nullable | Active scale ceiling snapshot (e.g., `10.00`, `5.00`, `100.00`) |
@@ -326,7 +332,7 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | `updated_at_utc` | `UTCDateTime` | `NN` | UTC |
 - **Unique:** `uq_tds_user_tracker_date (user_id, tracker_id, record_date)` · **Indexes:** `idx_tds_user_date (user_id, record_date)`, `idx_tds_tracker_date (user_id, tracker_id, record_date)`
 
-**Deterministic Rebuild Specification:** Every column of `tracker_daily_summaries` is strictly computed from canonical tables (`tracker_entries`, `trackers`, `tracker_fields`, `calendar_day_marks`, `daily_records`). Running `rebuild_daily_summary(user_id, tracker_id, record_date)` or `rebuild_tracker_summaries(user_id, tracker_id?, from_date, to_date)` (exposed via `POST /api/v1/calendar/rebuild`) deletes stale summary rows in range and regenerates exact rows inside one transaction.
+**Deterministic Rebuild Specification:** Every column of `tracker_daily_summaries` (including `field_aggregates_json` per *Approved `ARD-15`*) is strictly computed from canonical tables (`tracker_entries`, `trackers`, `tracker_fields`, `calendar_day_marks`, `daily_records`). Running `rebuild_daily_summary(user_id, tracker_id, record_date)` or `rebuild_tracker_summaries(user_id, tracker_id?, from_date, to_date)` (exposed via `POST /api/v1/calendar/rebuild`) deletes stale summary rows in range and regenerates exact rows inside one transaction. Deleting the final entry on a date resets `entry_count = 0`, `aggregated_value = NULL`, `field_aggregates_json = {}`, `completion_ratio = NULL`, and `computed_rating = NULL` while preserving explicit `calendar_day_marks` / `daily_records` exemptions (otherwise `unlogged`).
 
 #### 12. `tracker_templates` *(10 System Starters + User-Reusable Templates)*
 | Column | Type | Constraints | Notes |
@@ -559,6 +565,7 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 
 1. **Non-Destructive Archive & Permanent Delete Policy (`ARD-01` + Approved `ARD-14` / `Q5`):**
    - **Archive is the default reversible lifecycle operation.** Soft-archiving (`is_archived = true`) on `workspaces`, `tracker_categories`, `trackers`, `tracker_fields`, and `calendar_status_presets` never deletes `tracker_entries`, `tracker_daily_summaries`, `calendar_day_marks` (which retain label/color snapshots), or `tracker_score_snapshots`. `field_key` is immutable once an entry exists; incompatible `field_type` changes require archiving the old field and creating a new one.
+   - **Forward-only configuration evolution *(Approved `ARD-15`, `Q10`, 2026-12-21)*:** Changing `unit`, `currency_code`, `aggregation_mode`, `is_primary_metric`, `validation_json`, `status_config_json`, `rating_config_json`, or `target_config_json` applies forward-only and never silently mutates or reinterprets historical `tracker_entries` (`target_snapshot_json` remains frozen at log time), `tracker_daily_summaries` (`unit_snapshot` preserved), or `daily_scores`. Changing `tracking_mode` (`manual_input` ↔ `yes_no`) once entries exist returns `409 TRACKING_MODE_LOCKED` (archive and create a new tracker instead). Switching `entry_mode` from `single_daily` → `multi_entry` is allowed forward-only; switching `multi_entry` → `single_daily` returns `409 ENTRY_MODE_CONFLICT` whenever any historical date contains `> 1` entry (never automatically deleting, merging, or overwriting historical entries). Partial edits on historical entries preserve untouched legacy values (e.g., previously valid, later-removed `select` option keys) read-only.
    - **Permanent deletion requires explicit confirmation:** `DELETE /trackers/{id}` cascades child `tracker_fields`, `tracker_entries`, `tracker_daily_summaries`, and per-tracker `calendar_day_marks`, removes `dashboard_widgets` targeting that `tracker_id` transactionally, and **preserves immutable `tracker_score_snapshots`** (`ON DELETE SET NULL` + `tracker_name_snapshot`). `DELETE /categories/{id}` safely sets `trackers.category_id` and child `parent_category_id` to `NULL`. `DELETE /workspaces/{id}` returns `409 WORKSPACE_NOT_EMPTY` while any tracker (active or archived) remains assigned — **no force deletion (`Q5`)**.
 2. **Password-Reset Token Hygiene (Approved `ARD-13` / `Q3`):** Only SHA-256 hex digests of 256-bit CSPRNG tokens are persisted in `password_reset_tokens.token_hash` (default TTL **`30` minutes**, configurable `10..60`). Requesting a new reset supersedes prior active tokens (`revoked_reason='superseded'`). Delivery failures revoke the newly issued token (`revoked_reason='delivery_failed'`). Consuming a token atomically marks `used_at_utc` (`WHERE used_at_utc IS NULL AND revoked_at_utc IS NULL AND expires_at_utc > now`) and revokes all active `auth_sessions` (`revoked_reason='password_changed'`) inside one transaction. Email recovery remains optional and disabled by default (`EMAIL_RECOVERY_ENABLED=false`), preserving the offline M1 CLI (`recover_account.py`).
 3. **Cross-Table Ownership Invariants:** Repository methods always include `.where(Model.user_id == current_user_id)` and verify FK ownership before writes: `tracker_categories.workspace_id`, `tracker_categories.parent_category_id` (same workspace & depth `<= 1`), `trackers.workspace_id` (when set)/`category_id` (matching workspace), `tracker_fields.tracker_id`, `tracker_entries.tracker_id`, `calendar_day_marks.tracker_id`/`preset_id`, and `dashboard_widgets.config_json` target IDs.
@@ -575,7 +582,7 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | :--- | :--- | :---: | :---: | :--- |
 | `0001_initial_core_tables` | `None` | M1 *(applied)* | `5` | Preserved untouched (`5` tables + `v1.0.0` seed). Never rewrite. |
 | `0002a_password_reset_tokens` | `0001_initial_core_tables` | M2 *(Approved `ARD-13`)* | `1` | `render_as_batch=True`: creates `password_reset_tokens` with unique `token_hash` and active-token index. |
-| `0002b_configurable_platform_core` | `0002a_password_reset_tokens` | M2 *(Approved `ARD-01`–`14`)* | `10` | `render_as_batch=True`: creates `workspaces`, `tracker_categories`, `trackers` (nullable `workspace_id`, `visibility`, `rating_enabled`, `rating_config_json`, `'range_tiers'`), `tracker_fields`, `tracker_entries`, `tracker_daily_summaries` (`status_label_snapshot`, `computed_rating`, `rating_scale_max`, `rating_explanation_json`), `tracker_templates`, `dashboard_widgets`, `calendar_status_presets`, `calendar_day_marks`, SQLite/PG partial unique indexes, and seeds `10` `system_starter` templates (incl. `starter.goal_completion`). |
+| `0002b_configurable_platform_core` | `0002a_password_reset_tokens` | M2 *(Approved `ARD-01`–`15`)* | `10` | `render_as_batch=True`: creates `workspaces`, `tracker_categories`, `trackers` (nullable `workspace_id`, `visibility`, `tracking_mode`, `target_config_json`, `rating_enabled`, `rating_config_json`, `'range_tiers'`), `tracker_fields`, `tracker_entries` *(chronological index includes `occurred_at_utc`; `target_snapshot_json`)*, `tracker_daily_summaries` (`status_label_snapshot`, `status_source`, `computed_rating`, `rating_scale_max`, `rating_explanation_json`, `field_aggregates_json`), `tracker_templates`, `dashboard_widgets`, `calendar_status_presets`, `calendar_day_marks`, SQLite/PG partial unique indexes, and seeds `10` `system_starter` templates (incl. `starter.goal_completion` and enriched manual `starter.nutrition`). |
 | `0003_scoring_v2_and_reflections` | `0002b_configurable_platform_core` | M4 | `3` | Batch-adds `user_settings.scoring_min_coverage_pct` (`DEFAULT 50.00`), seeds `scoring_formula_versions` row `'v2.0.0'` (`'v1.0.0'` untouched), creates `daily_scores`, `tracker_score_snapshots`, `reflections`. |
 | `0004_gamification_events` | `0003_scoring_v2_and_reflections` | M5 | `1` | Creates `gamification_events`. |
 | `0005_telemetry_and_sync` | `0004_gamification_events` | M6–M7 | `4` | Creates `sync_devices`, `sync_batches`, `tracked_apps`, `app_usage`. |
