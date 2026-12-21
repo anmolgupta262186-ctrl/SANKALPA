@@ -9,7 +9,48 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
+from app.core.logging import redact_sensitive_text, safe_log_extra
+
 logger = logging.getLogger(__name__)
+
+_SENSITIVE_VALIDATION_FIELDS: frozenset[str] = frozenset(
+    {
+        "notes",
+        "values_json",
+        "target_config_json",
+        "target_snapshot_json",
+        "condition_label",
+        "password",
+        "new_password",
+        "current_password",
+        "passcode",
+        "token",
+        "reset_token",
+        "password_reset_token",
+        "refresh_token",
+        "access_token",
+        "resend_api_key",
+        "api_key",
+        "secret",
+        "jwt_secret_key",
+        "private_tracker_name",
+        "private_tracker_description",
+    }
+)
+
+
+def _collect_string_leaves(value: Any, *, min_len: int) -> list[str]:
+    leaves: list[str] = []
+    if isinstance(value, str):
+        if len(value) >= min_len:
+            leaves.append(value)
+    elif isinstance(value, dict):
+        for item in value.values():
+            leaves.extend(_collect_string_leaves(item, min_len=min_len))
+    elif isinstance(value, (list, tuple, set)):
+        for item in value:
+            leaves.extend(_collect_string_leaves(item, min_len=min_len))
+    return leaves
 
 
 class AppError(Exception):
@@ -50,13 +91,15 @@ def error_response(
     response_headers = {"X-Request-ID": request_id}
     if headers:
         response_headers.update(headers)
+    sanitized_message = redact_sensitive_text(message)
+    sanitized_details = safe_log_extra(details or {})
     return JSONResponse(
         status_code=status_code,
         content={
             "error": {
                 "code": code,
-                "message": message,
-                "details": details or {},
+                "message": sanitized_message,
+                "details": sanitized_details,
                 "request_id": request_id,
             }
         },
@@ -115,12 +158,31 @@ def register_exception_handlers(app: FastAPI) -> None:
     ) -> JSONResponse:
         issues: list[dict[str, str]] = []
         for err in exc.errors():
-            loc = ".".join(str(part) for part in err.get("loc", ()) if part != "body")
+            loc_parts = [str(part) for part in err.get("loc", ()) if part != "body"]
+            loc = ".".join(loc_parts)
+            err_type = str(err.get("type", "value_error"))
+            is_sensitive_field = any(
+                part.lower() in _SENSITIVE_VALIDATION_FIELDS for part in loc_parts
+            )
+            if is_sensitive_field and err_type in ("value_error", "assertion_error"):
+                msg = "Invalid value"
+            else:
+                msg = redact_sensitive_text(str(err.get("msg", "Invalid value")))
+                raw_input = err.get("input")
+                if raw_input is not None:
+                    min_len = 1 if is_sensitive_field else 2
+                    for leaf in sorted(
+                        set(_collect_string_leaves(raw_input, min_len=min_len)),
+                        key=len,
+                        reverse=True,
+                    ):
+                        if leaf in msg:
+                            msg = msg.replace(leaf, "[REDACTED]")
             issues.append(
                 {
                     "field": loc or "request",
-                    "message": str(err.get("msg", "Invalid value")),
-                    "type": str(err.get("type", "value_error")),
+                    "message": msg,
+                    "type": err_type,
                 }
             )
         first_msg = issues[0]["message"] if issues else "Invalid request payload"
@@ -141,7 +203,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             request=request,
             status_code=exc.status_code,
             code=_http_status_code_name(exc.status_code),
-            message=detail,
+            message=redact_sensitive_text(detail),
         )
 
     @app.exception_handler(Exception)

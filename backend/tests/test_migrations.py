@@ -69,8 +69,13 @@ def test_alembic_upgrade_downgrade_round_trip(tmp_path: Path) -> None:
 
 def test_health_reports_applied_schema_revision(client: TestClient, sqlite_db_path: Path) -> None:
     cfg = make_alembic_config(f"sqlite:///{sqlite_db_path}")
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0001_initial_core_tables")
 
-    response = client.get("/api/v1/health")
-    assert response.status_code == 200
-    assert response.json()["schema_revision"] == "0001_initial_core_tables"
+    response_m1 = client.get("/api/v1/health")
+    assert response_m1.status_code == 200
+    assert response_m1.json()["schema_revision"] == "0001_initial_core_tables"
+
+    command.upgrade(cfg, "head")
+    response_head = client.get("/api/v1/health")
+    assert response_head.status_code == 200
+    assert response_head.json()["schema_revision"] == "0002b_configurable_platform_core"

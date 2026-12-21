@@ -393,4 +393,8 @@ def test_no_http_recovery_endpoint_or_new_migration_introduced(
     migration_files = sorted(
         p.name for p in versions_dir.iterdir() if p.is_file() and p.name != "__init__.py"
     )
-    assert migration_files == ["0001_initial_core_tables.py"]
+    assert migration_files == [
+        "0001_initial_core_tables.py",
+        "0002a_password_reset_tokens.py",
+        "0002b_configurable_platform_core.py",
+    ]

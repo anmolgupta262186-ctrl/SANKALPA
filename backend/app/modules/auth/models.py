@@ -73,3 +73,36 @@ class AuthSession(Base):
     expires_at_utc: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
     revoked_at_utc: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     revoked_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
+class PasswordResetToken(Base):
+    """Hashed single-use expiring tokens for optional email password recovery (ARD-13)."""
+
+    __tablename__ = "password_reset_tokens"
+    __table_args__ = (
+        CheckConstraint(
+            "revoked_reason IS NULL OR revoked_reason IN "
+            "('superseded','password_changed','delivery_failed','expired')",
+            name="revoked_reason",
+        ),
+        Index(
+            "idx_password_reset_tokens_user_active",
+            "user_id",
+            "used_at_utc",
+            "revoked_at_utc",
+            "expires_at_utc",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    created_at_utc: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utc_now)
+    expires_at_utc: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    used_at_utc: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    revoked_at_utc: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    revoked_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    requested_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    requested_user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True)

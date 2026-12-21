@@ -2,7 +2,7 @@ import logging
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.core.errors import AppError
 from app.core.logging import SensitiveDataFilter, redact_sensitive_text, safe_log_extra
@@ -10,6 +10,26 @@ from app.core.logging import SensitiveDataFilter, redact_sensitive_text, safe_lo
 
 class _SamplePayload(BaseModel):
     count: int = Field(..., ge=1, le=10)
+
+
+class _SensitivePayload(BaseModel):
+    notes: str | None = None
+    condition_label: str | None = None
+    values_json: dict[str, str] | None = None
+
+    @field_validator("notes")
+    @classmethod
+    def _reject_bad_notes(cls, value: str | None) -> str | None:
+        if value is not None:
+            raise ValueError(f"bad notes content: {value}")
+        return value
+
+    @field_validator("condition_label")
+    @classmethod
+    def _reject_bad_condition(cls, value: str | None) -> str | None:
+        if value is not None:
+            raise ValueError(f"invalid condition: {value}")
+        return value
 
 
 def test_not_found_returns_standard_error_envelope(client: TestClient) -> None:
@@ -154,3 +174,145 @@ def test_logging_redacts_cookies_set_cookie_and_refresh_tokens() -> None:
     assert extra["headers"]["X-Request-ID"] == "req_123"
     assert raw_token not in extra["note"]
     assert extra["count"] == 3
+
+
+def test_logging_redacts_m2_sensitive_fields_and_reset_tokens() -> None:
+    resend_key = "re_testAbCdEf1234567890"
+    reset_tok = "rst_secret_token_value_987654"
+
+    sample = (
+        f"resend_api_key={resend_key} "
+        f"https://app.example.com/reset-password?token={reset_tok}&next=/login "
+        'notes="very private reflection" '
+        'condition_label="Screen time under 50m" '
+        'values_json={"achieved": true, "nested": {"observed_value": "42"}} '
+        'target_config_json={"kind": "threshold_condition", "condition_label": "Private goal"} '
+        'target_snapshot_json={"kind": "simple_binary", "operator": "lt"} '
+        'private_tracker_name="Secret Habit" '
+        'private_tracker_description="Personal details"'
+    )
+    redacted = redact_sensitive_text(sample)
+    for secret in (
+        resend_key,
+        reset_tok,
+        "very private reflection",
+        "Screen time under 50m",
+        "observed_value",
+        "threshold_condition",
+        "Private goal",
+        "simple_binary",
+        "Secret Habit",
+        "Personal details",
+    ):
+        assert secret not in redacted
+    assert "next=/login" in redacted
+    assert "[REDACTED]" in redacted
+
+
+def test_sensitive_data_filter_redacts_exception_traceback() -> None:
+    resend_key = "re_tracebackKey987654321"
+    reset_tok = "tok_exc_secret_123456"
+    log_filter = SensitiveDataFilter()
+    try:
+        raise RuntimeError(
+            f'failure resend_api_key={resend_key} notes="secret diary" reset_token={reset_tok}'
+        )
+    except RuntimeError as exc:
+        record = logging.LogRecord(
+            name="sankalpa.test",
+            level=logging.ERROR,
+            pathname=__file__,
+            lineno=1,
+            msg="Unhandled error",
+            args=(),
+            exc_info=(type(exc), exc, exc.__traceback__),
+        )
+
+    assert log_filter.filter(record) is True
+    assert record.exc_info is None
+    assert record.exc_text is not None
+    assert resend_key not in record.exc_text
+    assert reset_tok not in record.exc_text
+    assert "secret diary" not in record.exc_text
+    assert "[REDACTED]" in record.exc_text
+
+
+def test_safe_log_extra_redacts_private_tracker_and_nested_lists() -> None:
+    extra = safe_log_extra(
+        {
+            "visibility": "private",
+            "name": "Hidden Tracker Name",
+            "description": "Hidden Description",
+            "title_override": "Hidden Title",
+            "notes": "Sensitive note",
+            "condition_label": "Private condition",
+            "values_json": {"observed_value": "99"},
+            "target_config_json": {"target_value": "50"},
+            "target_snapshot_json": {"kind": "threshold_condition"},
+            "items": [
+                {
+                    "visibility": "standard",
+                    "name": "Study Hours",
+                    "description": "Public tracker",
+                    "notes": "Should be hidden",
+                },
+                "Bearer secret_jwt_token_value",
+            ],
+            "resend_api_key": "re_extraKey1234567890",
+        }
+    )
+    assert extra["name"] == "[REDACTED]"
+    assert extra["description"] == "[REDACTED]"
+    assert extra["title_override"] == "[REDACTED]"
+    assert extra["notes"] == "[REDACTED]"
+    assert extra["condition_label"] == "[REDACTED]"
+    assert extra["values_json"] == "[REDACTED]"
+    assert extra["target_config_json"] == "[REDACTED]"
+    assert extra["target_snapshot_json"] == "[REDACTED]"
+    assert extra["resend_api_key"] == "[REDACTED]"
+    assert extra["items"][0]["name"] == "Study Hours"
+    assert extra["items"][0]["description"] == "Public tracker"
+    assert extra["items"][0]["notes"] == "[REDACTED]"
+    assert "secret_jwt_token_value" not in extra["items"][1]
+
+
+def test_validation_and_app_errors_do_not_echo_sensitive_inputs(
+    app: FastAPI, client: TestClient
+) -> None:
+    @app.post("/api/v1/_test/sensitive-validate")
+    def _sensitive_validate(payload: _SensitivePayload) -> dict[str, bool]:
+        return {"ok": payload is not None}
+
+    resp = client.post(
+        "/api/v1/_test/sensitive-validate",
+        json={
+            "notes": "ultra_private_diary_text",
+            "condition_label": "private_threshold_label",
+            "values_json": {"bad": 123},
+        },
+    )
+    assert resp.status_code == 422
+    assert "ultra_private_diary_text" not in resp.text
+    assert "private_threshold_label" not in resp.text
+    assert "123" not in resp.text
+    assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
+
+    @app.get("/api/v1/_test/sensitive-app-error")
+    def _sensitive_app_error() -> None:
+        raise AppError(
+            status_code=400,
+            code="BAD_REQUEST",
+            message="Failed with resend_api_key=re_leakTest1234567890",
+            details={
+                "notes": "do not expose",
+                "condition_label": "hidden condition",
+                "target_snapshot_json": {"kind": "simple_binary"},
+            },
+        )
+
+    app_err_resp = client.get("/api/v1/_test/sensitive-app-error")
+    assert app_err_resp.status_code == 400
+    assert "re_leakTest1234567890" not in app_err_resp.text
+    assert "do not expose" not in app_err_resp.text
+    assert "hidden condition" not in app_err_resp.text
+    assert "simple_binary" not in app_err_resp.text
