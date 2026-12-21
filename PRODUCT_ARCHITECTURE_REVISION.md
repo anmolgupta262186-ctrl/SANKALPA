@@ -1,0 +1,719 @@
+# PRODUCT_ARCHITECTURE_REVISION.md — SANKALPA Platform Architecture Revision (Approved)
+
+> **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
+> **Status:** **Approved (`ARD-01`–`ARD-08`, 2026-12-21) · Addendum Amendments `ARD-09`–`ARD-12` Proposed — Pending User Approval**  
+> **Scope:** Design & Documentation Only (Pre-M2 Architecture Revision + M1 Product UX Gap Audit; zero application code, model, migration, or dependency changes made)  
+> **Preserved Checkpoints:** `M0` at `af0b0e8` (tag `m0-complete` on `master`); `M1` on `milestone/m1-foundation` at `8f21e00` *(NOT yet merged or tagged `m1-complete` per modified `ARD-08`)*  
+> **Target Hardware:** Ubuntu Linux laptop (`Intel i5-1334U`, ~14 GiB usable RAM), SQLite 3 (WAL) → PostgreSQL 16+  
+> **Date:** 2026-12-21  
+> **Related Canonical Docs:** [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) · [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) · [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md) · [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md)
+
+---
+
+## 1. Executive Summary & Revised Product Direction
+
+### 1.1 The Pivot
+In the M0/M1 baseline, SANKALPA was designed around **ten fixed domain modules** (`M01`–`M10`) with bespoke relational tables (`study_sessions`, `meals`, `workouts`, `expenses`, `habits`, `goals`, etc.) and a single fixed `10 × 10 = 100` scoring formula (`v1.0.0`). While disciplined and clean, that model forces every user into the same predefined categories and makes adding, removing, or reshaping personal tracking workflows require backend migrations and UI releases.
+
+This revision transforms SANKALPA into a **user-configurable Personal Discipline & Performance Intelligence Platform**:
+
+- Users decide **what** they track (Custom Tracker Builder + optional Starter Templates).
+- Users decide **how** they organize it (User-Created Workspaces, Categories, optional 1-level Subcategories, Dashboard Widgets).
+- Users decide **how** it looks and summarizes over time (First-Class Calendar & GitHub-style Activity Heatmaps with customizable statuses and colors).
+- Users decide **whether and how** it contributes to scoring (Opt-in Configurable Scoring `v2.0.0`, completely decoupled from activity tracking).
+- The original ten SANKALPA categories become **optional 1-click Starter Templates**, never mandatory features or hardcoded tables.
+
+### 1.2 Preserved Non-Negotiable Principles
+1. **Local-First & Offline-Capable:** SQLite WAL on the user's laptop by default, with full PWA offline support planned in M7.
+2. **Privacy-First Vault Isolation:** Encrypted `private_vault_entries` remains structurally isolated with **zero** foreign keys to trackers, workspaces, calendar summaries, dashboard widgets, search, or exports.
+3. **Honest Data (`Missing ≠ Failure`):** Unlogged, unscheduled, and exempt days render as calm neutral states and are never silently penalized as `0` or red failures.
+4. **Ultra-Fast Entry (`< 10s`):** Keyboard-first `Cmd/Ctrl + K` quick-log palette and compact one-tap controls remain central.
+5. **Versioned, Immutable Scoring:** Exact `Decimal` math, preserved formula history (`v1.0.0` untouched alongside `v2.0.0`), and frozen daily input snapshots.
+6. **Lightweight Modular Monolith:** Single FastAPI + SQLite + React/Vite/Tailwind v4 stack fitting within `~250–500 MiB` RAM on `Intel i5-1334U` — no microservices, Redis, Celery, or LLM frameworks.
+
+### 1.3 Disciplined Scope Boundary: v1.0 vs. Deferred (v1.1+)
+
+| Capability Area | Included in Revised **v1.0** | Explicitly Deferred to **v1.1+** |
+| :--- | :--- | :--- |
+| **Tracker Builder** | Custom name, description, icon, color, schedule, entry mode (`single_daily` / `multi_entry`), edit/archive/restore, notes, history | Tracker branching/versioned schema migrations UI, collaborative shared trackers |
+| **Field Types** | 10 core typed fields: `boolean`, `number`, `duration`, `rating`, `checklist`, `text`, `select`, `multi_select`, `currency`, `time_of_day` | File/image attachments, rich-text/Markdown block editor per field, GPS/location fields, barcode lookups |
+| **Workspaces & Hierarchy** | User-created Workspaces, Categories, optional **1-level** Subcategories | Arbitrary-depth nested folder trees, cross-workspace relational joins/rollups |
+| **Dashboard Customization** | Add, remove, pin, reorder (`sort_order`), and size presets (`sm` / `md` / `lg`) on responsive bento grid | Freeform pixel-exact drag-and-drop canvas, multi-page custom dashboard tabs |
+| **Templates** | 10 optional SANKALPA Starter Templates + user-saved reusable templates ("Save as Template") | Public/community template marketplace, template URL imports |
+| **Calendar & Heatmaps** | 52–53 week GitHub-style yearly heatmap, Monthly, Weekly matrix, Daily inspector; per-tracker & overall calendars; custom statuses & colors | Recurring calendar time-blocking / ICS two-way Google Calendar sync |
+| **Scoring Engine** | Declarative per-field-type scoring rules (`v2.0.0`), opt-in per tracker, editable weights & targets, immutable snapshots, anti-double-counting guardrails | User-written custom formula scripting / expression DSL, ML anomaly detection |
+| **Android & Sync** | `UsageStatsManager` telemetry connector (M6) feeding Digital Discipline starter template via Tailscale HTTPS (`OD-03`) | Health Connect wearables, Linux desktop window-title collector, Play Store release |
+| **UI Theme** | Dark-only Obsidian Minimal (`OD-09`), tokenized CSS custom properties | Light theme toggle (tokens already prepared) |
+
+---
+
+## 2. Revised Product Requirements & User Stories
+
+### 2.1 Capability Pillars
+
+1. **Custom Tracker Builder (`/trackers`):** Create, edit, archive, and restore trackers with custom name, description, whitelisted icon/color token, workspace & category placement, 1–20 typed fields, entry mode (`single_daily` or `multi_entry`), target/schedule rules, customizable completion statuses & colors, optional notes, full record history, and an explicit `scoring_enabled` toggle.
+2. **Custom Modules & Workspaces (`/w/:slug`):** Create distinct user-owned modules/workspaces (e.g., *Exam Prep*, *Health*, *Personal Finance*, *Creative Writing*), organize trackers inside categories and optional 1-level subcategories, create reusable custom templates, and curate the Home Dashboard (`/`) with add/remove/pin/reorder/size-preset widgets. Core System Modules remain clearly separated from User-Created Workspaces.
+3. **Calendar & Activity Intelligence (`/calendar`, `/daily/:date`):** GitHub-style yearly heatmap (52–53 weeks), Monthly calendar grid, Weekly tracker × 7-day matrix, and clickable Daily Inspector showing all records logged on any date. Supports both individual per-tracker calendars and an Overall Activity Calendar with user-configurable statuses/colors (`complete` / green, `partial` / amber, `missed` / red, `neutral` / slate, `unlogged` / subtle empty slate) and historical summaries. Missing data is never treated as failure.
+4. **Configurable Scoring (`v2.0.0`):** Opt-in per tracker with configurable weight, target, and declarative rule matched to the tracker's field type. Activity tracking (`show_in_calendar`) works independently of scoring (`scoring_enabled`). Formula versions and historical score snapshots remain immutable. Built-in guardrails prevent double-counting.
+5. **Optional Starter Templates:** All 10 original SANKALPA domains ship as pre-built, one-click optional templates users can enable, customize, rename, or ignore entirely.
+6. **Preserved Core Platform Pillars:** Existing M1 auth/session security (`Argon2id`, `auth_sessions`, `SEC-M1`/`SEC-L1`–`SEC-L4`, Web Locks cross-tab refresh), strictly isolated AES-256-GCM Private Vault (gated on `gocryptfs`/storage evaluation per `R-06`), M6 Android `UsageStatsManager` telemetry connector, M7 PWA offline outbox, and verified `sqlite3.Connection.backup()` exports.
+
+### 2.2 User Stories (`US-P1`–`US-P12`)
+
+| ID | User Story | Acceptance Criteria |
+| :--- | :--- | :--- |
+| **US-P1** | As a user, I can start with a blank workspace **or** pick only the starter templates I care about (e.g., Study, Sleep, Finance). | Fresh install creates zero mandatory domain trackers; instantiating a starter template creates an editable user tracker and category/workspace. |
+| **US-P2** | As a user, I can build a custom tracker (e.g., *Guitar Practice* with `duration` + `checklist` + `notes`) without touching code. | Tracker saves with typed field validation, appears in its workspace, logs entries immediately, and survives reloads. |
+| **US-P3** | As a user, I can archive a tracker or remove a field without losing historical data. | Archiving hides the tracker from active lists while retaining all entries, calendar history, and past score snapshots; restoring brings it back intact. |
+| **US-P4** | As a user, I can organize trackers into my own Workspaces, Categories, and optional Subcategories. | Workspaces appear dynamically under *My Workspaces* (`/w/:slug`), visually distinct from Core System routes. |
+| **US-P5** | As a user, I can customize my Home Dashboard by adding, removing, pinning, reordering, and resizing widgets. | Widget configuration persists in SQLite (`dashboard_widgets`) and restores cleanly across reloads and devices. |
+| **US-P6** | As a user, I can turn any custom tracker into a reusable template and instantiate copies later. | "Save as Template" creates a `user_custom` template with all fields, schedule, status colors, and scoring defaults (excluding personal entries). |
+| **US-P7** | As a user, I can inspect a GitHub-style yearly heatmap for an individual tracker or my overall activity. | Yearly view renders 52–53 weeks in `< 150ms` locally from `tracker_daily_summaries` with accessible text labels and tooltips. |
+| **US-P8** | As a user, I can switch seamlessly between Yearly, Monthly, Weekly, and Daily views and click any date to inspect/edit records. | Clicking any date opens `/daily/:date` (or drawer) displaying logged entries, notes, day flags (rest/sick/travel), and quick-add controls. |
+| **US-P9** | As a user, I can define custom status labels and colors (e.g., Green = *Hit Target*, Amber = *Light Session*, Slate = *Rest*, Red = *Explicit Miss*). | Unlogged days default to neutral `unlogged` slate and are never counted as `missed`/red failures unless explicitly marked. |
+| **US-P10** | As a user, I can track a hobby or journal purely for activity history **without** affecting my Daily Performance Score. | Trackers with `scoring_enabled = false` appear in calendars/trends/streaks and contribute `0` weight to `daily_scores`. |
+| **US-P11** | As a user, I can opt specific trackers into scoring, set weights and targets, and know changing them won't rewrite my past. | Updating targets/weights changes forward calculations only; past `daily_scores` and `tracker_score_snapshots` retain frozen config/inputs. |
+| **US-P12** | As a user, I can log any active tracker in under 10 seconds via `Cmd/Ctrl + K` without ever exposing Private Vault entries. | Dynamic Command Palette indexes active non-vault trackers only and submits typed entries in `<= 3` interactions. |
+
+---
+
+## 3. Revised Module Architecture (Core System vs. User-Created Workspaces)
+
+### 3.1 Boundary Separation
+
+| Layer | Module | Route(s) | Ownership & Responsibility |
+| :--- | :--- | :--- | :--- |
+| **Core System** | `auth` | `/login`, `/setup` | Preserved M1 identity, Argon2id, HS256 JWT + persistent `auth_sessions` |
+| **Core System** | `dashboard` | `/` | Customizable widget layout engine and read-only daily overview aggregator |
+| **Core System** | `trackers` | `/trackers`, `/trackers/:id` | Tracker Studio (builder), dynamic field validation, entries CRUD, archive/restore |
+| **Core System** | `workspaces` | `/w/:slug` | User-created module container, categories, and 1-level subcategories |
+| **Core System** | `templates` | `/trackers?tab=templates` | 10 system starter templates + user-created reusable templates & instantiation |
+| **Core System** | `calendar` | `/calendar`, `/daily/:date` | Materialized `tracker_daily_summaries`, yearly/month/week/day views, day flags |
+| **Core System** | `scoring` | `/daily/:date` | Versioned scoring engine (`v1.0.0` archived + `v2.0.0` configurable), snapshots |
+| **Core System** | `reflections` | `/daily/:date` | Lightweight daily/weekly/monthly reflections & honesty check (optional) |
+| **Core System** | `analytics` | `/analytics` | Cross-tracker trends, period comparisons, Pearson `r` (`n >= 14`), XP/streaks |
+| **Core System** | `vault` *(isolated)* | `/vault` *(hidden if private mode)* | AES-256-GCM Private Vault (deferred pending `gocryptfs` check per `R-06`); zero links to trackers/calendar |
+| **Core System** | `telemetry` *(M6+)* | `/telemetry` | Android `UsageStatsManager` sync (`tracked_apps`, `app_usage`, `sync_devices`, `sync_batches`) feeding opt-in tracker |
+| **Core System** | `settings` | `/settings` | Profile, timezone, scoring policy, privacy/vault controls, backups, full export |
+| **User-Created** | *Workspaces* | `/w/:slug` | Arbitrary user-defined collections (e.g., *Academics*, *Fitness*, *Side Projects*, *Finance*) containing user categories and trackers |
+
+### 3.2 Revised Backend Modular Monolith Diagram
+
+```mermaid
+flowchart TD
+    API["FastAPI REST Layer (/api/v1/*)"]
+
+    subgraph CoreInfra["Core Infrastructure (Preserved from M1)"]
+        Auth["auth\n(Argon2id, JWT, auth_sessions)"]
+        Settings["settings\n(user_settings, policy, tz)"]
+        Crypto["crypto (M2+)\n(AES-256-GCM for Vault)"]
+        DBLayer["SQLAlchemy 2.0\n(SQLite WAL / PostgreSQL 16+)"]
+    end
+
+    subgraph PlatformModules["Core Platform Modules"]
+        WS["workspaces\n(Workspaces & Categories)"]
+        Trk["trackers\n(Builder, Field Validator, Entries)"]
+        Tpl["templates\n(10 Starters + User Templates)"]
+        Cal["calendar\n(Daily Rollups, Heatmaps, Day Flags)"]
+        Scr["scoring\n(Formula v1.0.0 + v2.0.0)"]
+        Ref["reflections\n(Daily/Period Notes)"]
+        Ana["analytics\n(Trends, Pearson r, XP/Streaks)"]
+        Dash["dashboard\n(Widget Grid & Today Summary)"]
+        Vault["vault (STRICTLY ISOLATED)"]
+        Sync["telemetry / sync (M6+)\n(Android UsageStats Connector)"]
+    end
+
+    DB[("SQLite WAL (MVP)\nPostgreSQL 16+ (Future)")]
+
+    API --> Auth
+    API --> PlatformModules
+    Tpl --> WS
+    Tpl --> Trk
+    Trk --> WS
+    Trk --> Cal
+    Sync --> Trk
+    Dash --> Cal
+    Dash --> Scr
+    Dash --> Trk
+    Scr --> Cal
+    Scr --> Trk
+    Scr --> Ref
+    Ana --> Cal
+    Ana --> Scr
+    Vault --> Crypto
+    PlatformModules --> DBLayer
+    CoreInfra --> DBLayer
+    DBLayer --> DB
+```
+
+> **Boundary Rule:** Cross-module reads go through each module's public `service.py` interface only. `vault` has zero imports from or into `trackers`, `workspaces`, `calendar`, `dashboard`, `templates`, or `analytics`. The only permitted bridge to `scoring` remains the existing explicit opt-in (`OFF` by default, `OD-07`) anonymized boolean signal.
+
+### 3.3 Hardware Resource Budget (`Intel i5-1334U`, ~14 GiB RAM)
+- Adding materialized `tracker_daily_summaries` keeps yearly heatmap reads (365 rows × active trackers) under **5 ms** in SQLite WAL with zero runtime JSON parsing.
+- Expected steady-state RAM stays **`~130–250 MiB` backend + static PWA** (well under the `<= 500 MiB` budget; M1 measured `125.9 MiB` RSS).
+
+---
+
+## 4. Storage Strategy Evaluation & Custom Tracker Data Model
+
+### 4.1 Trade-off Evaluation: Pure JSON vs. Pure Relational EAV vs. Hybrid
+
+| Evaluation Criterion | Option A: Pure JSON (`schema_json` + `values_json`) | Option B: Pure Relational EAV (`fields` + `field_values` rows) | Option C: **Hybrid Relational Core + Typed JSON Payload + Daily Rollup (Recommended)** |
+| :--- | :--- | :--- | :--- |
+| **Schema Flexibility** | Very high — single table, zero field joins | High — each field is a row, supports field-level FK constraints | **High** — `tracker_fields` rows govern validation, lifecycle, and immutable `field_key`s |
+| **365-Day Heatmap & Calendar Query Speed** | Slow — requires scanning & parsing `values_json` across thousands of entries | Medium/Slow — heavy multi-join pivots across `field_values` | **Very Fast** — O(1) indexed range scan on `tracker_daily_summaries` (no JSON parsing) |
+| **Pearson `r` & Numeric Trend Analytics** | Fragile — dialect-specific SQL JSON extraction differs between SQLite & PostgreSQL | Verbose — self-joins per metric, painful NULL/type handling | **Clean & Portable** — `primary_numeric_value` (`Numeric(14,4)`) + `tracker_daily_summaries.aggregated_value` index directly in SQLite & PG |
+| **Non-Destructive Field Evolution** | Easy to drift — renaming/deleting keys orphans old JSON unless manually tracked | Clean FK lineage, hard to reconstruct atomic multi-field entries | **Clean** — soft-archiving `tracker_fields.is_archived` hides field in UI while keeping historical `values_json` intact & readable |
+| **Write Atomicity & Offline Sync** | Simple — 1 row per entry | Complex — 1 entry requires N row inserts/updates and partial-write conflict risks | **Simple & Atomic** — 1 `tracker_entries` row per log + transactional upsert of 1 `tracker_daily_summaries` row |
+| **Exact `Decimal` Fidelity** | Requires JSON string encoding convention | Multiple nullable typed columns (`val_num`, `val_bool`, `val_text`, `val_date`) | **Preserved** — `primary_numeric_value`/`aggregated_value` use `Numeric(14,4)`; `number`/`currency` inside `values_json` serialize as exact decimal strings |
+| **SQLite WAL & PG 16+ Portability** | Good, except SQL JSON path operators diverge | Good, verbose queries | **Excellent** — standard SQLAlchemy 2.0 `Uuid`, `Numeric`, `Date`, `UTCDateTime`, `JSON` with zero dialect-specific SQL |
+| **Implementation Complexity** | Lowest upfront, highest maintenance debt later | High query/ORM complexity for solo developer | **Low–Moderate** — small cohesive table set, trivial to test and maintain |
+
+**Architectural Decision (Approved — `ARD-01`):** Adopt **Option C — Hybrid Relational Core + Typed JSON Entry Payload + Materialized Daily Rollup**. It eliminates the heatmap/analytics weaknesses of pure JSON, avoids the join/sync pain of pure EAV, guarantees atomic entry writes, and stays 100% portable between SQLite 3 WAL and PostgreSQL 16+.
+
+---
+
+### 4.2 Entity-Relationship Diagram (Revised Core + Platform Tables)
+
+```mermaid
+erDiagram
+    users ||--|| user_settings : configures
+    users ||--o{ auth_sessions : authenticates
+    auth_sessions ||--o| auth_sessions : rotates_to
+    users ||--o{ daily_records : anchors_day
+    users ||--o{ workspaces : owns
+    workspaces ||--o{ tracker_categories : organizes
+    tracker_categories ||--o{ tracker_categories : subcategories
+    workspaces ||--o{ trackers : groups
+    tracker_categories ||--o{ trackers : classifies
+    users ||--o{ trackers : defines
+    trackers ||--o{ tracker_fields : defines_schema
+    trackers ||--o{ tracker_entries : records
+    trackers ||--o{ tracker_daily_summaries : summarizes
+    users ||--o{ tracker_templates : saves
+    users ||--o{ dashboard_widgets : arranges
+    users ||--o{ daily_scores : earns
+    scoring_formula_versions ||--o{ daily_scores : calculates
+    daily_scores ||--|{ tracker_score_snapshots : breaks_down
+    trackers ||--o{ tracker_score_snapshots : scored_in
+    users ||--o{ reflections : writes
+    users ||--o{ private_vault_entries : isolates
+    users ||--o{ sync_devices : pairs
+    users ||--o{ sync_batches : uploads
+    users ||--o{ tracked_apps : classifies
+    tracked_apps ||--o{ app_usage : logs_usage
+    sync_devices ||--o{ app_usage : reports
+    sync_devices ||--o{ sync_batches : submits
+    users ||--o{ gamification_events : unlocks
+```
+
+> **Structural Isolation Guarantee:** `private_vault_entries` connects **only** to `users.id` — zero foreign keys to `workspaces`, `trackers`, `tracker_entries`, `tracker_daily_summaries`, `dashboard_widgets`, `daily_scores`, or `reflections`.
+
+---
+
+### 4.3 Platform Table Specifications
+
+All tables use SQLAlchemy 2.0 portable types (`Uuid`, `UTCDateTime`, `Date`, `Numeric(p, s)`, `JSON`, `Boolean`, `Integer`, `String`), enforce `user_id NOT NULL FK -> users.id ON DELETE CASCADE` (except global `system_starter` rows in `tracker_templates` and `scoring_formula_versions`), and include `version` (`Integer DEFAULT 1`) for optimistic concurrency.
+
+#### 1. `workspaces` *(User-Created Modules)*
+| Column | SQLAlchemy Type | Constraints / Default | Notes |
+| :--- | :--- | :--- | :--- |
+| `id` | `Uuid` | `PK` | UUIDv4 |
+| `user_id` | `Uuid` | `FK → users.id CASCADE`, `NN` | Tenant |
+| `slug` | `String(80)` | `NN` | URL-safe slug for `/w/:slug` |
+| `name` | `String(80)` | `NN` | e.g., `Academics`, `Health`, `Finance` |
+| `description` | `String(280)` | nullable | Optional short summary |
+| `icon` | `String(40)` | `NN DEFAULT 'folder'` | Whitelisted Lucide icon key |
+| `color_token` | `String(24)` | `NN DEFAULT 'indigo'` | Whitelisted semantic token or validated hex |
+| `sort_order` | `Integer` | `NN DEFAULT 0` | Sidebar display ordering |
+| `is_archived` | `Boolean` | `NN DEFAULT false` | Soft archive preserves child history |
+| `created_at_utc` / `updated_at_utc` | `UTCDateTime` | `NN` | UTC |
+| `version` | `Integer` | `NN DEFAULT 1` | Optimistic concurrency |
+- **Unique:** `UQ (user_id, slug)` · **Index:** `idx_workspaces_user_order (user_id, is_archived, sort_order)`
+
+#### 2. `tracker_categories` *(Categories + Max 1-Level Subcategories)*
+| Column | SQLAlchemy Type | Constraints / Default | Notes |
+| :--- | :--- | :--- | :--- |
+| `id` | `Uuid` | `PK` | UUIDv4 |
+| `user_id` | `Uuid` | `FK → users.id CASCADE`, `NN` | Tenant |
+| `workspace_id` | `Uuid` | `FK → workspaces.id CASCADE`, `NN` | Owning workspace (verified same `user_id`) |
+| `parent_category_id` | `Uuid` | `FK → tracker_categories.id SET NULL`, nullable | Optional 1-level parent (service rejects depth > 1 and cycles) |
+| `name` | `String(80)` | `NN` | Category or subcategory label |
+| `icon` | `String(40)` | `NN DEFAULT 'tag'` | Whitelisted Lucide icon key |
+| `color_token` | `String(24)` | `NN DEFAULT 'slate'` | Whitelisted token or hex |
+| `sort_order` | `Integer` | `NN DEFAULT 0` | Display order |
+| `is_archived` | `Boolean` | `NN DEFAULT false` | Soft archive |
+| `created_at_utc` / `updated_at_utc` | `UTCDateTime` | `NN` | UTC |
+| `version` | `Integer` | `NN DEFAULT 1` | Optimistic concurrency |
+- **Index:** `idx_tracker_categories_ws (user_id, workspace_id, parent_category_id, sort_order)`
+
+#### 3. `trackers` *(Custom Tracker Definitions)*
+| Column | SQLAlchemy Type | Constraints / Default | Notes |
+| :--- | :--- | :--- | :--- |
+| `id` | `Uuid` | `PK` | UUIDv4 |
+| `user_id` | `Uuid` | `FK → users.id CASCADE`, `NN` | Tenant |
+| `workspace_id` | `Uuid` | `FK → workspaces.id CASCADE`, `NN` | Owning workspace |
+| `category_id` | `Uuid` | `FK → tracker_categories.id SET NULL`, nullable | Optional category/subcategory |
+| `template_key` | `String(64)` | nullable | Provenance if instantiated from a template (e.g., `starter.study_productivity`) |
+| `name` | `String(100)` | `NN` | Display name |
+| `description` | `String(400)` | nullable | Optional purpose/instructions |
+| `icon` | `String(40)` | `NN DEFAULT 'activity'` | Whitelisted Lucide icon key |
+| `color_token` | `String(24)` | `NN DEFAULT 'indigo'` | Tracker accent token/hex |
+| `entry_mode` | `String(20)` | `NN`, `CK IN ('single_daily','multi_entry')` | 1 record/day vs. multiple timestamped entries/day (e.g., meals, expenses, study sessions) |
+| `schedule_json` | `JSON` | `NN` | e.g., `{"type": "daily"}`, `{"type": "weekdays", "days": [1,3,5]}`, `{"type": "weekly_target", "times": 4}`, `{"type": "flexible"}` |
+| `status_config_json` | `JSON` | `NN` | Custom labels, colors, semantic kinds (`complete`/`partial`/`missed`/`neutral`/`unlogged`), and threshold mapping |
+| `show_in_calendar` | `Boolean` | `NN DEFAULT true` | Independent of scoring |
+| `scoring_enabled` | `Boolean` | `NN DEFAULT false` | Opt-in contribution to Daily Performance Score |
+| `scoring_weight` | `Numeric(6, 2)` | `NN DEFAULT 10.00`, `CK >= 0` | Relative weight among active scored trackers |
+| `scoring_rule_type` | `String(30)` | nullable, `CK IN ('binary','threshold_linear','cap_decay','target_band','scale_linear','checklist_ratio','composite_weighted')` | Declarative scoring rule (null when `scoring_enabled = false`) |
+| `scoring_config_json` | `JSON` | nullable | Rule parameters (target, tolerance, cap, field weights) — zero hardcoded personal targets |
+| `connector_key` | `String(40)` | nullable | Optional system telemetry binding (e.g., `android_app_usage` in M6+) |
+| `sort_order` | `Integer` | `NN DEFAULT 0` | Order inside workspace |
+| `is_archived` | `Boolean` | `NN DEFAULT false` | Soft archive retains history |
+| `archived_at_utc` | `UTCDateTime` | nullable | Archive audit timestamp |
+| `created_at_utc` / `updated_at_utc` | `UTCDateTime` | `NN` | UTC |
+| `version` | `Integer` | `NN DEFAULT 1` | Optimistic concurrency |
+- **Indexes:** `idx_trackers_user_ws (user_id, workspace_id, is_archived, sort_order)`, `idx_trackers_user_scoring (user_id, scoring_enabled, is_archived)`
+
+#### 4. `tracker_fields` *(Relational Field Definitions)*
+| Column | SQLAlchemy Type | Constraints / Default | Notes |
+| :--- | :--- | :--- | :--- |
+| `id` | `Uuid` | `PK` | UUIDv4 |
+| `user_id` | `Uuid` | `FK → users.id CASCADE`, `NN` | Tenant |
+| `tracker_id` | `Uuid` | `FK → trackers.id CASCADE`, `NN` | Owning tracker |
+| `field_key` | `String(64)` | `NN` | Immutable snake_case key referenced by `values_json` |
+| `label` | `String(80)` | `NN` | User-editable display label |
+| `field_type` | `String(20)` | `NN`, `CK IN ('boolean','number','duration','rating','checklist','text','select','multi_select','currency','time_of_day')` | Core v1.0 field types |
+| `unit` | `String(20)` | nullable | e.g., `min`, `kcal`, `g`, `ml`, `steps`, `INR` |
+| `is_required` | `Boolean` | `NN DEFAULT false` | Enforced on entry validation |
+| `is_primary_metric` | `Boolean` | `NN DEFAULT false` | Marks the primary field extracted into `primary_numeric_value` / rollup (max 1 active per tracker) |
+| `aggregation_mode` | `String(15)` | `NN DEFAULT 'sum'`, `CK IN ('sum','avg','latest','max','min','count')` | How `multi_entry` rows roll up to daily summary |
+| `default_value_json` | `JSON` | nullable | Optional prefill for <10s entry |
+| `validation_json` | `JSON` | `NN` | Bounds, options, checklist items, regex-free length rules |
+| `sort_order` | `Integer` | `NN DEFAULT 0` | Form display order |
+| `is_archived` | `Boolean` | `NN DEFAULT false` | Hides field forward-only; old values stay readable |
+| `created_at_utc` / `updated_at_utc` | `UTCDateTime` | `NN` | UTC |
+| `version` | `Integer` | `NN DEFAULT 1` | Optimistic concurrency |
+- **Unique:** `UQ (tracker_id, field_key)` · **Index:** `idx_tracker_fields_tracker (user_id, tracker_id, is_archived, sort_order)`
+
+#### 5. `tracker_entries` *(Atomic Entry Records + Typed JSON Payload)*
+| Column | SQLAlchemy Type | Constraints / Default | Notes |
+| :--- | :--- | :--- | :--- |
+| `id` | `Uuid` | `PK` | Client or server UUID |
+| `user_id` | `Uuid` | `FK → users.id CASCADE`, `NN` | Tenant |
+| `tracker_id` | `Uuid` | `FK → trackers.id CASCADE`, `NN` | Owning tracker |
+| `record_date` | `Date` | `NN` | Logical local date (`YYYY-MM-DD`) |
+| `occurred_at_utc` | `UTCDateTime` | `NN` | Exact UTC event instant |
+| `values_json` | `JSON` | `NN` | Validated map `{field_key: typed_value}` |
+| `primary_numeric_value` | `Numeric(14, 4)` | nullable | Denormalized from `is_primary_metric` for fast SQL trends/correlations |
+| `primary_boolean_value` | `Boolean` | nullable | Denormalized boolean/completion metric |
+| `completion_ratio` | `Numeric(5, 4)` | nullable, `CK (0..1)` | Per-entry progress vs target (`0.0000`–`1.0000`) |
+| `computed_status_key` | `String(40)` | `NN DEFAULT 'unlogged'` | Status derived from `status_config_json` |
+| `status_override_key` | `String(40)` | nullable | Optional explicit user override for that entry/day |
+| `notes` | `Text` | nullable | Optional note (`<= 4,000` chars) |
+| `source` | `String(20)` | `NN DEFAULT 'manual'`, `CK IN ('manual','timer','telemetry','import')` | Data provenance |
+| `client_entry_id` | `String(64)` | nullable | Idempotency key for PWA outbox / Android sync |
+| `created_at_utc` / `updated_at_utc` | `UTCDateTime` | `NN` | UTC |
+| `version` | `Integer` | `NN DEFAULT 1` | Optimistic concurrency |
+- **Unique:** `UQ (user_id, client_entry_id)` *(SQLite/PG partial unique index `WHERE client_entry_id IS NOT NULL` so multiple manual entries without a client ID are allowed while offline/Android retries remain strictly idempotent)* · **Indexes:** `idx_tracker_entries_tracker_date (user_id, tracker_id, record_date DESC)`, `idx_tracker_entries_user_date (user_id, record_date DESC)`
+- **Service Rule:** For `entry_mode == 'single_daily'`, upsert atomically per `(user_id, tracker_id, record_date)`.
+
+#### 6. `tracker_daily_summaries` *(Materialized Calendar & Heatmap Index — Deterministically Rebuildable)*
+Updated transactionally inside the same DB transaction whenever an entry is created/edited/deleted or a day exemption changes. **Rebuild Guarantee:** Every row is strictly derived from canonical records (`tracker_entries`, `trackers`, `tracker_fields`, `daily_records`) and can be dropped and deterministically rebuilt via `rebuild_daily_summary` / `rebuild_tracker_summaries` (`POST /api/v1/calendar/rebuild`).
+
+| Column | SQLAlchemy Type | Constraints / Default | Notes |
+| :--- | :--- | :--- | :--- |
+| `id` | `Uuid` | `PK` | UUIDv4 |
+| `user_id` | `Uuid` | `FK → users.id CASCADE`, `NN` | Tenant |
+| `tracker_id` | `Uuid` | `FK → trackers.id CASCADE`, `NN` | Owning tracker |
+| `record_date` | `Date` | `NN` | Local logical date |
+| `is_scheduled` | `Boolean` | `NN` | Evaluated against tracker's `schedule_json` |
+| `is_exempt` | `Boolean` | `NN DEFAULT false` | True for explicit rest/sick/travel exemption |
+| `entry_count` | `Integer` | `NN DEFAULT 0`, `CK >= 0` | Number of entries that day |
+| `aggregated_value` | `Numeric(14, 4)` | nullable | Rolled-up primary numeric metric |
+| `target_value` | `Numeric(14, 4)` | nullable | Frozen target active at computation time |
+| `completion_ratio` | `Numeric(5, 4)` | nullable, `CK (0..1)` | Normalized completion ratio |
+| `status_key` | `String(40)` | `NN` | Active status key (user-customizable label) |
+| `status_kind` | `String(20)` | `NN`, `CK IN ('complete','partial','missed','neutral','unlogged')` | Canonical semantic category for heatmaps/accessibility |
+| `status_color_token` | `String(24)` | `NN` | Resolved color token/hex snapshot |
+| `updated_at_utc` | `UTCDateTime` | `NN` | UTC |
+- **Unique:** `UQ (user_id, tracker_id, record_date)` · **Indexes:** `idx_tds_user_date (user_id, record_date)`, `idx_tds_tracker_date (user_id, tracker_id, record_date DESC)`
+
+#### 7. `tracker_templates` *(System Starter & User-Reusable Templates)*
+| Column | SQLAlchemy Type | Constraints / Default | Notes |
+| :--- | :--- | :--- | :--- |
+| `id` | `Uuid` | `PK` | UUIDv4 |
+| `user_id` | `Uuid` | `FK → users.id CASCADE`, nullable | `NULL` for `system_starter` global templates; non-null for `user_custom` |
+| `template_key` | `String(64)` | `NN` | e.g., `starter.nutrition` or `user.guitar_practice` |
+| `scope` | `String(20)` | `NN`, `CK IN ('system_starter','user_custom')` | Read-only system starters vs editable user templates |
+| `name` | `String(100)` | `NN` | Template title |
+| `description` | `String(400)` | nullable | What it tracks |
+| `icon` | `String(40)` | `NN` | Whitelisted Lucide icon key |
+| `suggested_workspace_name` | `String(80)` | nullable | Default workspace name suggested on 1-click install |
+| `definition_json` | `JSON` | `NN` | Declarative tracker + fields + default status/scoring config |
+| `is_archived` | `Boolean` | `NN DEFAULT false` | Soft archive |
+| `created_at_utc` / `updated_at_utc` | `UTCDateTime` | `NN` | UTC |
+| `version` | `Integer` | `NN DEFAULT 1` | Optimistic concurrency |
+- **Unique:** Partial unique indexes for SQLite/PG NULL safety: `uq_tracker_templates_system_key (template_key) WHERE scope = 'system_starter'` and `uq_tracker_templates_user_key (user_id, template_key) WHERE scope = 'user_custom'`.
+
+#### 8. `dashboard_widgets` *(Customizable Home Layout)*
+| Column | SQLAlchemy Type | Constraints / Default | Notes |
+| :--- | :--- | :--- | :--- |
+| `id` | `Uuid` | `PK` | UUIDv4 |
+| `user_id` | `Uuid` | `FK → users.id CASCADE`, `NN` | Tenant |
+| `widget_type` | `String(30)` | `NN`, `CK IN ('score_ring','calendar_heatmap','tracker_kpi','tracker_quick_log','workspace_summary','streak_xp','daily_notes')` | Approved widget registry |
+| `title_override` | `String(80)` | nullable | Optional custom card heading |
+| `config_json` | `JSON` | `NN` | Referenced `tracker_id` / `workspace_id` / window (`7d`/`30d`/`year`), verified same `user_id` |
+| `is_pinned` | `Boolean` | `NN DEFAULT false` | Pinned widgets render above unpinned |
+| `size` | `String(10)` | `NN DEFAULT 'md'`, `CK IN ('sm','md','lg')` | Clean bento grid column span |
+| `sort_order` | `Integer` | `NN DEFAULT 0` | Display order |
+| `created_at_utc` / `updated_at_utc` | `UTCDateTime` | `NN` | UTC |
+| `version` | `Integer` | `NN DEFAULT 1` | Optimistic concurrency |
+- **Index:** `idx_dashboard_widgets_user (user_id, is_pinned DESC, sort_order)`
+
+#### 9. `daily_scores` & `tracker_score_snapshots` *(Immutable Scoring History)*
+- **`daily_scores`**: `id`, `user_id`, `record_date` (`UQ (user_id, record_date)`), `formula_version` (`FK → scoring_formula_versions.version`), `total_score` (`Numeric(5,2)`, nullable if `< min_coverage_pct`), `coverage_pct` (`Numeric(5,2)`), `active_trackers_count`, `scheduled_scored_count`, `is_valid_day`, `work_accuracy_index` (optional nullable), `consistency_index_14d` (nullable), `config_snapshot_json` (frozen missing policy, weights, targets), `computed_at_utc`.
+- **`tracker_score_snapshots`** *(replaces fixed `category_scores` for `v2.0.0`)*: `id`, `daily_score_id` (`FK → daily_scores.id CASCADE`), `user_id`, `tracker_id` (`FK → trackers.id SET NULL`, nullable so deleting a tracker never breaks historical scores), `tracker_name_snapshot` (`String(100)`), `weight_snapshot` (`Numeric(6,2)`), `rule_type_snapshot` (`String(30)`), `score` (`Numeric(5,2)`, nullable when `missing`/`rest_exempt`/`not_scheduled`), `data_status` (`CK IN ('logged','partial','rest_exempt','missing','not_scheduled')`), `inputs_snapshot_json` (exact frozen inputs used to produce `score`).
+
+#### 10. Supporting Tables Retained from M0/M1 Baseline
+- Preserved unchanged from M1: `users`, `auth_sessions`, `user_settings`, `daily_records`, `scoring_formula_versions`.
+- Retained for future milestones: `reflections` (M4), `gamification_events` (M5), `private_vault_entries` (gated on `R-06` `gocryptfs` evaluation), `tracked_apps`, `app_usage`, `sync_devices`, `sync_batches` (M6–M7).
+
+---
+
+## 5. Custom Field & Validation Model
+
+### 5.1 Supported v1.0 Field Types (10 Types)
+
+| `field_type` | `values_json` Storage | Primary Metric Extraction | Validation (`validation_json`) | UI Control |
+| :--- | :--- | :--- | :--- | :--- |
+| `boolean` | `true` / `false` | `primary_boolean_value` (`1`/`0` for ratio) | none | One-tap toggle / checkbox |
+| `number` | Exact decimal string `"125.50"` | `Decimal` → `primary_numeric_value` | `min`, `max`, `step`, `decimals` (`0..4`) | Numeric input (`tabular-nums`) + quick steppers |
+| `duration` | Integer minutes `45` (or seconds optional) | `Decimal(minutes)` → `primary_numeric_value` | `min_minutes` (`>= 0`), `max_minutes` (`<= 1440`) | Duration picker + optional reload-safe timer assist |
+| `rating` | Integer `4` | `Decimal(rating)` → `primary_numeric_value` | `min` (default `1`), `max` (default `5` or `10`) | Star / segmented button strip |
+| `checklist` | `[{"id": "c1", "done": true}, ...]` | `done_count / total_count` → `completion_ratio` | `items` (1–50 items: `{id, label, weight?}`) | Inline tappable checklist |
+| `text` | String `"Notes..."` | None (not numeric) | `min_length`, `max_length` (`<= 4000`), `multiline` | Single-line input or textarea |
+| `select` | Option key string `"clean"` | Optional numeric `score_map[option]` | `options` (1–30: `{key, label, color?, score?}`) | Dropdown / pill selector |
+| `multi_select` | Array of keys `["cardio", "core"]` | Count or optional weighted sum | `options` (1–30), `min_items`, `max_items` | Multi-pill toggle selector |
+| `currency` | Exact decimal string `"340.00"` | `Decimal` → `primary_numeric_value` | `currency_code` (ISO 4217), `min` (`>= 0`), `max` | Currency input (`Decimal`, `tabular-nums`, never float) |
+| `time_of_day` | 24h local `"23:30"` | Minutes from midnight (optional bedtime diff) | Strict `HH:MM` 24-hour pattern | Compact time picker |
+
+### 5.2 Dynamic Runtime Validation & Guardrails
+- On every `POST`/`PATCH` entry write, `trackers/validator.py` dynamically constructs a strict **Pydantic v2 validation pass** from the tracker's active `tracker_fields` definitions:
+  - Rejects unknown field keys unless preserving already-archived keys on historical edits.
+  - Enforces `is_required`, numeric bounds, decimal precision, valid option keys, and `max_length`.
+  - Uses Python `Decimal` exclusively for `number` and `currency` (never `float`).
+  - Hard platform caps prevent JSON bombs / DoS: max **20** active fields/tracker, max **50** checklist items/field, max **30** select options/field, max **4,000** chars/text field, max **32 KiB** total `values_json` per entry.
+  - Zero dynamic `eval()`, `exec()`, or user-supplied regex compilation.
+
+### 5.3 Non-Destructive Schema Evolution Policy
+- `field_key` is **immutable** once at least one entry exists for that tracker.
+- Editing a field's `label`, `unit`, `default_value_json`, or `validation_json` applies **forward-only** (historical entries remain readable and valid).
+- Removing a field sets `is_archived = true` on `tracker_fields` — old `values_json[field_key]` data is never deleted and still displays read-only in historical day views.
+- Incompatible `field_type` changes (e.g., `text` → `number`) are disallowed in place; the UI guides the user to archive the old field and create a new typed field.
+
+---
+
+## 6. Calendar & Activity Intelligence Model
+
+### 6.1 Four First-Class Views
+1. **Yearly GitHub-Style Heatmap (`/calendar?view=year` and `/trackers/:id?tab=calendar`):**
+   - 52–53 week grid (7 rows × columns aligned to `user_settings.week_start_day`).
+   - Color intensity maps to `status_kind` / `completion_ratio` (or discrete status color on per-tracker calendars).
+   - Hover/focus tooltip shows date, status label, logged count/value, and score (if applicable). Keyboard-navigable and screen-reader labelled (color is never the sole indicator).
+2. **Monthly Calendar (`/calendar?view=month`):**
+   - Classic calendar cells showing compact status dot strip, daily completion count (e.g., `4/5`), optional score pill, and day flags (`Rest`, `Travel`).
+3. **Weekly Matrix (`/calendar?view=week`):**
+   - Scheduled trackers as rows × 7 days as columns — fast inline one-tap status/entry toggling inspired by Loop Habit Tracker.
+4. **Daily Inspector (`/daily/:date` or slide-over drawer from any clickable date):**
+   - Lists every scheduled tracker (logged + unlogged cleanly separated), unscheduled logged entries, day context toggles (`is_rest_day`, `is_sick_or_travel_day`, `zero_spend_confirmed`), optional Daily Reflection, and score breakdown if scoring is enabled.
+
+### 6.2 Overall Activity Calendar vs. Per-Tracker Calendar
+- **Per-Tracker Calendar:** Reads `tracker_daily_summaries` filtered to `tracker_id`. Renders the tracker's **own** custom status colors/labels (e.g., green `>= 100%`, amber `40–99%`, red explicit miss, slate unlogged/unscheduled/exempt).
+- **Overall Activity Calendar:** Aggregates across all trackers with `show_in_calendar = true`:
+  - Computes `logged_count`, `complete_count`, `partial_count`, `missed_count`, and `scheduled_count` per date.
+  - Default overall intensity uses **completion coverage across scheduled active trackers** when logged, overlaid subtly with `Daily Performance Score` if scoring is enabled.
+  - **Missing ≠ Failure Guarantee:** Days with `entry_count == 0` and zero explicit `missed` records render as neutral **`unlogged`** (`#1F2631` / Obsidian empty cell) — **never red**. Only an explicit `missed` status (e.g., user marked *Missed* or logged a threshold-failing entry like *180m distracting screen time*) paints a red/drift signal.
+
+### 6.3 Customizable Status Model (`status_config_json`)
+Every tracker maps outcomes onto 5 canonical `status_kind` buckets while letting users customize labels, colors, and thresholds:
+
+| Canonical `status_kind` | Default Label | Default Color Token | Trigger Example | Treated as Failure? |
+| :--- | :--- | :--- | :--- | :---: |
+| `complete` | Done / Hit Target | `emerald` (`#10b981`) | `ratio >= 1.0`, `boolean == true`, or user override | No |
+| `partial` | Partial / In Progress | `amber` (`#f59e0b`) | `0 < ratio < 1.0` | No (renders `partial` badge) |
+| `missed` | Missed / Over Limit | `rose` (`#f43f5e`) | Explicit user "Missed" mark, `boolean == false` logged, or cap exceeded | Yes (explicitly logged only) |
+| `neutral` | Rest / Exempt / Off-Schedule | `slate` (`#475569`) | `is_exempt == true`, `is_scheduled == false`, or note-only tracker | No |
+| `unlogged` | Not Logged | `subtle` (`#1f2631`) | No entry recorded yet | **Never** |
+
+Users may also define extra custom status entries inside `status_config_json` (e.g., `"light_session"` mapped to `status_kind: "partial"`, custom color `"#38bdf8"`, label `"Light Session"`) and override any single day's status via `status_override_key`.
+
+### 6.4 Historical Trends & Summaries
+Computed strictly from `tracker_daily_summaries`:
+- **Completion Rate:** `complete_days / (complete_days + partial_days + missed_days)` — excludes `unlogged` / `neutral` by default (with an optional strict toggle *"Include unlogged scheduled days in denominator"* inside the tracker view).
+- **Current / Best Streak:** Counts consecutive `complete` (or optionally `complete`/`partial`) scheduled days, optionally respecting 1 non-punishing rest/grace day per 7 days.
+- **Rolling Numeric Aggregates:** 7d / 30d / 90d sum, mean, median, min, max over logged days only.
+
+---
+
+## 7. User-Created Modules, Workspaces & Starter Templates
+
+### 7.1 Workspace Lifecycle
+- Users can create, rename, re-icon, re-color, reorder, archive, and restore Workspaces (`/w/:slug`).
+- Core System routes (`/`, `/calendar`, `/daily/:date`, `/analytics`, `/trackers`, `/settings`, `/vault`, `/telemetry`) cannot be deleted or overwritten by user workspace slugs (reserved-slug check).
+- Inside a Workspace view (`/w/:slug`), trackers group neatly by Category and optional 1-level Subcategory, with inline Quick-Log actions, mini 30-day spark heatmaps, and `+ Add Tracker` / `+ From Template` CTAs.
+
+### 7.2 Dashboard Widget Customization (`/`)
+Users assemble their Home Dashboard using `dashboard_widgets`:
+- **Available Widget Types:** `score_ring`, `calendar_heatmap` (overall or single tracker), `tracker_kpi`, `tracker_quick_log`, `workspace_summary`, `streak_xp`, `daily_notes`.
+- **Controls:** Add, remove, pin to top, reorder (`sort_order` with up/down keyboard-accessible controls + optional drag handle), and choose grid size (`sm` = 1 col, `md` = 2 cols, `lg` = full row) inside a clean `1280px` Obsidian bento grid.
+- **Safe Default:** On fresh setup, seeds 3 calm starter widgets (`score_ring`, `calendar_heatmap` [90-day], `streak_xp`) with an unobtrusive *Customize Dashboard* button.
+
+### 7.3 The 10 Classic SANKALPA Categories as Optional Starter Templates
+
+| # | `template_key` | Suggested Workspace | Entry Mode | Core Fields | Default Scoring Rule (if opted in) |
+| :-: | :--- | :--- | :--- | :--- | :--- |
+| 1 | `starter.study_productivity` | Learning & Work | `multi_entry` | `duration` (focused min, primary), `select` (session type), `rating` (focus quality 1–5), `select` (DSA outcome), `text` (subject) | `composite_weighted` (target 240 min/day) |
+| 2 | `starter.digital_discipline` | Digital Wellbeing | `single_daily` | `duration` (distracting min, primary), `duration` (late-night min), `number` (app limits hit) — *optional M6 `android_app_usage` connector* | `cap_decay` (limit 60m, hard cap 180m) |
+| 3 | `starter.nutrition` | Health | `multi_entry` | `number` (calories kcal), `number` (protein g, primary), `number` (water ml), `select` (meal quality) | `composite_weighted` (kcal band + protein + water) |
+| 4 | `starter.fitness_activity` | Health | `multi_entry` | `duration` (workout min, primary), `number` (steps), `rating` (RPE), `number` (bodyweight) | `threshold_linear` (rest-day exemptible) |
+| 5 | `starter.sleep_recovery` | Health | `single_daily` | `duration` (sleep min, primary), `time_of_day` (bedtime), `rating` (quality), `rating` (recovery) | `target_band` (`420–540` min) + regularity |
+| 6 | `starter.personal_habits` | Daily Habits | `single_daily` | `checklist` (daily build/avoid items, primary) | `checklist_ratio` (core `1.5×`, standard `1.0×`) |
+| 7 | `starter.financial_discipline` | Finance | `multi_entry` | `currency` (amount, primary), `select` (category), `select` (`need`/`want`/`impulse`), `select` (method) | `cap_decay` (daily allowance + zero-spend flag) |
+| 8 | `starter.goal_completion` | Planning | `multi_entry` | `text` (goal title), `select` (horizon/priority), `number` (progress %), `boolean` (done) | `checklist_ratio` (priority-weighted) |
+| 9 | `starter.time_management` | Learning & Work | `single_daily` | `time_of_day` (morning plan time), `number` (planned vs actual %), `number` (distractions/hr) | `composite_weighted` |
+| 10 | `starter.self_discipline_reflection` | Reflections | `single_daily` | `boolean` (honesty check done), `rating` (mood/energy), `text` (wins/friction) | `binary` / meta-discipline (never averages others) |
+
+**User-Created Templates:** From any tracker's menu, *"Save as Template"* copies its fields, schedule, status config, and scoring rule into `tracker_templates` (`scope = 'user_custom'`) with **zero** personal entry history.
+
+---
+
+## 8. Configurable Scoring Engine (`Formula v2.0.0` — Approved `ARD-05` Conditions)
+
+### 8.1 Mandatory `ARD-05` Approval Conditions (All 8 Enforced)
+1. **Independent Concepts:** Activity tracking (`show_in_calendar`), calendar status (`status_key`/`status_kind`), and performance scoring (`scoring_enabled`) remain strictly independent concepts.
+2. **Missing ≠ Failure:** Unlogged, `missing`, `rest_exempt`, and `not_scheduled` states never automatically mean failure (`0` or red indicators).
+3. **Configurable Coverage Thresholds:** `user_settings.scoring_min_coverage_pct` (`Numeric(5, 2) NOT NULL DEFAULT 50.00`, `CHECK BETWEEN 0 AND 100`) is user-editable in `/settings` and frozen into every score snapshot.
+4. **Immutable Snapshots & Versions:** Historical `daily_scores`, `tracker_score_snapshots`, and `scoring_formula_versions` remain immutable; target/weight/rule changes apply forward-only unless the user explicitly runs a scoped recalculation (which flips the prior row `is_current = false` and appends a new row).
+5. **Optional Participation:** Trackers default to `scoring_enabled = false` and participate in scoring strictly by explicit opt-in.
+6. **Double-Counting Prevention:** Max 1 contribution per tracker, unique `field_key` per `composite_weighted` sub-rule summing to `100%`, overlap warning on duplicate `template_key` or `connector_key`, and zero cross-tracker score references.
+7. **Declarative Rules Only:** Only the 7 whitelisted declarative rules below are executed over exact `Decimal` math — **never** execute user-provided code, scripts, or `eval()`/`exec()`.
+8. **Historical `v1.0.0` Preservation:** `scoring_formula_versions` row **`v1.0.0`** (seeded in M1 `0001_initial_core_tables`) remains untouched and historically preserved alongside `v2.0.0`.
+
+### 8.2 Preserving Formula History
+- `scoring_formula_versions` retains **`v1.0.0`** untouched (immutable baseline record already seeded in M1 migration `0001`).
+- Migration `0003_scoring_v2_and_reflections` seeds **`v2.0.0`** (`"Configurable Tracker-Driven Scoring"`) and adds `user_settings.scoring_min_coverage_pct` (`DEFAULT 50.00`).
+- Changing a tracker's target, weight, or scoring rule creates forward-only calculations; existing `daily_scores` and `tracker_score_snapshots` remain frozen unless the user explicitly runs a scoped recalculation preview/apply.
+
+### 8.3 Independence of Activity Tracking vs. Scoring
+- `show_in_calendar = true, scoring_enabled = false` → Tracker appears in heatmaps, calendars, streaks, and trend charts, with zero impact on the Daily Performance Score.
+- `show_in_calendar = true, scoring_enabled = true` → Tracker contributes according to its configured `scoring_weight` and `scoring_rule_type`.
+- `scoring_enabled = true, show_in_calendar = false` → Allowed (contributes to score without cluttering overall calendar grids).
+
+### 8.4 Declarative Per-Field-Type Scoring Rules (Exact `Decimal`, `0.00–10.00`)
+All rules clamp output strictly to `[0.00, 10.00]` (`ROUND_HALF_UP`). Zero arbitrary user scripts or `eval()`.
+
+| `scoring_rule_type` | Typical Field Types | Formula Summary |
+| :--- | :--- | :--- |
+| `binary` | `boolean` | `10.00` when target state met (e.g., `true` for build, `false` for avoid); `0.00` when logged opposite |
+| `threshold_linear` | `number`, `duration`, `currency` | `min(10.00, (value / target) * 10.00)` (e.g., study minutes, steps, protein) |
+| `cap_decay` | `number`, `duration`, `currency` | `10.00` if `value <= limit`; linear decay to `0.00` at `hard_cap` (e.g., screen time, daily spend) |
+| `target_band` | `number`, `duration`, `time_of_day` | `10.00` inside `[target - tol, target + tol]`; linear decay outside to `0.00` at `max_deviation` (e.g., calories, sleep duration, bedtime) |
+| `scale_linear` | `rating` | `((value - min) / (max - min)) * 10.00` |
+| `checklist_ratio` | `checklist` | `(sum(weight_i * done_i) / sum(weight_i)) * 10.00` |
+| `composite_weighted` | Multi-field trackers | Weighted sum of 2–6 declarative sub-rules above (weights validated to sum to `100%`) |
+
+### 8.5 Daily Score Normalization Formula (`normalize_active` Default)
+For a given `record_date`, let $S$ be the set of active scored trackers that are scheduled (or logged), excluding `missing`, `rest_exempt`, and `not_scheduled`:
+
+$$\text{TotalScore} = \frac{\sum_{t \in S} \left(\text{score}_t \times \text{weight}_t\right)}{\sum_{t \in S} \left(10.00 \times \text{weight}_t\right)} \times 100.00$$
+
+$$\text{CoveragePct} = \frac{\sum_{t \in S} \text{weight}_t}{\sum_{t \in \text{ScheduledScored}} \text{weight}_t} \times 100.00$$
+
+- **Valid Day Threshold:** `is_valid_day = (CoveragePct >= scoring_min_coverage_pct)` (default `50.00%`, configurable in `/settings`, frozen in `config_snapshot_json`). Below threshold, UI displays `In Progress / Insufficient Data` rather than a skewed `100/100`.
+- **Partial Transparency (`OD-06`):** `partial` trackers are included immediately with a visible **`partial` badge**.
+- **Secondary Indices:** Keep `Consistency Index (14d)` (valid-day ratio + low score variance) and optional `Output Quality Index` (derived only from trackers tagged as quality metrics) separate from `TotalScore`.
+
+### 8.6 Anti-Double-Counting Guardrails
+1. Each tracker may contribute at most **once** to `daily_scores`.
+2. Within `composite_weighted`, each `field_key` may appear in at most **one** sub-rule, and sub-rule weights must sum to `100%`.
+3. Activating two trackers from the same `template_key` (or overlapping connectors like `android_app_usage`) displays an explicit overlap warning before enabling `scoring_enabled = true` on the second tracker.
+4. No tracker can reference another tracker's score (preventing circular inflation).
+
+---
+
+## 9. API Design (`/api/v1/*`)
+
+All endpoints return the standard M1 JSON error envelope, require Bearer JWT (backed by SEC-M1 `auth_sessions` check), enforce strict `user_id` scoping, and return `409 VERSION_CONFLICT` on stale `version` updates.
+
+| Group | Method & Path | Purpose |
+| :--- | :--- | :--- |
+| **Workspaces** | `GET /workspaces` · `POST /workspaces` · `PATCH /workspaces/{id}` · `POST /workspaces/{id}/archive` · `POST /workspaces/{id}/restore` · `PUT /workspaces/reorder` | Manage user-created modules |
+| **Categories** | `GET /workspaces/{id}/categories` · `POST /workspaces/{id}/categories` · `PATCH /categories/{id}` · `POST /categories/{id}/archive` | Manage categories & 1-level subcategories |
+| **Trackers** | `GET /trackers` · `POST /trackers` · `GET /trackers/{id}` · `PATCH /trackers/{id}` · `POST /trackers/{id}/archive` · `POST /trackers/{id}/restore` | Custom Tracker Builder CRUD & lifecycle |
+| **Fields** | `POST /trackers/{id}/fields` · `PATCH /trackers/{id}/fields/{field_id}` · `POST /trackers/{id}/fields/{field_id}/archive` · `PUT /trackers/{id}/fields/reorder` | Schema management (immutable `field_key`, soft-archive) |
+| **Entries** | `GET /trackers/{id}/entries?from=&to=&limit=&cursor=` · `POST /trackers/{id}/entries` · `PATCH /entries/{id}` · `DELETE /entries/{id}` | Atomic validated entry logging + summary rollup update |
+| **Templates** | `GET /templates?scope=` · `POST /templates` (save from tracker) · `POST /templates/{id}/instantiate` · `POST /templates/{id}/archive` | 10 starters + user templates |
+| **Calendar** | `GET /calendar/heatmap?from=&to=` · `GET /calendar/month?year=&month=` · `GET /calendar/week?start=` · `GET /calendar/day/{date}` · `PUT /calendar/day/{date}/flags` · `POST /calendar/rebuild` · `GET /trackers/{id}/calendar/heatmap?from=&to=` · `GET /trackers/{id}/calendar/summary?from=&to=` | Yearly/month/week/day intelligence, day exemptions & deterministic rollup rebuild |
+| **Dashboard** | `GET /dashboard/today` · `GET /dashboard/widgets` · `POST /dashboard/widgets` · `PATCH /dashboard/widgets/{id}` · `DELETE /dashboard/widgets/{id}` · `PUT /dashboard/widgets/reorder` | Customizable bento widgets & today overview |
+| **Scoring** | `GET /scoring/daily/{date}` · `GET /scoring/formulas` · `POST /scoring/recalculate` *(explicit date/range)* | `v2.0.0` immutable snapshots & formula metadata |
+| **Analytics** | `GET /analytics/trends?tracker_id=&from=&to=` · `GET /analytics/correlations?x=&y=&from=&to=` · `GET /analytics/gamification` | Trends, Pearson `r` (`n >= 14` guard), XP/streaks |
+| **Preserved M1** | `/health`, `/setup/*`, `/auth/*`, `/settings` | Unchanged from M1 (`8f21e00`) |
+| **Future Core** | `/vault/*` (gated on `R-06`), `/sync/*` (M6–M7) | Strictly isolated Vault & Android telemetry |
+
+---
+
+## 10. Frontend Navigation & UX Changes
+
+### 10.1 Revised Navigation Hierarchy
+
+```mermaid
+flowchart TD
+    Shell["SANKALPA App Shell\n(Obsidian Dark + Cmd/Ctrl+K)"]
+
+    subgraph Core["Core System"]
+        Dash["/  Dashboard\n(Customizable Widgets)"]
+        Cal["/calendar  Calendar & Activity\n(Year Heatmap / Month / Week)"]
+        Daily["/daily/:date  Daily Detail\n(Entries, Score & Reflection)"]
+        Ana["/analytics  Intelligence\n(Trends, Correlations, XP)"]
+        Studio["/trackers  Tracker Studio\n(Builder & Starter Templates)"]
+    end
+
+    subgraph Workspaces["My Workspaces (Dynamic User-Created)"]
+        WS1["/w/:slug  User Workspace(s)\n(Categories + Trackers)"]
+        WSNew["+ New Workspace"]
+    end
+
+    subgraph System["System"]
+        Vault["/vault  Private Vault\n(Hidden if hide_private_mode)"]
+        Tel["/telemetry  Screen Time & Sync (M6+)"]
+        Set["/settings  Settings, Backups & Export"]
+    end
+
+    Shell --> Core
+    Shell --> Workspaces
+    Shell --> System
+```
+
+### 10.2 Key UX Improvements
+- **Dynamic `Cmd/Ctrl + K` Palette:** Indexes all active non-vault trackers (`"Log Guitar Practice"`, `"Log Water"`), workspaces, calendar jumps (`"Go to 2026-12-01"`), and Tracker Studio actions. **Never** indexes Private Vault metadata.
+- **Calm Onboarding (Empty-State Choice):** After setup, instead of forcing 10 trackers, offers two clean cards: *"Start with Recommended Templates"* (cherry-pick from the 10 starters) or *"Start Blank & Build Your First Tracker"*.
+- **Mobile Bottom Nav (`< 768px`):** 4 core tabs (`Dashboard`, `Calendar`, `Workspaces`, `Analytics`) + centered **Quick-Log `+` FAB** (opens pinned/recent trackers sheet) + `More` drawer (`Tracker Studio`, `Telemetry`, `Vault` [if visible], `Settings`).
+- **Design Tokens Preserved:** Keeps existing Obsidian Minimal Tailwind v4 `@theme` tokens (`#0B0D10` canvas, `#252D3A` hairlines, WCAG 2.1 AA contrast, `JetBrains Mono` `tabular-nums`, dark-only v1.0 per `OD-09`).
+
+---
+
+## 11. Migration Strategy from Existing M1 Schema
+
+### 11.1 Impact on the 5 Existing M1 Tables
+
+| Existing M1 Table | Required Change | Risk |
+| :--- | :--- | :---: |
+| `users` | **None** — preserved untouched | Zero |
+| `auth_sessions` | **None** — preserved untouched (all SEC-M1/SEC-L3 guarantees intact) | Zero |
+| `user_settings` | **Additive column in `0003` (M4)** — `scoring_min_coverage_pct Numeric(5,2) NOT NULL DEFAULT 50.00` (`CHECK BETWEEN 0 AND 100`); existing `targets_json` remains valid | Zero |
+| `daily_records` | **None** — already anchors `(user_id, record_date)` with `is_rest_day`, `is_sick_or_travel_day`, `zero_spend_confirmed`, `day_plan_created_at_utc` | Zero |
+| `scoring_formula_versions` | **Additive seed row in `0003` (M4)** — `v2.0.0` inserted alongside preserved `v1.0.0` row | Zero |
+
+### 11.2 Safe Additive Migration Sequence (22 Tables Total)
+1. **`0001_initial_core_tables` (M1 — Completed & Unchanged — 5 tables):** `users`, `auth_sessions`, `user_settings`, `daily_records`, `scoring_formula_versions` (seeds `v1.0.0`). Never rewrite applied migrations.
+2. **`0002_configurable_platform_core` (M2 — 8 approved tables; +2 proposed in §14 `ARD-10` → 10 tables total, + 10 starter seeds):** Creates `workspaces`, `tracker_categories`, `trackers`, `tracker_fields`, `tracker_entries`, `tracker_daily_summaries`, `tracker_templates` (seeds 10 `system_starter` rows including `starter.goal_completion`), `dashboard_widgets`, plus proposed `calendar_status_presets` and `calendar_day_marks` (see §14). Uses Alembic `render_as_batch=True` with SQLite-safe partial unique indexes.
+3. **`0003_scoring_v2_and_reflections` (M4 — 3 tables + 1 column + `v2.0.0` seed):** Adds `user_settings.scoring_min_coverage_pct` via batch alter, seeds `scoring_formula_versions` row `v2.0.0` (`v1.0.0` preserved), and creates `daily_scores`, `tracker_score_snapshots`, `reflections`.
+4. **`0004_gamification_events` (M5 — 1 table):** Creates `gamification_events`.
+5. **`0005_telemetry_and_sync` (M6–M7 — 4 tables):** Creates `sync_devices`, `sync_batches`, `tracked_apps`, `app_usage`.
+6. **Gated Vault Migration (`000x_private_vault` — 1 table, after `ARD-07` / `R-06` storage approval):** Creates strictly isolated `private_vault_entries` (FK only to `users.id`).
+- **Coexistence Guarantee:** All existing M1 backend tests (`33`) and frontend tests (`14`) stay green throughout the transition. Full `upgrade()` and `downgrade()` round-trips must pass on a temp SQLite copy before each commit.
+
+---
+
+## 12. Security, Privacy & Data Ownership Considerations
+
+1. **All M1 Security Controls Preserved:** Immediate access-token revocation (`SEC-M1`), placeholder JWT secret rejection (`SEC-L1`), dummy Argon2id timing protection (`SEC-L2`), atomic conditional refresh rotation (`SEC-L3`), cookie/token log redaction (`SEC-L4`), and frontend Web Locks cross-tab refresh coordination (`8f21e00`).
+2. **Strict Tenant & Reference Isolation (IDOR Prevention):** When creating/updating a tracker, entry, category, or widget, repositories verify **every** referenced FK (`workspace_id`, `category_id`, `tracker_id`, `parent_category_id`) belongs to `current_user_id` — preventing cross-user linking even if a UUID is guessed.
+3. **Hardening User-Defined Schemas & Formulas:**
+   - Zero `eval()`, `exec()`, or dynamic code execution anywhere.
+   - Scoring rules execute only whitelisted Python functions over `Decimal` inputs.
+   - Icon keys validated against an explicit allowlist; custom colors validated against allowlisted token names or strict `^#[0-9a-fA-F]{6}$` hex pattern (no CSS/HTML/SVG injection).
+   - Strict Pydantic v2 field/item/length/payload-size caps (`<= 32 KiB` `values_json`) prevent denial-of-service.
+4. **Private Vault Isolation (`R-06` Gate):** `private_vault_entries` remains excluded from M1 and gated until `gocryptfs` or equivalent user-space encrypted storage is evaluated and approved. It can **never** be attached to a custom tracker, calendar heatmap, dashboard widget, template export, or `Cmd/Ctrl + K` index.
+5. **Data Ownership & Portability:** Full JSON/CSV export covers workspaces, categories, tracker schemas, custom templates, raw entries, `tracker_daily_summaries`, and immutable score snapshots — enabling complete local inspection or future migration to PostgreSQL 16+. Safe online SQLite backups continue using `sqlite3.Connection.backup()` + `PRAGMA quick_check`.
+
+### 12.1 Additional Architectural Requirements Compliance Matrix (All 10 Mandated)
+
+| # | Approved Requirement | Enforced Mechanism |
+| :-: | :--- | :--- |
+| **1** | `tracker_fields` validate every entry payload | `trackers/validator.py` builds strict Pydantic v2 validation from active `tracker_fields` rows (`Decimal`, caps: `<=20` fields, `<=50` checklist items, `<=30` options, `<=4000` chars text, `<=32 KiB` JSON, zero regex/eval) |
+| **2** | Archived trackers/fields never destroy history | Soft-archive `is_archived = true` on `workspaces`, `tracker_categories`, `trackers`, `tracker_fields`; immutable `field_key` after first entry; `tracker_score_snapshots.tracker_id` uses `ON DELETE SET NULL` with `tracker_name_snapshot` |
+| **3** | User-customizable calendar status labels & colors | `trackers.status_config_json` maps custom labels, whitelisted color tokens / validated `#RRGGBB` hex, and thresholds onto 5 canonical `status_kind` buckets (`complete`, `partial`, `missed`, `neutral`, `unlogged`) |
+| **4** | Individual tracker & overall calendar views | Per-tracker (`/trackers/:id?tab=calendar`, `/api/v1/trackers/{id}/calendar/heatmap`) + overall activity (`/calendar`, `/api/v1/calendar/*`) |
+| **5** | Blank workspace or optional templates on start | Zero mandatory domain trackers seeded; onboarding offers *Start Blank* or cherry-picking from 10 optional Starter Templates |
+| **6** | User-created modules separate from Core System | Reserved core-slug guard on `/w/:slug`, distinct *My Workspaces* nav group, separate backend module slices |
+| **7** | Ownership & isolation at DB and API levels | `user_id NOT NULL FK -> users.id CASCADE` on all tenant tables + `.where(Model.user_id == current_user_id)` + cross-FK ownership verification (`workspace_id`, `category_id`, `parent_category_id`, `tracker_id`, widget target IDs) |
+| **8** | Avoid unnecessary complexity; SQLite initial DB | Modular monolith on SQLite 3 (WAL, `foreign_keys = ON`, `busy_timeout = 5000`, `synchronous = NORMAL`); zero microservices, Redis, Celery, Kubernetes, GraphQL, or LLMs; portable SQLAlchemy 2.0 types |
+| **9** | Rebuildable materialized daily summaries | `tracker_daily_summaries` transactionally updated and deterministically rebuildable from canonical `tracker_entries`, `trackers`, `tracker_fields`, `daily_records` via `POST /api/v1/calendar/rebuild` |
+| **10** | Future Android tracking & sync without schema redesign | Retains `sync_devices`, `sync_batches` (`payload_type`: `'app_usage'` \| `'tracker_entries'`), `tracked_apps`, `app_usage`; links via `trackers.connector_key`, `tracker_entries.source`, partial-unique `client_entry_id`, `version`, UTC + `record_date` |
+
+---
+
+## 13. Approved Milestone Roadmap & ARD Decision Record
+
+### 13.1 Revised Milestone Roadmap (`M0`–`M8`)
+
+| Milestone | Title | Scope Summary | Status |
+| :---: | :--- | :--- | :--- |
+| **M0** | Research & Architecture | Initial docs & feasibility | **Completed (`m0-complete`, `af0b0e8`)** |
+| **M1** | Foundation & Core App | FastAPI + SQLite WAL + Auth (`SEC-M1`/`L1`–`L4`, Web Locks) + Obsidian shell + Settings | **Implemented on `milestone/m1-foundation` (`8f21e00`) — Pending Manual Browser Verification & M1 Readiness Report (`ARD-08`); NOT merged or tagged** |
+| **M2** | Core Platform Engine | Migration `0002` (8 approved tables; +2 proposed in §14 → 10 tables total + 10 starter seeds), Workspaces/Categories/1-level Subcategories, Custom Tracker Builder (10 types + dynamic validator), Entries CRUD, `tracker_daily_summaries` upsert & rebuild, `dashboard_widgets` API foundation, Blank-or-Template onboarding; plus proposed `ARD-09`–`ARD-12` (see §14: `range_tiers` rating engine, manual calendar marks & Month/Daily UI, private trackers, Settings sticky Save/Discard & nav cleanup) *(Vault gated on `ARD-07` / `R-06`)* | **Planned Next — Pending `ARD-09`–`ARD-12` ([M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md))** |
+| **M3** | Calendar & Dashboard Customization | Yearly GitHub Heatmap, Month/Week/Day Inspector views, per-tracker & overall calendar UI, custom status label/color manager UI, interactive `dashboard_widgets` bento grid (`sm`/`md`/`lg`), dynamic `Cmd/Ctrl + K` | Planned |
+| **M4** | Configurable Scoring (`v2.0.0`) & Reflections | Migration `0003` (`scoring_min_coverage_pct`, `v2.0.0` seed, `daily_scores`, `tracker_score_snapshots`, `reflections`), declarative per-field rules, anti-double-counting, live Score Ring | Planned |
+| **M5** | Analytics & Intelligence | Migration `0004` (`gamification_events`), cross-tracker trends, period comparisons, Pearson `r` explorer (`n >= 14`), non-punishing streaks, XP/achievements | Planned |
+| **M6** | Android Companion & Telemetry Connector | Migration `0005` (`sync_devices`, `sync_batches`, `tracked_apps`, `app_usage`), native Kotlin `UsageStatsManager` APK (`minSdk 29`, Tailscale HTTPS) feeding trackers via `connector_key` | Planned |
+| **M7** | Notifications, PWA Offline Outbox & Sync | WorkManager background sync + IndexedDB outbox for dynamic tracker entries + local quiet-hours reminders | Planned |
+| **M8** | Security Audit, Backups, E2E & Release `v1.0.0` | `sqlite3.backup()`/`restore.py`, full portable export, Playwright E2E, PostgreSQL 16+ dry-run, RAM/p95 profiling | Planned |
+
+### 13.2 Approved ARD Decisions Record (`ARD-01`–`ARD-08`, Approved 2026-12-21)
+
+| ID | Decision Topic | Final Decision | Status |
+| :--- | :--- | :--- | :---: |
+| **ARD-01** | **Tracker Data Storage Model** | **Hybrid Relational Core + Typed JSON Entry Payload + Materialized `tracker_daily_summaries`** (deterministically rebuildable) | **Approved** |
+| **ARD-02** | **v1.0 Field Types Scope** | All **10 core types** (`boolean`, `number`, `duration`, `rating`, `checklist`, `text`, `select`, `multi_select`, `currency`, `time_of_day`); attachments/relations/scripts deferred to v1.1+ | **Approved** |
+| **ARD-03** | **Workspace Hierarchy Depth** | **Workspaces → Categories → optional 1-level Subcategories** (max depth 1, cycle-free) | **Approved** |
+| **ARD-04** | **Goals & Reflections Placement** | **Daily Reflection** remains a Core capability (`/daily/:date`); **Goals** begins as an optional Starter Template (`starter.goal_completion`) | **Approved** |
+| **ARD-05** | **Configurable Scoring `v2.0.0`** | Declarative rules + weighted `normalize_active` with **all 8 mandatory conditions** (§8.1): independent concepts, missing ≠ failure, configurable `scoring_min_coverage_pct`, immutable snapshots/versions, opt-in participation, anti-double-counting, declarative rules only (zero `eval()`), **`v1.0.0` historically preserved** | **Approved with Conditions** |
+| **ARD-06** | **Dashboard Customization Depth** | **Add / remove / pin / reorder with responsive `sm` / `md` / `lg` presets** (`dashboard_widgets`) | **Approved** |
+| **ARD-07** | **Private Vault Timing (`R-06`)** | Private Vault remains **gated on a separate encrypted-storage evaluation** (`gocryptfs` or equivalent) before implementation | **Approved** |
+| **ARD-08** | **Git Sequence & M1 Release Gate** | **Do NOT merge M1 or create `m1-complete` tag yet.** First: (1) complete pending manual browser verification of M1, (2) resolve any issues discovered, (3) verify working tree & branch history, (4) present final M1 readiness report, and **(5) wait for explicit user approval** before merging M1 into `master` or tagging `m1-complete` | **Approved (Modified)** |
+
+---
+
+## 14. Post-M1 Product UX Gap Audit & Proposed Amendments (`ARD-09`–`ARD-12`)
+
+> **Status:** **Proposed Amendments — Pending User Approval (2026-12-21).**  
+> **Preservation Notice:** Previously approved `ARD-01`–`ARD-08` and `OD-01`–`OD-09` above remain **completely untouched**. All items below are explicit proposed amendments grounded in the manual M1 inspection and codebase audit.
+
+### 14.1 M1 Product UX Gap Audit Summary (Verified Against Codebase)
+
+| Gap | Observed Problem | Verified M1 Codebase Status | Plan / Doc Gap Addressed |
+| :---: | :--- | :--- | :--- |
+| **A** | Fixed tracker experience & placeholder pages | `frontend/src/app/routes.ts` hardcodes `/goals`, `/study`, `/screen-time`, `/nutrition`, `/fitness`, `/finance`, `/habits`. `router.tsx` mounts `ModulePlaceholderPage` (`Scheduled: M2/M3/M4/M5/M6`) for 9 routes + `/daily/:date`. `Sidebar.tsx`, `MobileBottomNav.tsx`, `MoreDrawer.tsx`, `CommandPalette.tsx` hardcode fixed domain links (`Study`/`Habits` as primary mobile tabs; `Formula v1.0.0` / `M1` footer badge). `DashboardPage.tsx` renders synthetic `SAMPLE_DATA` with a hardcoded `10-Category Snapshot`. | Retire/redirect legacy M1 fixed routes in M2, update mobile nav/drawer/palette, and replace the hardcoded 10-category sample dashboard (`ARD-12`). |
+| **B** | Incomplete Add Tracker creation experience | Zero tracker creation UI or backend endpoints in M1 (`0001_initial_core_tables` has 5 tables only). | Add guided multi-step `AddTrackerModal` / `/trackers/new` covering identity, workspace/category/subcategory, visibility (`standard`/`private`), 10-type fields/targets/limits, schedule, calendar participation, custom statuses, optional rating rules, and optional scoring opt-in. |
+| **C** | Configurable rating engine missing `range_tiers`, custom scales & independence | Zero rating engine in M1. Previous `SCORING.md` `v2.0.0` had only 7 rules tightly coupled to overall Daily Performance Score (`0–10` scale, M4). | Add 8th declarative rule `range_tiers` (e.g., Screen Time `0–60=10`, `61–120=8`, `121–180=6`, `181–240=3`, `>240=0`), configurable `scale_min`/`scale_max`, independent `rating_enabled`, strict overlap/gap validation, and `rating_explanation_json` (`ARD-09`). |
+| **D** | Calendar-first experience & manual date marking absent | No `/calendar` route or tables in M1; `/daily/:date` is a `ModulePlaceholderPage` (`Scheduled: M4`). Previous plan deferred all calendar UI to M3 and had no manual mark model. | Add `calendar_status_presets` and `calendar_day_marks` (24 tables total, `0002` creates 10 tables) supporting overall zero-tracker manual marks and per-tracker marks with custom labels/colors/notes and `unlogged` vs `missed` semantics (`ARD-10`). |
+| **E** | Private user-created trackers not modeled | Only `user_settings.hide_private_mode` and `vault_*` fields exist in M1; Private Vault is gated on `ARD-07` / `R-06`. | Add `trackers.visibility` (`'standard' \| 'private'`), strict default-exclusion from trackers list/Overall Calendar/Dashboard/CommandPalette/Analytics/Default Exports, separate private calendar, explicit scoring opt-in, and log/error scrubbing — explicitly distinct from gated AES-256-GCM Private Vault (`ARD-11`). |
+| **F** | Workspace creation vs Add Tracker discoverability | Neither action exists in M1. | Provide two distinct, top-level discoverable actions: **`+ Add Tracker`** and **`+ Create Workspace`** (`ARD-12`). |
+| **G** | Settings page "missing" Save Changes button & legacy 10-category UI | `frontend/src/features/settings/SettingsPage.tsx` **does** have a `Save changes` button (lines 169–171), but it sits in a **non-sticky top header** above a tall ~1,600px+ form (`ScoringTargetsSection.tsx` renders all 10 legacy category cards inline), scrolling off-screen. No sticky bar, no `Unsaved changes` indicator, no `Discard changes` button, no inline client-side validation (and `sleep_min_full_minutes`/`sleep_max_full_minutes` inputs are omitted from the UI). Backend `GET/PATCH /api/v1/settings` **works and persists properly** with `version` optimistic concurrency (`409 VERSION_CONFLICT`) and `user_id` isolation (verified by `test_settings_and_isolation.py` & `SettingsPage.test.tsx`). Copy still shows `"deferred until M2"` for Vault. | Redesign `/settings` with sticky bottom Save/Discard bar, dirty indicator, inline validation, scroll-visible banners, revised sections, and a collapsible `"Legacy v1.0.0 / Starter Default Targets"` accordion preserving full `targets_json` API compatibility (`ARD-12`). |
+
+### 14.2 Proposed ARD Amendments (`ARD-09`–`ARD-12` — Pending Approval)
+
+| ID | Decision Topic | Proposed Amendment | Status |
+| :--- | :--- | :--- | :---: |
+| **ARD-09** | **Configurable Per-Tracker Rating Engine & `range_tiers`** | Decouple per-tracker rating (`trackers.rating_enabled` default `false`, `trackers.rating_config_json`) from overall Daily Performance Score (`scoring_enabled` default `false`). Add **`range_tiers`** as the 8th whitelisted declarative rule (`binary`, `threshold_linear`, `cap_decay`, `target_band`, `scale_linear`, `checklist_ratio`, `range_tiers`, `composite_weighted`) with configurable `scale_min`/`scale_max` (normalized to `0.00–10.00` via exact `Decimal` only when opted into overall scoring), strict non-overlapping/contiguous boundary validation, missing-data neutrality (`NULL`, never `0`), and `rating_explanation_json` stored on `tracker_daily_summaries` + live preview endpoint `POST /api/v1/trackers/rating-preview`. Zero `eval()` or user scripts. | **Proposed — Pending Approval** |
+| **ARD-10** | **Calendar-First Manual Date Marking & Status Presets** | Add 2 tables to M2 migration `0002_configurable_platform_core` (canonical total **22 → 24 tables**, `0002` creates **10 tables**): `calendar_status_presets` (lazy-seeded `green`/`yellow`/`red`/`neutral`, max 20 active) and `calendar_day_marks` (`scope_type`: `'overall'` with `tracker_id=NULL` requiring zero trackers, or `'tracker'` feeding `recompute_daily_summary`). Preserves label/color snapshots on historical marks, optional notes (`<= 4,000` chars), and distinguishes `unlogged` (`#1F2631`) from explicit `missed` (`#F43F5E`). | **Proposed — Pending Approval** |
+| **ARD-11** | **Private User-Created Trackers (`visibility='private'`)** | Add `trackers.visibility` (`'standard' \| 'private'`, default `'standard'`) for ordinary sensitive personal trackers (e.g., private habit tracking). **Explicitly distinct from gated AES-256-GCM Private Vault (`ARD-07` / `R-06`).** Enforces strict default-exclusion from `GET /trackers`, Overall Calendar, Dashboard widgets (`422` rejected), `Cmd/Ctrl+K`, Analytics, and Default Exports; dedicated separate calendar; `scoring_enabled=false` by default requiring explicit confirmation; `hide_private_mode` hides UI entrypoints; log/error scrubbing in `logging.py` & `errors.py`; honest `R-06` unencrypted-`ext4` storage disclosure. | **Proposed — Pending Approval** |
+| **ARD-12** | **M2 vs. M3 Split, Coherent Navigation & Settings Redesign** | **M2** delivers: 10-table `0002`, guided Add Tracker + separate Create Workspace, `range_tiers` Rating Engine + preview API, Calendar Status Presets & Manual Date Marking, working `/calendar` (Monthly + Daily Inspector `/daily/:date` + Per-Tracker Calendar), Private user-created trackers + isolation, redesigned `/settings` with sticky Save/Discard bar & backward-compatible collapsible legacy `targets_json`, clean Dashboard onboarding, and coherent nav retiring M1 hardcoded domain routes. **M3** delivers: 52–53w Yearly GitHub Heatmap, Weekly 7-Day Matrix, interactive `dashboard_widgets` bento grid (`sm`/`md`/`lg`), and dynamic `Cmd/Ctrl+K` (standard active trackers + workspaces + date jumps only). | **Proposed — Pending Approval** |
+
+### 14.3 Proposed Schema & API Delta Summary (22 → 24 Tables)
+- **New M2 Tables in `0002`:** `calendar_status_presets`, `calendar_day_marks`.
+- **Extended M2 Columns:** `trackers` adds `visibility`, `rating_enabled`, `rating_config_json`, `'range_tiers'` in `scoring_rule_type` CHECK, and `idx_trackers_user_vis`; `tracker_daily_summaries` adds `computed_rating` (`Numeric(8,2)`), `rating_scale_max` (`Numeric(8,2)`), and `rating_explanation_json` (`JSON`).
+- **New M2 Endpoints:** `POST /api/v1/trackers/rating-preview`, `GET/POST/PATCH/archive/reorder /api/v1/calendar/status-presets`, `GET /api/v1/calendar/marks`, `PUT/DELETE /api/v1/calendar/marks/{date}`, `PUT/DELETE /api/v1/trackers/{id}/calendar/marks/{date}`.
+- **Preserved Compatibility:** `0001_initial_core_tables` and `GET/PATCH /api/v1/settings` (including `targets_json` and `version` concurrency) remain 100% intact.

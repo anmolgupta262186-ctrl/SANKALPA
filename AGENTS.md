@@ -1,7 +1,7 @@
 # AGENTS.md — SANKALPA Engineering & Collaboration Rules
 
-> **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence System  
-> **Current Milestone:** M1 — Project Foundation and Core Application (In Progress on `milestone/m1-foundation`; M0 completed at `af0b0e8`, tag `m0-complete`)  
+> **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
+> **Current Milestone:** M1 — Project Foundation and Core Application (Implemented on `milestone/m1-foundation` at `8f21e00` — **NOT yet merged or tagged `m1-complete` per modified `ARD-08`**; pending manual browser verification, issue resolution, git verification, and final M1 readiness report). Platform Architecture Revision v2.0 (`ARD-01`–`ARD-08`) approved `2026-12-21`.  
 > **Last Updated:** 2026-12-21
 
 This file governs how human developers and AI coding agents (including OpenAI Codex and Antigravity) collaborate on SANKALPA. Read this file before planning, writing, reviewing, or committing any change.
@@ -20,18 +20,21 @@ This file governs how human developers and AI coding agents (including OpenAI Co
 
 ## 2. Canonical Documentation Map
 
-All eight root documents are the single source of truth and must remain mutually consistent:
+All root documents below are the single source of truth and must remain mutually consistent:
 
 | File | Primary Ownership |
 | :--- | :--- |
 | [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) | Engineering rules, tooling, security, testing, Git workflow |
-| [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) | Product requirements (`M01`–`M10`), competitor research, NFRs |
-| [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) | Technical feasibility, system diagrams, APIs, sync, offline, security |
-| [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) | Normalized 27-table schema, ER diagram, `auth_sessions`, vault isolation, migrations |
-| [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) | Formula `v1.0.0`, 10 category rubrics, anti-double-counting, gamification |
-| [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) | Design tokens, navigation (`11` routes), layouts, accessibility |
-| [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) | Milestone roadmap (`M0`–`M8`), acceptance criteria, risk register |
-| [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md) | Active milestone status, research log, decisions, next steps |
+| [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) | Approved ARD record (`ARD-01`–`ARD-08`), platform pivot rationale, compliance matrix |
+| [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) | Platform v2.0 product requirements (`P01`–`P10`), competitor research, NFRs |
+| [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) | Technical feasibility, system diagrams, APIs, validation/rebuild pipelines, sync, security |
+| [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) | Normalized 22-table hybrid schema (`ARD-01`), ER diagram, vault isolation, migration sequence |
+| [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) | Configurable Scoring `v2.0.0` (`ARD-05` 8 conditions) + historically preserved `v1.0.0` baseline |
+| [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) | Obsidian dark-only tokens (`OD-09`), Core System vs Workspaces nav, calendars, WCAG 2.1 AA |
+| [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) | Milestone roadmap (`M0`–`M8`), `ARD-08` M1 gate, acceptance criteria, risk register |
+| [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md) | Active milestone status, ARD & OD decision logs, verification status, next steps |
+| [M1_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M1_PLAN.md) | Executed M1 foundation plan (preserved checkpoint record) |
+| [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | Detailed M2 Core Platform Engine plan (design-only; awaiting review) |
 
 **Documentation Sync Rule:** Whenever a change alters a route, table/column, API endpoint, scoring rule, milestone scope, or dependency, update the owning document(s) and `PROGRESS.md` in the same reviewable diff.
 
@@ -54,37 +57,37 @@ SANKALPA/
 ├── backend/                     # FastAPI modular monolith (Python 3.12 pinned)
 │   ├── pyproject.toml
 │   ├── alembic.ini
-│   ├── alembic/                 # Migrations with render_as_batch=True for SQLite
+│   ├── alembic/                 # Migrations with render_as_batch=True for SQLite (0001..0005 + gated vault)
 │   ├── app/
 │   │   ├── main.py              # App factory, middleware, router mounting
 │   │   ├── core/                # Config, DB session/pragmas, security, crypto, timezones
-│   │   ├── modules/             # Strict domain slices matching M01–M10 + auth/sync/vault
-│   │   │   ├── auth/
-│   │   │   ├── command_centre/  # M01
-│   │   │   ├── study/           # M02
-│   │   │   ├── screen_time/     # M03
-│   │   │   ├── nutrition/       # M04
-│   │   │   ├── fitness/         # M05
-│   │   │   ├── finance/         # M06
-│   │   │   ├── habits/          # M07 (non-vault habits)
-│   │   │   ├── vault/           # M07 (encrypted private_vault_entries)
-│   │   │   ├── goals/           # M08
-│   │   │   ├── scoring/         # M09 (formula engine & daily/category snapshots)
-│   │   │   ├── analytics/       # M09 (trends, correlations, comparisons, gamification)
-│   │   │   ├── reflections/     # M10
-│   │   │   └── sync/            # Device pairing, batch ingestion, backup/export
-│   │   └── models/              # Shared SQLAlchemy 2.0 Base & portable mixins
-│   └── tests/                   # pytest unit, integration, API, and scoring golden tests
+│   │   ├── modules/             # Core Platform domain slices (ARD-01..ARD-07)
+│   │   │   ├── auth/            # M1: identity, Argon2id, JWT, auth_sessions
+│   │   │   ├── settings/        # M1+: user_settings, configurable scoring coverage & privacy
+│   │   │   ├── workspaces/      # M2: user-created workspaces, categories, 1-level subcategories
+│   │   │   ├── trackers/        # M2: tracker builder, 10-type field validator, entries CRUD
+│   │   │   ├── templates/       # M2: 10 system starter templates + user custom templates
+│   │   │   ├── calendar/        # M2–M3: tracker_daily_summaries upsert/rebuild, views, day flags
+│   │   │   ├── dashboard/       # M2–M3: dashboard_widgets (add/remove/pin/reorder/sm/md/lg)
+│   │   │   ├── scoring/         # M4: Formula v1.0.0 (preserved) + v2.0.0 declarative engine
+│   │   │   ├── reflections/     # M4: core daily/weekly/monthly reflections
+│   │   │   ├── analytics/       # M5: trends, comparisons, Pearson r (n >= 14), gamification
+│   │   │   ├── telemetry/       # M6+: tracked_apps, app_usage connector (connector_key)
+│   │   │   ├── sync/            # M6–M7: device pairing, batch ingestion, backup/export
+│   │   │   └── vault/           # Gated on ARD-07 / R-06 (strictly isolated private_vault_entries)
+│   │   └── models/              # Shared SQLAlchemy 2.0 Base, UTCDateTime & registry
+│   └── tests/                   # pytest unit, integration, API, validator & scoring golden tests
 ├── frontend/                    # React + TypeScript + Vite + Tailwind CSS v4 + Recharts + PWA
 │   ├── package.json
 │   ├── vite.config.ts
 │   ├── src/
-│   │   ├── app/                 # Router, layout shell, providers, error boundaries
-│   │   ├── components/          # Reusable dark UI primitives & Recharts wrappers
-│   │   ├── features/            # Feature slices aligned with 11 UI routes
-│   │   ├── lib/                 # API client, IndexedDB outbox, date/format helpers
+│   │   ├── app/                 # Router, Obsidian shell, Core vs Workspaces nav, providers
+│   │   ├── components/          # Reusable dark UI primitives, ScoreRing & Recharts wrappers
+│   │   ├── features/            # auth, settings, onboarding, dashboard, workspaces, trackers,
+│   │   │                        # templates, calendar, daily, analytics, vault (gated), telemetry
+│   │   ├── lib/                 # API client (Web Locks refresh), IndexedDB outbox (M7), helpers
 │   │   └── styles/              # Tailwind v4 @import + @theme design tokens
-│   └── tests/                   # Vitest unit/component tests + Playwright E2E
+│   └── tests/                   # Vitest unit/component tests + Playwright E2E (M8)
 ├── android/                     # Kotlin + Jetpack Compose + Room + WorkManager (M6+)
 │   ├── app/
 │   └── ...
@@ -97,7 +100,9 @@ SANKALPA/
 
 ### 4.1 Python / Backend (`backend/`)
 - **Runtime:** **Python `3.12` (pinned via `uv` or `pyenv` in M1 — approved per `OD-01`)** for predictable prebuilt wheels. Host currently ships `Python 3.14.4`.
-- **No Hardcoded Targets (`OD-08`):** All personal scoring and domain targets must be read from `user_settings.targets_json` and remain user-editable—never hardcoded in service or scoring code. Seed defaults are configurable starting values only.
+- **No Hardcoded Targets (`OD-08` / `ARD-05`):** All personal scoring targets and coverage thresholds (`user_settings.scoring_min_coverage_pct`, `user_settings.targets_json`, per-tracker `scoring_config_json`) must be user-editable — never hardcoded in service or scoring code. Seed defaults are configurable starting values only.
+- **Declarative Rules & Dynamic Validation Only:** Every `tracker_entries.values_json` payload must be validated at runtime against its active `tracker_fields` definitions via strict Pydantic v2 logic (exact `Decimal`, payload caps, no user regex). Scoring rules execute **only** whitelisted declarative Python rules — **never** execute user-provided code, `eval()`, or `exec()`.
+- **Non-Destructive Lifecycle & Rebuildable Summaries:** Archiving workspaces, categories, trackers, or fields uses `is_archived = true` and must never delete historical `tracker_entries`, `tracker_daily_summaries`, or `tracker_score_snapshots`. `field_key` is immutable once an entry exists. Materialized `tracker_daily_summaries` rows must remain 100% deterministically rebuildable from canonical records.
 - **Frameworks:** FastAPI, Pydantic v2, SQLAlchemy 2.0 (`DeclarativeBase`, `Mapped[...]`, `mapped_column(...)`), Alembic (`render_as_batch=True`).
 - **Data Types:**
   - Primary keys: `sqlalchemy.Uuid` (`uuid4`).
@@ -135,7 +140,8 @@ SANKALPA/
 
 **Module Boundary Rules:**
 - Cross-module reads go through the target module's public `service.py` interface, **never** by importing another module's internal `repository.py` or `models.py` directly (except the Scoring Engine reading typed daily summary DTOs).
-- `vault` (`M07` private entries) is strictly isolated: **no** analytics, dashboard, command centre, export, or scoring service may decrypt or read `private_vault_entries` unless the user explicitly unlocks the vault and opts into a specific anonymized boolean signal (OFF by default; explicit opt-in per [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) `SC-03` / `OD-07`).
+- **Core System vs. User-Created Workspaces:** User-created modules live strictly inside `/w/:slug` (`workspaces`). Enforce a reserved core-slug blocklist (`calendar`, `daily`, `analytics`, `trackers`, `settings`, `vault`, `telemetry`, `login`, `setup`, `w`, `api`, `health`, `new`) so user workspaces can never shadow Core System routes.
+- **`vault` Isolation (`ARD-07` / `R-06`):** `private_vault_entries` remains gated pending encrypted-storage evaluation (`gocryptfs` or equivalent). **No** tracker, workspace, template, calendar heatmap, dashboard widget, analytics, export, or scoring service may decrypt or read `private_vault_entries` unless the user explicitly unlocks the vault and opts into the anonymized boolean signal (OFF by default; explicit opt-in per [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) `SC-03` / `OD-07`).
 
 ---
 
@@ -144,7 +150,7 @@ SANKALPA/
 1. **Passwords & Vault Passcode:** Hash with **Argon2id** (`argon2-cffi`) at or above OWASP baseline (`memory_cost=19456` KiB, `time_cost=2`, `parallelism=1`). Never use MD5, SHA-1, SHA-256 without KDF, or plain `bcrypt` for new code.
 2. **Private Vault Encryption & At-Rest Posture (`OD-02` / `R-06` M1 Amendment):** The current Ubuntu host root partition (`/dev/nvme0n1p7`) is unencrypted `ext4`; preserve the existing installation (no in-place LUKS conversion). Apply owner-only filesystem permissions (`0o700` on `backend/data/`, `0o600` on SQLite files) while clearly distinguishing OS permissions from actual encryption at rest. Evaluate `gocryptfs` or equivalent user-space encrypted storage **before** implementing the Private Vault (kept out of M1). Do not store sensitive personal records in plaintext. When implemented in M2, Private Vault payloads use application-layer **AES-256-GCM** (`cryptography.hazmat.primitives.ciphers.aead.AESGCM`) with a fresh 12-byte random nonce (`os.urandom(12)`) per write and Associated Authenticated Data (`user_id` + `entry_id`). Never reuse a nonce with the same key.
 3. **Zero Secrets in Repo or Logs:** Never commit `.env` files, private keys, JWT secrets, device tokens, SQLite databases, backups, or decrypted vault samples. Redact sensitive fields and `Authorization` headers in all structured logs.
-4. **Tenant Isolation:** Every domain table (except `users` and `scoring_formula_versions`) carries a non-null `user_id` FK. Every repository query MUST include `.where(Model.user_id == current_user_id)`.
+4. **Tenant & Cross-FK Ownership Isolation:** Every tenant table (except `users`, `scoring_formula_versions`, and global `system_starter` rows in `tracker_templates`) carries a non-null `user_id` FK (`ON DELETE CASCADE`). Every repository query MUST include `.where(Model.user_id == current_user_id)`, **and** services MUST verify ownership of every referenced FK (`workspace_id`, `category_id`, `parent_category_id`, `tracker_id`, widget target IDs) to prevent IDOR.
 5. **Parameterized Queries Only:** Use SQLAlchemy bound parameters exclusively; never interpolate user input into SQL strings.
 6. **Safe SQLite Backups:** Never copy a live WAL-mode `.db` file using `cp` or `shutil.copy`. Always use Python `sqlite3.Connection.backup()` followed by `PRAGMA quick_check;`.
 7. **Input & API Safety:** Validate all request payloads via Pydantic v2 with explicit max lengths, numeric bounds, and enum constraints. Bind local dev servers to `127.0.0.1` by default; expose on LAN only when explicitly configured for Android sync.
@@ -173,7 +179,7 @@ SANKALPA/
   - Example: `docs(m0): add initial product, architecture, and database specs`
 - **Review Before Commit:** Always inspect `git status` and `git diff` before staging or committing. **Never** create a commit without user review/approval in M0 or before milestone sign-off.
 - **No Destructive Git Commands:** Never run `git reset --hard`, `git push --force`, `git clean -fd`, or delete branches/databases without explicit user approval.
-- **Milestone Tags:** After user acceptance of a milestone, tag the checkpoint (`m0-complete`, `m1-complete`, ..., `v1.0.0`).
+- **Milestone Tags & `ARD-08` Gate:** After user acceptance of a milestone, tag the checkpoint (`m0-complete`, `m1-complete`, ..., `v1.0.0`). Per modified **`ARD-08`**, do **NOT** merge M1 into `master` or create the `m1-complete` tag until pending manual browser verification completes, discovered issues are resolved, working tree/branch history is verified, the final M1 readiness report is presented, and the user grants explicit approval.
 
 ---
 

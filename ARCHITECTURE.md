@@ -1,10 +1,10 @@
 # ARCHITECTURE.md — SANKALPA Technical Architecture & Feasibility
 
-> **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence System  
-> **Architecture Pattern:** Local-First Modular Monolith  
-> **Status:** Approved M0 Baseline (Finalized 2026-12-21)  
+> **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
+> **Architecture Pattern:** Local-First Configurable Modular Monolith (Hybrid Relational Core + Typed JSON Payload + Materialized Summaries)  
+> **Status:** **Approved Platform Architecture v2.0 (`ARD-01`–`ARD-08`) · Addendum `ARD-09`–`ARD-12` Proposed — Pending Approval (2026-12-21)**  
 > **Research Date:** 2026-12-20  
-> **Related Docs:** [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md)
+> **Related Docs:** [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) · [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md)
 
 ---
 
@@ -140,45 +140,51 @@ flowchart LR
     WM -->|"Tailscale HTTPS\n(Encrypted Mesh Sync)"| API
 ```
 
-### 3.2 Backend Modular Monolith Boundaries
+### 3.2 Backend Modular Monolith Boundaries (Platform v2.0)
 
 ```mermaid
 flowchart TD
     Routers["FastAPI API Layer (/api/v1/*)"]
 
-    subgraph Core["Core Infrastructure"]
-        Auth["auth\n(Argon2id, JWT, Device Tokens)"]
-        Crypto["crypto\n(AES-256-GCM, Key Session)"]
-        TZ["timezones & config"]
+    subgraph Core["Core Infrastructure (Preserved from M1)"]
+        Auth["auth\n(Argon2id, JWT, auth_sessions)"]
+        Settings["settings\n(user_settings, coverage, tz)"]
+        Crypto["crypto (Gated Vault)\n(AES-256-GCM)"]
         Session["SQLAlchemy 2.0 Session & Pragmas"]
     end
 
-    subgraph Domains["Domain Services (M01-M10)"]
-        M01["M01 command_centre (read-aggregator)"]
-        M02["M02 study"]
-        M03["M03 screen_time"]
-        M04["M04 nutrition"]
-        M05["M05 fitness"]
-        M06["M06 finance"]
-        M07["M07 habits"]
-        M07V["M07 vault (strictly isolated)"]
-        M08["M08 goals"]
-        M09S["M09 scoring (Formula v1.0.0)"]
-        M09A["M09 analytics & gamification"]
-        M10["M10 reflections"]
-        Sync["sync (batches, backup, export)"]
+    subgraph Platform["Core Platform Modules (ARD-01..ARD-07)"]
+        WS["workspaces\n(Workspaces & 1-level Categories)"]
+        Trk["trackers\n(Builder, 10-Type Validator, Rating Engine, Entries)"]
+        Tpl["templates\n(10 Starters + User Templates)"]
+        Cal["calendar\n(Summaries, Presets, Manual Marks, Rebuild)"]
+        Dash["dashboard\n(Widgets sm/md/lg & Today Read)"]
+        Scr["scoring\n(v1.0.0 Preserved + v2.0.0 Declarative)"]
+        Ref["reflections\n(Core Daily/Period Notes)"]
+        Ana["analytics\n(Trends, Pearson r, XP/Streaks)"]
+        Tel["telemetry & sync (M6–M7)\n(connector_key, UsageStats, Batches)"]
+        Vault["vault (Gated ARD-07 / R-06)\n(STRICTLY ISOLATED)"]
     end
 
-    Data[("SQLite (MVP) / PostgreSQL (Future)")]
+    Data[("SQLite 3 WAL (Initial)\nPostgreSQL 16+ (Future)")]
 
     Routers --> Auth
-    Routers --> Domains
-    M01 --> M02 & M03 & M04 & M05 & M06 & M07 & M08 & M09S
-    M09S --> M02 & M03 & M04 & M05 & M06 & M07 & M08 & M10
-    M09A --> M09S
-    Sync --> M03
-    M07V --> Crypto
-    Domains --> Session --> Data
+    Routers --> Platform
+    Tpl --> WS
+    Tpl --> Trk
+    Trk --> WS
+    Trk --> Cal
+    Tel --> Trk
+    Dash --> Cal
+    Dash --> Scr
+    Dash --> Trk
+    Scr --> Cal
+    Scr --> Trk
+    Scr --> Ref
+    Ana --> Cal
+    Ana --> Scr
+    Vault --> Crypto
+    Platform --> Session --> Data
     Auth --> Session
 ```
 
@@ -242,24 +248,30 @@ sequenceDiagram
 
 ---
 
-## 4. Component Responsibilities & Module Boundaries
+## 4. Component Responsibilities & Key Architectural Pipelines
 
 | Module / Layer | Owns Tables (Write) | Allowed Read Dependencies | Prohibited Access |
 | :--- | :--- | :--- | :--- |
-| `auth` | `users`, `auth_sessions`, `user_settings` (auth/vault metadata) | None | Must never expose password hashes, refresh token hashes, or salts |
-| `M01 command_centre` | None (pure read aggregator) | Public DTOs from M02–M09 | **Never** accesses `private_vault_entries` |
-| `M02 study` | `study_sessions`, `study_tasks` | `goals` (display link validation) | Direct SQL into other modules |
-| `M03 screen_time` | `tracked_apps`, `app_usage` | `sync_devices` | Direct access to vault or finance |
-| `M04 nutrition` | `meals`, `hydration_logs` | `user_settings.targets_json` | Cross-module writes |
-| `M05 fitness` | `workouts`, `sleep_records`, `body_metrics` | `daily_records` (rest flag) | Cross-module writes |
-| `M06 finance` | `expenses`, `budgets` | `daily_records` (zero-spend flag) | Cross-module writes |
-| `M07 habits` | `habits`, `habit_logs` | `user_settings` | **Never** reads `private_vault_entries` |
-| `M07 vault` | `private_vault_entries` | `auth` / `crypto` only | Never exposed to M01, M10, search, or default export |
-| `M08 goals` | `goals`, `goal_logs` | `study_tasks` (optional link) | Auto-mutating scoring tables |
-| `M09 scoring` | `scoring_formula_versions`, `daily_scores`, `category_scores` | Typed daily summaries from M02–M08, M10 | Raw vault payloads (unless explicit opt-in boolean in memory) |
-| `M09 analytics` | `gamification_events` | `daily_scores`, `category_scores`, read summaries | Raw vault payloads |
-| `M10 reflections` | `reflections` | `daily_scores`, `category_scores` (summary prompts) | Raw vault payloads |
-| `sync` | `sync_devices`, `sync_batches` | Delegates `app_usage` writes to M03 service | Bypassing M03 validation/upsert rules |
+| `auth` | `users`, `auth_sessions` | None | Must never expose password hashes, refresh token hashes, or salts |
+| `settings` | `user_settings` | None | Must never bypass optimistic concurrency (`version`) |
+| `workspaces` | `workspaces`, `tracker_categories` | None | Must reject reserved core slugs and subcategory depth `> 1` |
+| `trackers` | `trackers`, `tracker_fields`, `tracker_entries` | `workspaces` (ownership check) | Must never accept unvalidated `values_json`, invalid/overlapping rating ranges, or foreign-user IDs |
+| `templates` | `tracker_templates` | `workspaces`, `trackers` | Must never copy personal entry records into saved templates |
+| `calendar` | `tracker_daily_summaries`, `calendar_status_presets`, `calendar_day_marks`, `daily_records` | `trackers`, `tracker_fields`, `tracker_entries` | Must never treat `unlogged` as `missed` failure; **never** includes `visibility = 'private'` trackers in Overall Calendar |
+| `dashboard` | `dashboard_widgets` | `calendar`, `scoring`, `trackers`, `workspaces` | **Never** reads `private_vault_entries` or binds `visibility = 'private'` trackers (`422`) |
+| `scoring` | `scoring_formula_versions`, `daily_scores`, `tracker_score_snapshots` | Typed daily DTOs from `calendar`, `trackers`, `reflections` | Zero `eval()`/user code; never reads raw vault payloads; private trackers excluded unless explicit opt-in |
+| `reflections` | `reflections` | `daily_scores` (context prompts) | **Never** accesses `private_vault_entries` |
+| `analytics` | `gamification_events` | `tracker_daily_summaries`, `daily_scores`, `tracker_score_snapshots` | Raw vault payloads; excludes `visibility = 'private'` trackers by default |
+| `telemetry` / `sync` *(M6–M7)* | `sync_devices`, `sync_batches`, `tracked_apps`, `app_usage` | Delegates tracker updates to `trackers` service via `connector_key` | Bypassing `trackers/validator.py` or idempotency checks |
+| `vault` *(gated `ARD-07`)* | `private_vault_entries` | `auth` / `crypto` only | Never exposed to dashboards, calendars, templates, search, or default export |
+
+### 4.1 Six Core Platform Mechanisms
+1. **Dynamic Field Validation Pipeline (`trackers/validator.py`):** Every `POST`/`PATCH` entry builds a strict runtime Pydantic v2 validation pass from active `tracker_fields` definitions — enforcing exact `Decimal` serialization for `number`/`currency`, `is_required`, bounds, valid `select`/`multi_select` keys, checklist integrity, and DoS caps (`<= 20` active fields/tracker, `<= 50` checklist items, `<= 30` options, `<= 4,000` chars text, `<= 32 KiB` total `values_json`, zero user regex, zero `eval()`). Archived field keys are preserved read-only on historical edits.
+2. **Materialized Daily Summaries, Manual Marks & Deterministic Rebuild (`calendar/summary_service.py`, `marks_service.py`, `presets_service.py`):** Every entry create/update/delete, per-tracker manual mark mutation (`calendar_day_marks`), or `daily_records` flag update recomputes the affected `(user_id, tracker_id, record_date)` row inside the same DB transaction. Because `tracker_daily_summaries` is purely derived from canonical records (`tracker_entries`, `trackers`, `tracker_fields`, `calendar_day_marks`, `daily_records`), calling `rebuild_daily_summary` / `rebuild_tracker_summaries` (or `POST /api/v1/calendar/rebuild`) safely wipes and regenerates exact identical state. Overall manual marks (`scope_type = 'overall'`, `tracker_id = NULL`) operate independently without requiring any tracker.
+3. **DB + API Ownership & Core Separation (IDOR Prevention):** All tenant tables carry `user_id NOT NULL FK -> users.id ON DELETE CASCADE`. Every repository query filters `.where(Model.user_id == current_user_id)`. Services verify that **every** referenced FK (`workspace_id`, `category_id`, `parent_category_id`, `tracker_id`, `preset_id`, widget target IDs inside `config_json`) belongs to `current_user_id`, returning `404` on mismatch. Reserved core slugs keep user workspaces (`/w/:slug`) strictly separated from Core System routes.
+4. **Future Android Telemetry & Sync Integration Path (No Schema Redesign):** `sync_devices`, `sync_batches` (`payload_type`: `'app_usage'` | `'tracker_entries'`), `tracked_apps`, and `app_usage` attach cleanly to the platform core. Trackers opt into telemetry via `trackers.connector_key` (e.g., `'android_app_usage'`); ingested records land in `tracker_entries` with `source = 'telemetry'`, partial-unique `client_entry_id`, `version` optimistic concurrency, UTC `occurred_at_utc`, and local `record_date`.
+5. **Declarative Per-Tracker Rating Engine (`trackers/rating_engine.py` — Proposed `ARD-09`):** Pure deterministic evaluator supporting `range_tiers` (8th whitelisted declarative rule) plus 6 single-field rules (`binary`, `threshold_linear`, `cap_decay`, `target_band`, `scale_linear`, `checklist_ratio`) over exact Python `Decimal` and configurable `scale_min`/`scale_max`. Validates ordered non-overlapping contiguous range boundaries (rejecting overlaps/inversions/unintended gaps via `422 RATING_RULE_OVERLAP`), treats missing/unlogged/exempt data as `NULL` (never `0`), emits structured `rating_explanation_json`, and remains strictly decoupled from overall Daily Performance Score (`scoring_enabled`). Zero `eval()`, `exec()`, or user scripts.
+6. **Private Tracker Isolation & Log/Error Redaction (Proposed `ARD-11`):** Ordinary private trackers (`trackers.visibility = 'private'`) are explicitly distinct from the gated AES-256-GCM Private Vault (`ARD-07` / `R-06`). Enforced at repository/service layers: excluded by default from `GET /trackers`, Overall Calendar, Dashboard widgets (`422 PRIVATE_TRACKER_DISALLOWED_ON_DASHBOARD`), `Cmd/Ctrl + K`, Analytics, and Default Exports; `scoring_enabled = false` until explicit confirmation; dedicated separate calendar (`/trackers/:id?tab=calendar`). `backend/app/core/logging.py` and `errors.py` are extended so `notes`, `values_json`, private tracker names/descriptions, and raw validation input echoes never leak into logs or `422`/`500` responses.
 
 ---
 
@@ -282,24 +294,22 @@ sequenceDiagram
   }
   ```
 
-### 5.2 Endpoint Map
+### 5.2 Endpoint Map (`/api/v1/*`)
 
-| Group | Base Path | Key Operations |
+| Group | Base Path(s) | Key Operations |
 | :--- | :--- | :--- |
-| Health & Setup | `/api/v1/health`, `/api/v1/setup` | Liveness, DB check, first-run single-user onboarding wizard |
-| Auth & Settings | `/api/v1/auth/*`, `/api/v1/settings` | Login, refresh cookie, logout, targets JSON, timezone, currency, hide-private toggle |
-| M01 Command Centre | `/api/v1/command-centre/today` | Single aggregated daily snapshot (score, KPIs, pinned daily goals, XP/streak) |
-| M02 Study & Work | `/api/v1/study/sessions`, `/api/v1/study/tasks`, `/api/v1/study/summary` | Timer start/stop, session CRUD, DSA tasks, revision queue, accuracy summary |
-| M03 Digital Discipline | `/api/v1/screen-time/apps`, `/api/v1/screen-time/usage`, `/api/v1/screen-time/trends` | `tracked_apps` CRUD, manual fallback, daily/weekly/monthly trends, stale-sync check |
-| M04 Nutrition | `/api/v1/nutrition/meals`, `/api/v1/nutrition/hydration`, `/api/v1/nutrition/summary` | Meal CRUD + template copy, quick water logs, daily macro rollups |
-| M05 Fitness & Recovery | `/api/v1/fitness/workouts`, `/api/v1/fitness/sleep`, `/api/v1/fitness/metrics`, `/api/v1/fitness/rest-day` | Workout CRUD, sleep CRUD, body metrics, 7-day rolling weight, rest-day toggle |
-| M06 Finance | `/api/v1/finance/expenses`, `/api/v1/finance/budgets`, `/api/v1/finance/zero-spend`, `/api/v1/finance/summary` | Expense CRUD, filters, monthly budgets, zero-spend confirmation, burn rate |
-| M07 Habits | `/api/v1/habits`, `/api/v1/habits/{id}/logs`, `/api/v1/habits/matrix` | Build/avoid habits CRUD, archive, daily toggles, Habit Strength %, 30-day matrix |
-| M07 Private Vault | `/api/v1/vault/unlock`, `/api/v1/vault/lock`, `/api/v1/vault/entries`, `/api/v1/vault/wipe` | Passcode setup/unlock/lock, encrypted CRUD (requires `X-Vault-Token`), independent wipe |
-| M08 Goals | `/api/v1/goals`, `/api/v1/goals/{id}/logs` | 4-horizon CRUD, parent-child hierarchy, progress logs, overdue filters |
-| M09 Scoring & Analytics | `/api/v1/scores/daily/{date}`, `/api/v1/scores/recalculate`, `/api/v1/analytics/trends`, `/api/v1/analytics/correlations`, `/api/v1/analytics/compare`, `/api/v1/gamification/summary` | Score snapshots, recalculation, 7/30/90-day charts, Pearson `r` (`n >= 14`), XP/achievements |
-| M10 Reflections | `/api/v1/reflections/{period_type}/{period_key}`, `/api/v1/reflections/search` | Daily/weekly/monthly upsert, missed-target reasons, auto-summary context, search |
-| Sync, Backup & Export | `/api/v1/sync/devices`, `/api/v1/sync/app-usage`, `/api/v1/backups`, `/api/v1/export` | Device pairing/revocation, idempotent batch ingestion, online backup, JSON/CSV export |
+| Health, Setup, Auth & Settings *(M1 Live; Settings UI redesign M2)* | `/health`, `/setup/*`, `/auth/*`, `/settings` | Liveness, first-run wizard, Argon2id + persistent rotating refresh, editable `scoring_min_coverage_pct` & privacy (**backward-compatible `targets_json` & `version` contract preserved**) |
+| Workspaces & Categories *(M2)* | `/workspaces`, `/workspaces/{id}/categories`, `/categories/{id}` | User module CRUD, reorder, archive/restore, reserved-slug guard, max 1-level subcategories |
+| Trackers, Fields & Rating Preview *(M2)* | `/trackers`, `/trackers/{id}/fields`, `/trackers/rating-preview` | Custom Tracker Builder CRUD (`visibility`: `'standard'` default \| `'private'` explicit), archive/restore, immutable `field_key`, status/rating (`range_tiers`)/scoring config, live rating preview |
+| Entries *(M2)* | `/trackers/{id}/entries`, `/entries/{id}` | Dynamic runtime-validated entry CRUD, `client_entry_id` idempotency, transactional rollup + rating evaluation |
+| Templates *(M2)* | `/templates`, `/templates/{id}/instantiate` | 10 `system_starter` + `user_custom` templates, save-from-tracker (no personal data) |
+| Calendar, Presets, Manual Marks & Summaries *(M2–M3)* | `/calendar/status-presets`, `/calendar/marks`, `/calendar/marks/{date}`, `/calendar/month`, `/calendar/day/{date}`, `/calendar/rebuild`, `/calendar/heatmap`, `/calendar/week`, `/trackers/{id}/calendar/*`, `/trackers/{id}/calendar/marks/{date}` | Status presets, zero-tracker overall & per-tracker manual date marks + notes, Monthly/Daily/Per-Tracker (M2) & Yearly/Weekly (M3), day flags, deterministic summary rebuild (**excludes private trackers from overall views**) |
+| Dashboard *(M2 API / M3 Grid UI)* | `/dashboard/today`, `/dashboard/widgets`, `/dashboard/widgets/reorder` | Customizable bento widgets (`add`/`remove`/`pin`/`reorder`/`sm`/`md`/`lg`) & today read (rejects private trackers with `422`) |
+| Scoring `v2.0.0` *(M4)* | `/scoring/daily/{date}`, `/scoring/formulas`, `/scoring/recalculate` | Immutable snapshots (`v1.0.0` preserved + `v2.0.0`), scoped explicit recalculation |
+| Reflections *(M4)* | `/reflections/{period_type}/{period_key}`, `/reflections/search` | Core daily/weekly/monthly upsert, missed-target reasons, search (zero Vault leakage) |
+| Analytics & Gamification *(M5)* | `/analytics/trends`, `/analytics/correlations`, `/analytics/compare`, `/analytics/gamification` | 7/30/90d trends, Pearson `r` (`n >= 14`), XP/streaks/achievements |
+| Telemetry & Sync *(M6–M7)* | `/sync/devices`, `/sync/app-usage`, `/sync/tracker-entries`, `/backups`, `/export` | Device pairing/revocation, idempotent batches, verified backups, full portable export |
+| Private Vault *(Gated `ARD-07`)* | `/vault/unlock`, `/vault/lock`, `/vault/entries`, `/vault/wipe` | Separate passcode, `X-Vault-Token`, `423 Locked` default, independent wipe |
 
 ---
 
@@ -318,7 +328,7 @@ Full table-by-table design lives in [DATABASE.md](file:///home/anmol-gupta/Proje
 | Layer | Personal Local Mode (MVP) | Future Public Multi-User Mode |
 | :--- | :--- | :--- |
 | **Account Setup** | One-time local setup wizard creates single primary user (`users`) with Argon2id password hash | Standard registration/invite flow with email verification |
-| **Web Session** | Short-lived JWT access token (`15 min`, in-memory) + persistent server-side `auth_sessions` hashed opaque refresh token (`SHA-256` in DB) delivered via `HttpOnly`, `SameSite=Lax` cookie (`14 days`) with single-use rotation, persistent logout revocation, expiration, and family-wide reuse detection | Same + `Secure` flag over HTTPS + strict CSRF/CORS |
+| **Web Session** | Short-lived JWT access token (`15 min`, in-memory) + persistent server-side `auth_sessions` hashed opaque refresh token (`SHA-256` in DB) delivered via `HttpOnly`, `SameSite=Lax` cookie (`14 days`) with single-use rotation, persistent logout revocation, expiration, family-wide reuse detection, immediate access-token revocation (`SEC-M1`), placeholder secret rejection (`SEC-L1`), dummy Argon2id timing protection (`SEC-L2`), atomic conditional rotation (`SEC-L3`), cookie/token log redaction (`SEC-L4`), and frontend Web Locks cross-tab refresh coordination (`8f21e00`) | Same + `Secure` flag over HTTPS + strict CSRF/CORS |
 | **Android Companion Auth** | One-time QR/code pairing issues random 256-bit device token; only SHA-256 hash stored in `sync_devices.token_hash`; revocable anytime | Same + per-device rate limiting & token expiry |
 | **Private Vault (`M07`)** | Separate Argon2id vault passcode verifier + ephemeral AES-256-GCM key cached in memory (`5 min` TTL, zeroed on lock) | Option to move AES-256-GCM encryption client-side (zero-knowledge E2EE) |
 | **Database at Rest** | **M1 `R-06` Amendment:** Host Ubuntu root (`/dev/nvme0n1p7`) is currently unencrypted `ext4` (preserved without in-place LUKS conversion). Owner-only filesystem permissions (`0o700` dir / `0o600` DB) provide OS user-level access control only—**not** encryption at rest. Evaluate `gocryptfs` or equivalent user-space encrypted storage before M2 Private Vault (`OD-02`, no `sqlcipher3` in v1.0). Never store sensitive personal records in plaintext | Managed PostgreSQL encrypted storage + client-side vault E2EE |
