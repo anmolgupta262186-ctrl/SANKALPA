@@ -1,7 +1,7 @@
 # SCORING.md — SANKALPA Scoring Engine & Rubrics
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Active Platform Spec:** **Formula `v2.0.0` (Approved `ARD-05` with 8 Mandatory Conditions) · Proposed `ARD-09` Per-Tracker Rating Engine & `range_tiers` (Pending Approval)**  
+> **Active Platform Spec:** **Formula `v2.0.0` (Approved `ARD-05` with 8 Mandatory Conditions) · Approved `ARD-09` Per-Tracker Rating Engine & `range_tiers` (2026-12-21) · `ARD-01`–`ARD-14` Approved**  
 > **Historical Baseline:** **Formula `v1.0.0` Preserved Untouched** (seeded in M1 `0001_initial_core_tables`, §3 below)  
 > **Last Updated:** 2026-12-21  
 > **Related Docs:** [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md)
@@ -15,17 +15,17 @@ All eight conditions approved on `2026-12-21` are non-negotiable engineering req
 1. **Independent Concepts:** Activity tracking (`show_in_calendar`), calendar status (`status_key` / `status_kind`), and performance scoring (`scoring_enabled`) remain strictly independent concepts. A tracker may appear in calendars/heatmaps with `0` impact on scores.
 2. **Missing Data ≠ Failure:** Unlogged, `missing`, `rest_exempt`, and `not_scheduled` states never automatically mean failure (`0.00` or red indicators).
 3. **Configurable Coverage Thresholds:** `user_settings.scoring_min_coverage_pct` (`Numeric(5, 2) NOT NULL DEFAULT 50.00`, `CHECK (0..100)`) is editable in `/settings` and frozen into every `daily_scores.min_coverage_pct_snapshot`.
-4. **Immutable Historical Snapshots & Versions:** Every `daily_scores`, `tracker_score_snapshots`, and `scoring_formula_versions` record is immutable. Changing targets, weights, or rules applies forward-only unless the user explicitly runs a scoped recalculation (which sets the prior row `is_current = false` and appends a new row).
+4. **Immutable Historical Snapshots & Versions:** Every `daily_scores`, `tracker_score_snapshots`, and `scoring_formula_versions` record is immutable. Changing targets, weights, or rules applies forward-only unless the user explicitly runs a scoped recalculation (which sets the prior row `is_current = false` and appends a new row). Permanently deleting a custom tracker (`ARD-14`) preserves historical `tracker_score_snapshots` via `ON DELETE SET NULL` + `tracker_name_snapshot`, keeping activity tracking, deletion, and historical scoring strictly independent.
 5. **Optional Tracker Participation:** Trackers default to `scoring_enabled = false` and contribute to scoring strictly by explicit opt-in.
 6. **Prevent Double Counting:** Enforced via the guardrails in §2.5 (max 1 contribution per tracker, unique `field_key` per `composite_weighted` sub-rule summing to `100%`, duplicate `template_key`/`connector_key` warnings, zero cross-tracker score references).
-7. **Declarative Rules Only:** Scoring and per-tracker rating execute strictly the whitelisted declarative rules in §2.2 (**7 approved + 8th proposed `range_tiers`**) over exact Python `Decimal` math — **never** execute user-provided code, scripts, or `eval()`/`exec()`.
+7. **Declarative Rules Only:** Scoring and per-tracker rating execute strictly the **8 approved whitelisted declarative rules** in §2.2 (incl. `range_tiers`, `ARD-09`) over exact Python `Decimal` math — **never** execute user-provided code, scripts, or `eval()`/`exec()`.
 8. **Preserve Scoring `v1.0.0`:** The `scoring_formula_versions` row `'v1.0.0'` seeded in M1 migration `0001_initial_core_tables` remains intact and historically preserved alongside `'v2.0.0'` (documented in §3).
 
 ---
 
-## 1.5 Two-Layer Architecture: Per-Tracker Rating Engine (M2) vs. Overall Daily Score (M4) *(Proposed `ARD-09`)*
+## 1.5 Two-Layer Architecture: Per-Tracker Rating Engine (M2) vs. Overall Daily Score (M4) *(Approved `ARD-09`, 2026-12-21)*
 
-> **Status:** Proposed Amendment `ARD-09` — Pending User Approval. Preserves all 8 `ARD-05` conditions above.
+> **Status:** Approved Amendment `ARD-09` (2026-12-21). Preserves all 8 `ARD-05` conditions above.
 
 | Layer | Columns / Storage | Milestone | Purpose | Independence Guarantee |
 | :--- | :--- | :---: | :--- | :--- |
@@ -92,7 +92,7 @@ All rules clamp strictly to `[0.00, 10.00]`. Personal targets live inside editab
 | `target_band` | `number`, `duration`, `time_of_day` | `10.00` inside `[target - tol, target + tol]`; linear decay outside to `0.00` at `max_deviation` *(e.g., calories, sleep, bedtime)* |
 | `scale_linear` | `rating` | `((value - min) / (max - min)) * 10.00` |
 | `checklist_ratio` | `checklist` | `(sum(weight_i * done_i) / sum(weight_i)) * 10.00` |
-| `range_tiers` *(proposed `ARD-09`)* | `number`, `duration`, `currency`, `rating` | Matches non-overlapping piecewise bracket → configured `rating` on `[scale_min, scale_max]`, normalized to `[0.00, 10.00]` via exact `Decimal` when opted into overall scoring |
+| `range_tiers` *(`ARD-09`)* | `number`, `duration`, `currency`, `rating` | Matches non-overlapping piecewise bracket → configured `rating` on `[scale_min, scale_max]`, normalized to `[0.00, 10.00]` via exact `Decimal` when opted into overall scoring |
 | `composite_weighted` | Multi-field trackers | Weighted sum of `2–6` declarative sub-rules above; each `field_key` used at most once; sub-weights **must** sum to `100%` |
 
 ### 2.3 Weighted `normalize_active` Daily Score Formula

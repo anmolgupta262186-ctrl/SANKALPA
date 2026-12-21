@@ -1,7 +1,7 @@
 # UI_UX.md — SANKALPA Design System & Navigation Specification
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Design Language:** Obsidian Minimal Platform UI/UX v2.0 — **Dark-Only v1.0 (`OD-09`)**, Notion-Like Calm Precision (`ARD-01`–`ARD-08` approved · `ARD-09`–`ARD-12` proposed)  
+> **Design Language:** Obsidian Minimal Platform UI/UX v2.0 — **Dark-Only v1.0 (`OD-09`)**, Notion-Like Calm Precision (`ARD-01`–`ARD-14` approved, 2026-12-21)  
 > **Last Updated:** 2026-12-21  
 > **Related Docs:** [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md)
 
@@ -19,7 +19,7 @@
 
 ## 2. Information Architecture & Navigation
 
-### 2.1 Revised Navigation Map (Zero Hardcoded Domain Trackers — Proposed `ARD-12`)
+### 2.1 Revised Navigation Map (Zero Hardcoded Domain Trackers — `ARD-12`)
 
 ```mermaid
 flowchart TD
@@ -55,7 +55,7 @@ flowchart TD
 ```
 
 > **Legacy M1 Routes Retired in M2:** `/study`, `/screen-time`, `/nutrition`, `/fitness`, `/finance`, `/habits`, `/goals` redirect cleanly to `/trackers?tab=templates`. Remaining future-milestone pages (`Analytics` M5, `Telemetry` M6) stay explicitly marked as upcoming placeholders — never misrepresented as completed features.  
-> **Reserved Core Slugs (Blocked for `/w/:slug`):** `calendar`, `daily`, `analytics`, `trackers`, `settings`, `vault`, `telemetry`, `login`, `setup`, `w`, `api`, `health`, `new`.
+> **Reserved Core Slugs (Blocked for `/w/:slug`):** `calendar`, `daily`, `analytics`, `trackers`, `settings`, `vault`, `telemetry`, `login`, `setup`, `forgot-password`, `reset-password`, `w`, `api`, `health`, `new`.
 
 ### 2.2 Shell Chrome
 - **Desktop Sidebar (`>= 1280px`):** `240px` collapsible to `64px` icon rail (`[` shortcut). Distinct quick-action buttons (`+ Add Tracker`, `+ Create Workspace`) sit above three groups: **Core System** (`Dashboard`, `Daily`, `Calendar`, `Tracker Studio`, `Analytics`), **My Workspaces** (dynamic user list `/w/:slug` + `+ Create Workspace`), **System** (`Telemetry`, `Settings`). Footer displays active version/theme status (removing hardcoded `Formula v1.0.0` / `M1` badge).
@@ -66,7 +66,14 @@ flowchart TD
 
 ## 3. Page-by-Page Specifications
 
-### 3.1 `/` — Customizable Dashboard (`ARD-06`, Proposed `ARD-12`)
+### 3.0 `/login`, `/forgot-password`, `/reset-password` — Authentication & Email Recovery (`ARD-13`)
+- **`/login`:** Adds a quiet `Forgot password?` link below the password field routing to `/forgot-password` (existing sign-in flow unchanged).
+- **`/forgot-password`:** Checks `GET /api/v1/auth/recovery-status` on load.
+  - When `email_recovery_enabled = false`: displays calm offline notice explaining that optional email recovery is unconfigured/disabled and shows the always-available local-owner CLI command (`python -m app.cli.recover_account --email <email>`).
+  - When `email_recovery_enabled = true`: collects email and shows **uniform** confirmation copy (*"If an active account matches that email, a password-reset link has been sent."*) regardless of account existence or transient outage, plus a subtle reminder that local owners can use the offline CLI if no email arrives.
+- **`/reset-password`:** Immediately strips `?token=` from browser address bar via `window.history.replaceState` on mount (paired with `Referrer-Policy: no-referrer`), collects new password + confirmation (`10..128` chars), submits token inside the `POST` JSON body, and redirects to `/login` with a confirmation notice explaining all prior sessions were signed out. Explicitly notes that resetting login password does **not** reset the separate Private Vault passcode (`ARD-07`).
+
+### 3.1 `/` — Customizable Dashboard (`ARD-06`, `ARD-12`)
 - **M2 Clean Start (Replaces M1 Synthetic `10-Category Snapshot`):** Removes the hardcoded 10-category bar chart and fixed sample KPI tiles. When zero trackers exist, shows calm onboarding cards: **`+ Add Tracker`**, **`+ Create Workspace`**, and **`Browse 10 Starter Templates`** (plus quick link to mark today on `/calendar`).
 - **Bento Grid (`max-width: 1280px`, Interactive UI in M3):** Renders `dashboard_widgets` ordered by `(is_pinned DESC, sort_order ASC)` using clean responsive presets (`sm` = 1 col, `md` = 2 cols, `lg` = full row). Approved widget types: `score_ring`, `calendar_heatmap` (overall or standard per-tracker), `tracker_kpi`, `tracker_quick_log`, `workspace_summary`, `streak_xp`, `daily_notes`. **Never** binds or displays `visibility = 'private'` trackers (`422`).
 - **M1/M2 Notice:** Until M4 live scoring activates, `score_ring` displays clearly labelled upcoming/in-progress state.
@@ -75,20 +82,20 @@ flowchart TD
 - **Tabs on `/trackers`:** `Active Trackers` (standard only) | `Templates` (10 `system_starter` incl. `Goals` + `user_custom`) | `Private` *(hidden when `hide_private_mode = true`, explicit opt-in load)* | `Archived`.
 - **Two Separate Discoverable Creation Flows:**
   1. **`+ Add Tracker` Guided Wizard (`AddTrackerModal` / `/trackers/new`):**
-     - *Step 1 — Identity & Placement:* Name, description, whitelisted Lucide icon, color token / `#RRGGBB`, workspace + category + optional 1-level subcategory, **`visibility`** (`standard` default vs `private` with honest `R-06` note).
+     - *Step 1 — Identity & Placement:* Name, description, whitelisted Lucide icon, color token / `#RRGGBB`, optional workspace + category + optional 1-level subcategory *(`ARD-14` / `Q4`: may leave unassigned or create inline via `+ New Workspace` / `+ New Category`)*, **`visibility`** (`standard` default vs `private` with honest `R-06` note).
      - *Step 2 — Fields, Targets & Limits:* Add/reorder up to 20 typed fields across all **10 `ARD-02` types**, primary metric selector, `entry_mode` (`single_daily` | `multi_entry`).
      - *Step 3 — Schedule, Calendar & Statuses:* Schedule rule, `show_in_calendar` toggle, custom status labels/colors mapped to canonical `status_kind` buckets.
      - *Step 4 — Optional Rating Rules (`ARD-09`):* Independent `rating_enabled` toggle (`false` default), configurable `scale_min`/`scale_max`, declarative rule selector incl. **`range_tiers`** visual bracket editor with **live overlap/gap validation** and **live test-value preview** (`POST /api/v1/trackers/rating-preview`).
      - *Step 5 — Optional Scoring Opt-In:* `scoring_enabled` toggle (`false` default; explicit confirmation warning if `visibility = 'private'`), relative weight, overlap warning for duplicate `template_key`/`connector_key`.
   2. **`+ Create Workspace` Modal (`WorkspaceFormModal`):** Distinct flow for creating/editing/archiving customizable `/w/:slug` modules containing categories and trackers.
-- **Tracker Detail (`/trackers/:id`):** Tabs for `Fields` (locks `field_key` after first entry; soft-archive preserves history), `Statuses`, `Rating` (edit `range_tiers` & test values), `Scoring` (M4), `Calendar` (**separate per-tracker calendar**, including manual per-tracker date marks), and `History` ledger. Menu actions: **Save as Template** (zero personal entries), **Archive**, **Restore**.
-- **Private Trackers UX (`visibility = 'private'`, Proposed `ARD-11`):** Shows subtle `Private` badge; dedicated separate calendar tab; never indexed in `Cmd/Ctrl + K` or bindable to Dashboard widgets; optional privacy blur on `document.hidden`; honest disclosure that ordinary private trackers rely on OS `0o700`/`0o600` permissions + app isolation (not AES-256-GCM/disk encryption on unencrypted `ext4`), linking to gated Private Vault (`ARD-07` / `R-06`).
+- **Tracker Detail (`/trackers/:id`):** Tabs for `Fields` (locks `field_key` after first entry; soft-archive preserves history), `Statuses`, `Rating` (edit `range_tiers` & test values), `Scoring` (M4), `Calendar` (**separate per-tracker calendar**, including manual per-tracker date marks and custom status label snapshots), and `History` ledger. Menu actions: **Save as Template** (zero personal entries), **Archive** *(default reversible action)*, **Restore**, and **Delete Permanently** *(`ARD-14`: explicit confirmation modal displaying entry count, warning that entries/summaries/per-tracker marks will be deleted while immutable `tracker_score_snapshots` stay preserved, recommending Archive first)*.
+- **Private Trackers UX (`visibility = 'private'`, `ARD-11` / `Q7`):** Shows subtle `Private` badge; dedicated separate calendar tab; never indexed in `Cmd/Ctrl + K` or bindable to Dashboard widgets; optional privacy blur on `document.hidden`; honest disclosure that ordinary private trackers rely on **session authentication, `hide_private_mode`, and strict backend authorization** (NOT encryption and NOT a separate security boundary; stored in standard SQLite on unencrypted `ext4`, `R-06`), linking to gated Private Vault (`ARD-07` / `Q9`).
 
 ### 3.3 `/w/:slug` — User-Created Workspace
-- Clean header with workspace icon, color accent, description, edit/archive controls, `+ Add Tracker`, and `+ From Template`.
-- Groups standard trackers by **Category** and optional **1-level Subcategory** (`ARD-03`) with inline Quick-Log actions and compact activity indicators.
+- Clean header with workspace icon, color accent, description, edit/archive controls, **Delete Workspace** *(`ARD-14` / `Q5`: guarded with `409 WORKSPACE_NOT_EMPTY` explanation while trackers remain assigned — no force deletion)*, `+ Add Tracker`, and `+ From Template`.
+- Groups standard trackers by **Category** and optional **1-level Subcategory** (`ARD-03`) with inline Quick-Log actions, category edit/archive/delete controls (`SET NULL`, never destroys trackers), and compact activity indicators.
 
-### 3.4 `/calendar` — Calendar-First Activity Intelligence (Proposed `ARD-10`)
+### 3.4 `/calendar` — Calendar-First Activity Intelligence (`ARD-10`, `Q6`)
 - **Mode Switch:** `Overall Activity` *(standard trackers + overall manual marks; zero private trackers)* vs. specific standard tracker dropdown (`Per-Tracker Calendar`). Private trackers open their calendar strictly from `/trackers/:id?tab=calendar`.
 - **View Switcher:**
   - `Month` **(M2):** Classic calendar grid showing manual overall mark (`green`/`yellow`/`red`/custom color + label dot/tint), logged tracker count (`X/Y`), optional notes indicator, and day flags (`Rest`, `Travel`). Clicking any date opens the **Daily Inspector** / Quick-Mark popover.
@@ -110,7 +117,7 @@ flowchart TD
 - **`/analytics` (Placeholder in M2 → Live M5):** `Trends`, `Comparisons`, `Correlations` (Pearson `r` guarded by `n >= 14` + "Correlation ≠ causation"), `Reviews`, `Progress & XP`. Private trackers excluded by default.
 - **`/vault` (Gated `ARD-07` / `R-06`):** Neutral locked state by default (`Unlock Vault`, zero counts/labels leaked); `document.hidden` privacy blur shield; countdown auto-lock + instant lock (`L`); independent export/wipe; hidden completely when `hide_private_mode = true`.
 - **`/telemetry` (Placeholder in M2 → Live M6+):** Paired Android device health (`Stale >24h` badge), `tracked_apps` classification/limits, manual fallback, `connector_key` mapping.
-- **`/settings` (Redesigned in M2 — Proposed `ARD-12`):**
+- **`/settings` (Redesigned in M2 — `ARD-12`):**
   - **Sticky Bottom Action Bar:** Appears whenever edits differ from loaded server state — shows **`Unsaved changes`** indicator, **`Discard Changes`** (resets draft to last loaded server snapshot), and **`Save Changes`** (`PATCH /api/v1/settings` with `version`).
   - **Validation & Feedback:** Inline client-side validation (`hard_cap > limit`, `HH:MM`, `Decimal` spend, `sleep_min_full_minutes`/`sleep_max_full_minutes`, ISO currency, IANA timezone), scroll-visible success toast/banner, and `409 VERSION_CONFLICT` recovery with `Reload` action.
   - **Revised Sections:** `Profile & Regional` · `Calendar & Status Presets` (manage custom status labels/colors) · `Scoring Policy` (missing policy, editable `scoring_min_coverage_pct` in M4, formula version viewer `v1.0.0` preserved / `v2.0.0`, plus **collapsible `"Legacy v1.0.0 / Starter Default Targets"` accordion** preserving full `targets_json` API compatibility) · `Privacy & Storage Posture` (ordinary Private Trackers visibility vs gated Private Vault `ARD-07` / `R-06`, removing stale `"deferred until M2"` copy, Vault restraint signal **OFF by default** per `OD-07`) · `Sync & Devices (M6–M7)` · `Backups & Export (M8)`.

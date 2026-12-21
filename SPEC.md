@@ -1,7 +1,7 @@
 # SPEC.md — SANKALPA Product Requirements Specification
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Version:** 2.0.0 (**ARD Approved `ARD-01`–`ARD-08` · Addendum `ARD-09`–`ARD-12` Proposed — Pending Approval, 2026-12-21**)  
+> **Version:** 2.0.0 (**ARD Approved `ARD-01`–`ARD-14`, 2026-12-21**)  
 > **Supersedes:** M0 fixed 10-module baseline (`v1.0.0` scoring preserved historically)  
 > **Last Updated:** 2026-12-21  
 > **Related Docs:** [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md)
@@ -75,9 +75,10 @@ Each capability maps directly to [ARCHITECTURE.md](file:///home/anmol-gupta/Proj
   - `FR-P02-2`: Enforce reserved core-slug guard (`calendar`, `daily`, `analytics`, `trackers`, `settings`, `vault`, `telemetry`, `login`, `setup`, `w`, `api`, `health`, `new`) so user workspaces never shadow Core System routes.
   - `FR-P02-3`: Support `tracker_categories` inside each workspace with **optional 1-level subcategories** (`parent_category_id`; depth `> 1` and cycles strictly rejected).
   - `FR-P02-4`: Verify `user_id` ownership across every cross-table FK (`workspace_id`, `category_id`, `parent_category_id`).
-  - `FR-P02-5` *(Proposed `ARD-12`)*: Expose **`+ Create Workspace`** and **`+ Add Tracker`** as two distinct, top-level discoverable actions in the app shell and Tracker Studio.
+  - `FR-P02-5` *(ARD-12)*: Expose **`+ Create Workspace`** and **`+ Add Tracker`** as two distinct, top-level discoverable actions in the app shell and Tracker Studio.
+  - `FR-P02-6` *(ARD-14 / `Q5`)*: Support safe category deletion (`DELETE /api/v1/categories/{id}` sets `trackers.category_id` and child `parent_category_id` to `NULL` without destroying records) and guarded workspace deletion (`DELETE /api/v1/workspaces/{id}` returns `409 WORKSPACE_NOT_EMPTY` while any tracker remains assigned — **no force deletion**; cleans workspace-bound dashboard widgets when empty).
 
-### P03: Custom Tracker Builder, 10 Typed Fields & Private Trackers (`/trackers`, `/trackers/:id` — `ARD-01`, `ARD-02`, Proposed `ARD-09`/`ARD-11`)
+### P03: Custom Tracker Builder, 10 Typed Fields & Private Trackers (`/trackers`, `/trackers/:id` — `ARD-01`, `ARD-02`, `ARD-09`, `ARD-11`, `ARD-14`)
 - **Purpose:** Enable users to define, evolve, archive, rate, isolate, and log arbitrary trackers with strict runtime validation.
 - **Requirements:**
   - `FR-P03-1`: Guided **Add Tracker** creation experience covering custom name, description, whitelisted icon/color token, workspace/category/subcategory placement, `visibility` (`'standard'` | `'private'`), `entry_mode` (`single_daily` | `multi_entry`), `schedule_json`, `status_config_json`, `show_in_calendar`, optional `rating_enabled` (`false` default), optional `scoring_enabled` (`false` default), and optional `connector_key` (for M6+ Android telemetry).
@@ -85,8 +86,10 @@ Each capability maps directly to [ARCHITECTURE.md](file:///home/anmol-gupta/Proj
   - `FR-P03-3`: Validate every `tracker_entries.values_json` payload at runtime against active `tracker_fields` definitions via strict Pydantic v2 logic (`Decimal` for `number`/`currency`, max `20` active fields/tracker, `50` checklist items, `30` select options, `4,000` chars text, `32 KiB` total JSON, zero user regex or `eval()`).
   - `FR-P03-4`: **Non-destructive evolution:** `field_key` is immutable once an entry exists; archiving a tracker or field (`is_archived = true`) hides it forward-only while keeping all historical entries, calendar summaries, and score snapshots intact and readable. Restoring re-enables archived trackers cleanly.
   - `FR-P03-5`: Support idempotent `client_entry_id` and `source` (`manual` | `timer` | `telemetry` | `import`) for offline PWA outbox and Android sync readiness without schema redesign.
-  - `FR-P03-6` *(Proposed `ARD-09`)*: Support **independent per-tracker rating** (`rating_enabled`, `rating_config_json`) including declarative **`range_tiers`** brackets (e.g., Screen Time `0–60=10`, `61–120=8`, `121–180=6`, `181–240=3`, `>240=0`), configurable `scale_min`/`scale_max`, overlap/gap validation, missing-data neutrality (`NULL`, never `0`), and `rating_explanation_json` calculation explanations — completely decoupled from overall Daily Performance Score.
-  - `FR-P03-7` *(Proposed `ARD-11`)*: Support **ordinary private user-created trackers** (`visibility = 'private'`, e.g., neutral personal habit tracking) that are **private by default**, excluded from default `GET /trackers`, Overall Calendar, Dashboard widgets (`422` rejected), `Cmd/Ctrl + K`, Analytics, and Default Exports, rendered only on their own separate calendar, with optional notes, `scoring_enabled = false` until explicit confirmation, `hide_private_mode` UI hiding, and log/error redaction. Explicitly distinct from the gated AES-256-GCM Private Vault (`P09` / `ARD-07`).
+  - `FR-P03-6` *(ARD-09)*: Support **independent per-tracker rating** (`rating_enabled`, `rating_config_json`) including declarative **`range_tiers`** brackets (e.g., Screen Time `0–60=10`, `61–120=8`, `121–180=6`, `181–240=3`, `>240=0`), configurable `scale_min`/`scale_max`, overlap/gap validation, missing-data neutrality (`NULL`, never `0`), and `rating_explanation_json` calculation explanations — completely decoupled from overall Daily Performance Score.
+  - `FR-P03-7` *(ARD-11 / `Q7`)*: Support **ordinary private user-created trackers** (`visibility = 'private'`, e.g., neutral personal habit tracking) using **session authentication, `hide_private_mode`, and strict backend authorization** (excluded from default `GET /trackers`, Overall Calendar, Dashboard widgets [`422` rejected], `Cmd/Ctrl + K`, Analytics, and Default Exports; dedicated separate calendar; `scoring_enabled = false` until explicit confirmation; log/error redaction). **Explicitly NOT encryption and NOT a separate security boundary** — distinct from the gated AES-256-GCM Private Vault (`P09` / `ARD-07`).
+  - `FR-P03-8` *(ARD-14)*: **Archive is the default reversible lifecycle operation.** Provide explicit confirmed permanent tracker deletion (`DELETE /api/v1/trackers/{id}`) with UI warning (entry count + recommending Archive first): cascades child fields, entries, daily summaries, and per-tracker marks; removes dashboard widgets targeting the tracker; preserves immutable `tracker_score_snapshots` (`ON DELETE SET NULL` + `tracker_name_snapshot`).
+  - `FR-P03-9` *(ARD-14 / `Q4`)*: Users must **not** be restricted to predefined categories, workspaces, or tracker types. Allow standalone custom trackers (`trackers.workspace_id = NULL`) and inline workspace/category creation inside the Add Tracker flow; Starter Templates remain 100% optional and editable.
 
 ### P04: Optional Starter Templates & User Templates (`/trackers?tab=templates` — `ARD-04`)
 - **Purpose:** Offer rapid setup for common workflows without forcing any mandatory domain module.
@@ -95,17 +98,17 @@ Each capability maps directly to [ARCHITECTURE.md](file:///home/anmol-gupta/Proj
   - `FR-P04-2`: Ship all 10 classic SANKALPA domains as editable 1-click Starter Templates: `starter.study_productivity`, `starter.digital_discipline`, `starter.nutrition`, `starter.fitness_activity`, `starter.sleep_recovery`, `starter.personal_habits`, `starter.financial_discipline`, `starter.goal_completion` *(Goals begin here per `ARD-04`)*, `starter.time_management`, `starter.self_discipline_reflection`.
   - `FR-P04-3`: Support **"Save as Template"** copying a tracker's fields, schedule, status colors, and default scoring/rating config into `tracker_templates` (`scope = 'user_custom'`) with **zero** personal entry data.
 
-### P05: Calendar & Activity Intelligence (`/calendar`, `/daily/:date` — Proposed `ARD-10`)
+### P05: Calendar & Activity Intelligence (`/calendar`, `/daily/:date` — `ARD-10`, `Q6`)
 - **Purpose:** Turn tracked history and manual daily status marks into fast, calm, honest visual summaries powered by materialized `tracker_daily_summaries`, `calendar_status_presets`, and `calendar_day_marks`.
 - **Requirements:**
   - `FR-P05-1`: Four first-class views: **Yearly GitHub-style Heatmap (52–53 weeks, M3)**, **Monthly Calendar (M2)**, **Weekly Matrix (trackers × 7 days, M3)**, and **Daily Inspector (`/daily/:date`, M2)**.
   - `FR-P05-2`: Support **both** individual per-tracker calendars (`/trackers/:id?tab=calendar`, including separate calendars for `visibility = 'private'` trackers) and an **Overall Activity Calendar** (`/calendar`, excluding private trackers).
-  - `FR-P05-3`: User-customizable status labels and colors via `status_config_json` (per-tracker) and `calendar_status_presets` (lazy-seeded `green`, `yellow`, `red`, `neutral`; max 20 active per user), mapped onto canonical `status_kind` buckets (`complete`, `partial`, `missed`, `neutral`, `unlogged`). Unlogged days never default to `missed`/red failures.
+  - `FR-P05-3`: User-customizable status labels and colors via `status_config_json` (per-tracker) and `calendar_status_presets` (lazy-seeded `green`, `yellow`, `red`, `neutral`; max 20 active per user), mapped onto canonical `status_kind` buckets (`complete`, `partial`, `missed`, `neutral`, `unlogged`). Historical calendar cells retain label/color snapshots (`status_label_snapshot`, `ARD-14`) even after status config changes. Unlogged days never default to `missed`/red failures.
   - `FR-P05-4`: **Manual Date Marking without unrelated trackers (`ARD-10`):** Users can manually mark any date on the Overall Calendar (`calendar_day_marks`, `scope_type = 'overall'`, `tracker_id = NULL`) or on a specific tracker's calendar (`scope_type = 'tracker'`) with Green, Yellow, Red, or custom status presets/colors and optional notes (`<= 4,000` chars), edit or clear marks anytime, and preserve label/color snapshots on historical dates.
   - `FR-P05-5`: `tracker_daily_summaries` updates transactionally on every entry/mark/day-flag mutation and is **deterministically rebuildable** from canonical records (`POST /api/v1/calendar/rebuild`).
   - `FR-P05-6`: Surface day-level context toggles (`is_rest_day`, `is_sick_or_travel_day`, `zero_spend_confirmed`) anchored on `daily_records`.
 
-### P06: Configurable Scoring Engine `v2.0.0` (`ARD-05` — 8 Mandatory Conditions, Proposed `ARD-09`)
+### P06: Configurable Scoring Engine `v2.0.0` (`ARD-05` — 8 Mandatory Conditions, `ARD-09`)
 - **Purpose:** Provide transparent, opt-in, objective scoring while strictly separating tracking, calendar status, per-tracker ratings, and overall performance evaluation.
 - **Requirements:** All 8 `ARD-05` conditions enforced in [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md):
   1. Activity tracking, calendar status, per-tracker rating, and overall performance scoring remain independent concepts.
@@ -114,7 +117,7 @@ Each capability maps directly to [ARCHITECTURE.md](file:///home/anmol-gupta/Proj
   4. Historical score snapshots (`daily_scores`, `tracker_score_snapshots`) and formula versions remain immutable.
   5. Tracker participation in scoring is optional (`scoring_enabled = false` by default).
   6. Double counting is prevented (1 contribution/tracker, unique `field_key` in `composite_weighted` summing to `100%`, overlap warning on duplicate `template_key`/`connector_key`, zero cross-tracker score references).
-  7. Declarative rules only (**8 whitelisted rules** incl. proposed `range_tiers`: `binary`, `threshold_linear`, `cap_decay`, `target_band`, `scale_linear`, `checklist_ratio`, `range_tiers`, `composite_weighted`) — never execute user code or `eval()`.
+  7. Declarative rules only (**8 whitelisted rules** incl. approved `range_tiers`: `binary`, `threshold_linear`, `cap_decay`, `target_band`, `scale_linear`, `checklist_ratio`, `range_tiers`, `composite_weighted`) — never execute user code or `eval()`.
   8. Scoring `v1.0.0` remains historically preserved in `scoring_formula_versions`.
 
 ### P07: Core Daily & Period Reflection (`/daily/:date`, `/analytics` — `ARD-04`)
@@ -131,7 +134,7 @@ Each capability maps directly to [ARCHITECTURE.md](file:///home/anmol-gupta/Proj
   - `FR-P08-3`: Idempotent `gamification_events` (XP, levels, non-punishing streaks with grace token, achievements) completely decoupled from `total_score`.
 
 ### P09: Strictly Isolated Private Vault (`/vault` — Gated per `ARD-07` / `R-06`)
-- **Purpose:** Store ultra-sensitive personal behavioral records behind dedicated application-layer encryption, zero cross-module leakage, and explicit storage validation. **Distinct from ordinary private user-created trackers (`P03` / `FR-P03-7`, proposed `ARD-11`)**, which store typed tracker records and separate calendars in standard SQLite tables with strict app/API/UI/export isolation (not AES-256-GCM ciphertext).
+- **Purpose:** Store ultra-sensitive personal behavioral records behind dedicated application-layer encryption, zero cross-module leakage, and explicit storage validation. **Distinct from ordinary private user-created trackers (`P03` / `FR-P03-7`, `ARD-11` / `Q7`)**, which use session authentication, `hide_private_mode`, and strict backend authorization in standard SQLite tables (**NOT encryption and NOT a separate security boundary**).
 - **Requirements:**
   - `FR-P09-1`: **Gated on encrypted-storage evaluation (`gocryptfs` or equivalent)** per `ARD-07` / `R-06` before implementation.
   - `FR-P09-2`: Zero FKs to workspaces, trackers, entries, summaries, widgets, scores, or reflections — only `users.id`.
@@ -145,16 +148,26 @@ Each capability maps directly to [ARCHITECTURE.md](file:///home/anmol-gupta/Proj
   - `FR-P10-2`: `sync_devices`, `sync_batches` (`payload_type`: `'app_usage'` | `'tracker_entries'`), `tracked_apps`, `app_usage` integrate with opted-in trackers via `trackers.connector_key` (e.g., `'android_app_usage'`).
   - `FR-P10-3`: Manual fallback logging, stale-sync warning (`> 24h`), revocable hashed device tokens, and PWA IndexedDB outbox replaying idempotent `client_entry_id` payloads.
 
-### P11: Settings Experience & Backward Compatibility (`/settings` — Proposed `ARD-12`)
+### P11: Settings Experience & Backward Compatibility (`/settings` — `ARD-12`)
 - **Purpose:** Provide an unmistakable, safe, persistent settings UI reflecting the revised configurable platform while preserving backward compatibility with M1's `GET/PATCH /api/v1/settings` contract.
 - **Requirements:**
   - `FR-P11-1`: Persistent sticky bottom action bar when changes exist showing **`Unsaved changes`**, **`Save Changes`**, and **`Discard Changes`**.
   - `FR-P11-2`: Client-side inline validation matching backend constraints (`hard_cap > limit`, `HH:MM`, `Decimal` spend, `sleep_min_full_minutes`/`sleep_max_full_minutes`, ISO currency, IANA timezone), scroll-visible success/error feedback, and `409 VERSION_CONFLICT` reload recovery.
   - `FR-P11-3`: Revised sections: `Profile & Regional`, `Calendar & Status Presets`, `Scoring Policy` (with collapsible **"Legacy v1.0.0 / Starter Default Targets"** accordion keeping `targets_json` API compatibility), `Privacy & Storage Posture` (separating ordinary Private Trackers from gated Private Vault `ARD-07`), and `Upcoming (M6/M8)`.
 
+### P12: Optional Email Password Recovery (`/forgot-password`, `/reset-password` — `ARD-13`, `Q2`, `Q3`)
+- **Purpose:** Offer secure, self-service email password reset from `/login` while preserving SANKALPA's local-first offline architecture and existing M1 emergency CLI recovery.
+- **Requirements:**
+  - `FR-P12-1`: Add a `Forgot password?` link on `/login` leading to `/forgot-password`, plus a `/reset-password` page for completing the reset.
+  - `FR-P12-2`: Use **Resend** as the initial transactional email provider behind a swappable `EmailProvider` abstraction (`backend/app/core/email.py`, HTTPS REST API via **`httpx` runtime dep [`Q2`]**).
+  - `FR-P12-3`: Issue cryptographically random, single-use, expiring password-reset tokens (`PASSWORD_RESET_TOKEN_EXPIRE_MINUTES=30` default [`Q3`], configurable `10..60`). Store **only** SHA-256 digests in `password_reset_tokens`; supersede prior active tokens on new requests; consume atomically on reset; revoke **all active `auth_sessions`** (`revoked_reason='password_changed'`) upon success.
+  - `FR-P12-4`: **Prevent email enumeration:** return `503 EMAIL_RECOVERY_UNAVAILABLE` before any DB lookup when `EMAIL_RECOVERY_ENABLED=false`; when enabled, always return uniform `202 Accepted` regardless of whether the email exists, is inactive, or hits a transient delivery outage; return uniform `400 INVALID_OR_EXPIRED_RESET_TOKEN` on invalid/expired/used/revoked tokens.
+  - `FR-P12-5`: Keep provider credentials (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `APP_PUBLIC_BASE_URL`) strictly outside source control in gitignored `.env` and scrubbed from logs/errors. Build reset links strictly from `APP_PUBLIC_BASE_URL` (never request `Host`/`Origin`).
+  - `FR-P12-6`: **Local-first & offline disclosure:** Core SANKALPA requires zero internet or Resend account. Email recovery is optional and requires outbound HTTPS internet access plus a configured Resend sender. When email delivery is unavailable or unconfigured, clearly guide local owners to the always-available M1 Emergency Recovery CLI (`python -m app.cli.recover_account --email <email>`). Resetting login password does **not** reset or unlock the separate Private Vault passcode (`ARD-07`).
+
 ---
 
-## 3.1 User Stories (`US-P1`–`US-P16`)
+## 3.1 User Stories (`US-P1`–`US-P18`)
 
 | ID | User Story | Acceptance Criteria |
 | :--- | :--- | :--- |
@@ -170,10 +183,12 @@ Each capability maps directly to [ARCHITECTURE.md](file:///home/anmol-gupta/Proj
 | **US-P10** | Track activity purely for history without affecting Daily Performance Score. | `scoring_enabled = false` appears in calendars/trends/streaks with `0` score weight. |
 | **US-P11** | Opt trackers into scoring with custom weights/targets without rewriting history. | Changes apply forward-only; past snapshots stay frozen (`v1.0.0` preserved). |
 | **US-P12** | Quick-log any active non-vault tracker in `< 10s` via `Cmd/Ctrl + K`. | Dynamic Command Palette indexes active standard trackers only (never private trackers or Vault) and submits in `<= 3` interactions. |
-| **US-P13** *(Proposed `ARD-09`)* | Define custom range-based rating brackets (e.g., Screen Time `0–60=10`, `61–120=8`, `121–180=6`, `181–240=3`, `>240=0`) on my own scale and see how a rating was calculated. | Engine rejects overlapping/contradictory ranges, treats missing data as `NULL` (never `0`), shows `rating_explanation_json`, and stays independent of overall Daily Performance Score. |
-| **US-P14** *(Proposed `ARD-10`)* | Manually mark any calendar date with green, yellow, red, or custom status labels/colors and notes without creating an unrelated tracker. | `calendar_day_marks` persists overall/per-tracker marks independently, preserves historical label/color snapshots, and distinguishes `unlogged` from explicit `missed`. |
-| **US-P15** *(Proposed `ARD-11`)* | Track a sensitive personal habit in an ordinary private user-created tracker with its own separate calendar and optional notes. | Tracker stays excluded by default from `/trackers`, Overall Calendar, Dashboard widgets (`422`), `Cmd/Ctrl + K`, Analytics, and Default Exports, with zero sensitive notes/names in logs or error payloads. |
-| **US-P16** *(Proposed `ARD-12`)* | Clearly see unsaved changes, validate inputs, discard edits, and save Settings reliably at any scroll position. | Sticky bottom Save/Discard bar stays visible while scrolled, dirty badge tracks changes, Discard restores loaded server state, and edits persist across browser reloads without breaking legacy `targets_json`. |
+| **US-P13** *(ARD-09)* | Define custom range-based rating brackets (e.g., Screen Time `0–60=10`, `61–120=8`, `121–180=6`, `181–240=3`, `>240=0`) on my own scale and see how a rating was calculated. | Engine rejects overlapping/contradictory ranges, treats missing data as `NULL` (never `0`), shows `rating_explanation_json`, and stays independent of overall Daily Performance Score. |
+| **US-P14** *(ARD-10)* | Manually mark any calendar date with green, yellow, red, or custom status labels/colors and notes without creating an unrelated tracker. | `calendar_day_marks` persists overall/per-tracker marks independently, preserves historical label/color snapshots, and distinguishes `unlogged` from explicit `missed`. |
+| **US-P15** *(ARD-11 / `Q7`)* | Track a sensitive personal habit in an ordinary private user-created tracker with its own separate calendar and optional notes. | Session auth + `hide_private_mode` + backend authz exclude it by default from `/trackers`, Overall Calendar, Dashboard widgets (`422`), `Cmd/Ctrl + K`, Analytics, and Default Exports (not encryption or a separate security boundary). |
+| **US-P16** *(ARD-12)* | Clearly see unsaved changes, validate inputs, discard edits, and save Settings reliably at any scroll position. | Sticky bottom Save/Discard bar stays visible while scrolled, dirty badge tracks changes, Discard restores loaded server state, and edits persist across browser reloads without breaking legacy `targets_json`. |
+| **US-P17** *(ARD-13)* | Request a password reset via `Forgot password?` on `/login` using Resend, reset my password securely, and fall back to the local CLI if email delivery is disabled or offline. | Single-use expiring `30m` hashed token revokes all existing `auth_sessions`; uniform `202`/`503` responses prevent email enumeration; zero credentials in source control; clear internet/email disclosure. |
+| **US-P18** *(ARD-14)* | Create standalone custom trackers without predefined categories/workspaces, track custom statuses in Calendar, and safely delete trackers/categories/workspaces when no longer needed. | Standalone tracker saves with `workspace_id=NULL`; historical custom status labels stay intact; Archive is default while confirmed `DELETE /trackers/{id}` cascades cleanly and preserves immutable `tracker_score_snapshots`; non-empty workspace delete returns `409` (no force delete). |
 
 ---
 

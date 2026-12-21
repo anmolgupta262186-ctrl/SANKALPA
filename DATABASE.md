@@ -1,8 +1,8 @@
 # DATABASE.md — SANKALPA Relational Database Schema
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Schema Version:** 2.1.0-proposed (**`ARD-01` Hybrid Relational Core + Proposed `ARD-09`–`ARD-11` Amendments**)  
-> **Total Tables:** **24** (`5` M1 Core + `10` M2 Platform Core + `3` M4 Scoring/Reflections + `1` M5 Gamification + `4` M6–M7 Telemetry/Sync + `1` Gated Private Vault)  
+> **Schema Version:** 2.2.0 (**Approved `ARD-01`–`ARD-14`, 2026-12-21**)  
+> **Total Tables:** **`25` Approved Canonical Tables** (`22` `ARD-01`–`ARD-08` baseline + `2` `ARD-10` + `1` `ARD-13`) — see §1.1 matrix  
 > **Databases:** SQLite 3 (WAL mode, initial) → PostgreSQL 16+ (future multi-user)  
 > **Last Updated:** 2026-12-21  
 > **Note on Superseded M0 Baseline:** M0 bespoke domain tables (`study_sessions`, `study_tasks`, `meals`, `hydration_logs`, `workouts`, `sleep_records`, `body_metrics`, `expenses`, `budgets`, `habits`, `habit_logs`, `goals`, `goal_logs`, `category_scores`) were **never migrated in M1** and are cleanly superseded by the approved `ARD-01` hybrid platform schema below. The 5 tables created in M1 migration `0001_initial_core_tables` are preserved untouched.
@@ -28,27 +28,36 @@
    PRAGMA synchronous = NORMAL;
    ```
 
-### 1.1 Canonical 24-Table Inventory & Migration Mapping
+### 1.1 Reconciled Table Inventory & Approval Matrix (`25` Active Approved Canonical Tables)
 
-| Migration | Milestone | Count | Tables |
-| :--- | :---: | :---: | :--- |
-| `0001_initial_core_tables` *(applied, untouched)* | M1 | 5 | `users`, `auth_sessions`, `user_settings`, `daily_records`, `scoring_formula_versions` *(seeds `v1.0.0`)* |
-| `0002_configurable_platform_core` | M2 | 10 | `workspaces`, `tracker_categories`, `trackers`, `tracker_fields`, `tracker_entries`, `tracker_daily_summaries`, `tracker_templates` *(seeds 10 starters)*, `dashboard_widgets`, `calendar_status_presets` *(proposed `ARD-10`)*, `calendar_day_marks` *(proposed `ARD-10`)* |
-| `0003_scoring_v2_and_reflections` | M4 | 3 | `daily_scores`, `tracker_score_snapshots`, `reflections` *(+ additive `user_settings.scoring_min_coverage_pct` + `v2.0.0` seed)* |
-| `0004_gamification_events` | M5 | 1 | `gamification_events` |
-| `0005_telemetry_and_sync` | M6–M7 | 4 | `sync_devices`, `sync_batches`, `tracked_apps`, `app_usage` |
-| `000x_private_vault` *(gated on `ARD-07` / `R-06`)* | TBD | 1 | `private_vault_entries` *(strictly isolated: FK only to `users.id`)* |
-| **Total** | — | **24** | — |
+| Migration | Milestone | `ARD-01`–`08` Base | Approved Additions | Total Count | Tables |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| `0001_initial_core_tables` *(applied, untouched)* | M1 | 5 | 0 | 5 | `users`, `auth_sessions`, `user_settings`, `daily_records`, `scoring_formula_versions` *(seeds `v1.0.0`)* |
+| `0002a_password_reset_tokens` *(isolated)* | M2 | 0 | `+1` (`ARD-13`) | 1 | `password_reset_tokens` *(Approved `ARD-13`)* |
+| `0002b_configurable_platform_core` | M2 | 8 | `+2` (`ARD-10`) | 10 | **Base (8):** `workspaces`, `tracker_categories`, `trackers`, `tracker_fields`, `tracker_entries`, `tracker_daily_summaries`, `tracker_templates` *(seeds 10 starters)*, `dashboard_widgets` · **Added (2, `ARD-10`):** `calendar_status_presets`, `calendar_day_marks` |
+| `0003_scoring_v2_and_reflections` | M4 | 3 | 0 | 3 | `daily_scores`, `tracker_score_snapshots`, `reflections` *(+ additive `user_settings.scoring_min_coverage_pct` + `v2.0.0` seed)* |
+| `0004_gamification_events` | M5 | 1 | 0 | 1 | `gamification_events` |
+| `0005_telemetry_and_sync` | M6–M7 | 4 | 0 | 4 | `sync_devices`, `sync_batches`, `tracked_apps`, `app_usage` |
+| `000x_private_vault` *(gated on `ARD-07` / `R-06`)* | Gated | 1 | 0 | 1 | `private_vault_entries` *(strictly isolated: FK only to `users.id`)* |
+| **Total** | — | **22** | **`+3`** | **25** | — |
+
+| Historical Matrix Row | M2 Tables Created | Total Schema Tables | Status |
+| :--- | :---: | :---: | :---: |
+| `ARD-01`–`ARD-08` baseline only | `8` (`0002b`) | `22` | Superseded historical baseline |
+| Baseline + `ARD-13` only | `9` (`1` in `0002a` + `8` in `0002b`) | `23` | Reference only |
+| Baseline + `ARD-10` only | `10` (`0002b`) | `24` | Reference only |
+| **Baseline + `ARD-10` + `ARD-13` (`ARD-01`–`ARD-14`)** | **`11` (`1` in `0002a` + `10` in `0002b`)** | **`25`** | **Active Approved Target (2026-12-21)** |
 
 ---
 
-## 2. Entity-Relationship Diagram (All 24 Tables)
+## 2. Entity-Relationship Diagram (All 25 Approved Canonical Tables)
 
 ```mermaid
 erDiagram
     users ||--|| user_settings : configures
     users ||--o{ auth_sessions : authenticates
     auth_sessions ||--o| auth_sessions : rotates_to
+    users ||--o{ password_reset_tokens : resets_password
     users ||--o{ daily_records : anchors_day
     users ||--o{ workspaces : owns
     workspaces ||--o{ tracker_categories : organizes
@@ -83,11 +92,11 @@ erDiagram
     users ||--o{ private_vault_entries : isolates
 ```
 
-> **Structural Isolation Guarantee:** `private_vault_entries` links **only** to `users.id` — zero foreign keys to `workspaces`, `tracker_categories`, `trackers`, `tracker_fields`, `tracker_entries`, `tracker_daily_summaries`, `calendar_status_presets`, `calendar_day_marks`, `tracker_templates`, `dashboard_widgets`, `daily_scores`, `tracker_score_snapshots`, or `reflections`.
+> **Structural Isolation Guarantee:** `private_vault_entries` links **only** to `users.id` — zero foreign keys to `password_reset_tokens`, `workspaces`, `tracker_categories`, `trackers`, `tracker_fields`, `tracker_entries`, `tracker_daily_summaries`, `calendar_status_presets`, `calendar_day_marks`, `tracker_templates`, `dashboard_widgets`, `daily_scores`, `tracker_score_snapshots`, or `reflections`.
 
 ---
 
-## 3. Detailed Table Specifications (24 Tables)
+## 3. Detailed Table Specifications (25 Approved Canonical Tables)
 
 Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL, `CK` = Check Constraint. Constraint names follow `backend/app/models/base.py` `NAMING_CONVENTION`.
 
@@ -166,7 +175,27 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 
 ---
 
-### 3.2 Configurable Platform Core (`0002_configurable_platform_core` — M2)
+### 3.1b Optional Email Password Recovery (`0002a_password_reset_tokens` — *Approved `ARD-13`*)
+
+#### 5b. `password_reset_tokens` *(Approved `ARD-13`, 2026-12-21)*
+| Column | Type | Constraints | Notes |
+| :--- | :--- | :--- | :--- |
+| `id` | `Uuid` | `PK` | UUIDv4 |
+| `user_id` | `Uuid` | `FK → users.id CASCADE`, `NN` | Owning user |
+| `token_hash` | `String(64)` | `UQ`, `NN` | SHA-256 hex digest of 256-bit `secrets.token_urlsafe(32)` — **never** raw token |
+| `created_at_utc` | `UTCDateTime` | `NN` | Issue instant (UTC) |
+| `expires_at_utc` | `UTCDateTime` | `NN` | Expiry instant (UTC; default **`+30 min` [`Q3`]**, configurable `10..60`) |
+| `used_at_utc` | `UTCDateTime` | nullable | Set atomically on single-use reset consumption |
+| `revoked_at_utc` | `UTCDateTime` | nullable | Set on supersede, delivery failure, password change, or expiry sweep |
+| `revoked_reason` | `String(40)` | nullable, `CK IN ('superseded','password_changed','delivery_failed','expired')` | Audit reason |
+| `requested_ip` | `String(64)` | nullable | Diagnostic / rate-limit telemetry |
+| `requested_user_agent` | `String(255)` | nullable | Diagnostic context |
+- **Index:** `idx_password_reset_tokens_user_active (user_id, used_at_utc, revoked_at_utc, expires_at_utc)`
+- **Note:** Resetting login password does **not** reset or unlock the separate Private Vault passcode (`ARD-07`).
+
+---
+
+### 3.2 Configurable Platform Core (`0002b_configurable_platform_core` — M2)
 
 #### 6. `workspaces` *(User-Created Modules)*
 | Column | Type | Constraints | Notes |
@@ -189,7 +218,7 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | :--- | :--- | :--- | :--- |
 | `id` | `Uuid` | `PK` | UUIDv4 |
 | `user_id` | `Uuid` | `FK → users.id CASCADE`, `NN` | Tenant |
-| `workspace_id` | `Uuid` | `FK → workspaces.id CASCADE`, `NN` | Verified same `user_id` |
+| `workspace_id` | `Uuid` | `FK → workspaces.id CASCADE`, `NN` | Verified same `user_id` (categories always belong to a workspace) |
 | `parent_category_id` | `Uuid` | `FK → tracker_categories.id SET NULL`, nullable | Max depth 1; same `user_id` + `workspace_id`; cycles rejected |
 | `name` | `String(80)` | `NN` | Label |
 | `icon` | `String(40)` | `NN DEFAULT 'tag'` | Whitelisted Lucide icon key |
@@ -205,7 +234,7 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | :--- | :--- | :--- | :--- |
 | `id` | `Uuid` | `PK` | UUIDv4 |
 | `user_id` | `Uuid` | `FK → users.id CASCADE`, `NN` | Tenant |
-| `workspace_id` | `Uuid` | `FK → workspaces.id CASCADE`, `NN` | Verified same `user_id` |
+| `workspace_id` | `Uuid` | `FK → workspaces.id SET NULL`, nullable *(Approved `ARD-14` / `Q4`)* | Verified same `user_id` when set; nullable allows standalone trackers without mandatory workspace |
 | `category_id` | `Uuid` | `FK → tracker_categories.id SET NULL`, nullable | Verified same `user_id` & `workspace_id` |
 | `template_key` | `String(64)` | nullable | Provenance (overlap check for scoring) |
 | `name` | `String(100)` | `NN` | Display name |
@@ -216,12 +245,12 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | `schedule_json` | `JSON` | `NN` | `daily`, `weekdays`, `weekly_target`, `flexible` |
 | `status_config_json` | `JSON` | `NN` | Custom labels, colors, thresholds mapped to 5 `status_kind` buckets |
 | `show_in_calendar` | `Boolean` | `NN DEFAULT true` | Independent of scoring |
-| `visibility` *(proposed `ARD-11`)* | `String(20)` | `NN DEFAULT 'standard'`, `CK IN ('standard','private')` | `'private'` excluded from default lists, Overall Calendar, Dashboard (`422`), `Cmd/Ctrl+K`, Analytics, Default Exports |
-| `rating_enabled` *(proposed `ARD-09`)* | `Boolean` | `NN DEFAULT false` | Independent per-tracker rating toggle (works with `scoring_enabled = false`) |
-| `rating_config_json` *(proposed `ARD-09`)* | `JSON` | nullable | Declarative rating rule (`range_tiers`, `scale_min`, `scale_max`, `tiers[]`, etc.); zero `eval()` |
+| `visibility` *(Approved `ARD-11`)* | `String(20)` | `NN DEFAULT 'standard'`, `CK IN ('standard','private')` | `'private'` excluded from default lists, Overall Calendar, Dashboard (`422`), `Cmd/Ctrl+K`, Analytics, Default Exports *(session auth + `hide_private_mode` + backend authz — NOT encryption or a separate security boundary, `Q7`)* |
+| `rating_enabled` *(Approved `ARD-09`)* | `Boolean` | `NN DEFAULT false` | Independent per-tracker rating toggle (works with `scoring_enabled = false`) |
+| `rating_config_json` *(Approved `ARD-09`)* | `JSON` | nullable | Declarative rating rule (`range_tiers`, `scale_min`, `scale_max`, `tiers[]`, etc.); zero `eval()` |
 | `scoring_enabled` | `Boolean` | `NN DEFAULT false` | Opt-in contribution (`ARD-05`); forced `false` on private tracker creation |
 | `scoring_weight` | `Numeric(6, 2)` | `NN DEFAULT 10.00`, `CK >= 0` | Relative weight |
-| `scoring_rule_type` | `String(30)` | nullable, `CK IN ('binary','threshold_linear','cap_decay','target_band','scale_linear','checklist_ratio','range_tiers','composite_weighted')` | 8 whitelisted declarative rules incl. proposed `range_tiers` (zero `eval()`) |
+| `scoring_rule_type` | `String(30)` | nullable, `CK IN ('binary','threshold_linear','cap_decay','target_band','scale_linear','checklist_ratio','range_tiers','composite_weighted')` | 8 whitelisted declarative rules incl. `range_tiers` (Approved `ARD-09`; zero `eval()`) |
 | `scoring_config_json` | `JSON` | nullable | Editable rule params |
 | `connector_key` | `String(40)` | nullable | Optional M6 telemetry binding (e.g., `'android_app_usage'`) |
 | `sort_order` | `Integer` | `NN DEFAULT 0` | Order inside workspace |
@@ -271,7 +300,8 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | `client_entry_id` | `String(64)` | nullable | Idempotency key for PWA outbox / Android sync |
 | `created_at_utc` / `updated_at_utc` | `UTCDateTime` | `NN` | UTC |
 | `version` | `Integer` | `NN DEFAULT 1` | Optimistic concurrency |
-- **Partial Unique:** `uq_tracker_entries_user_client_id (user_id, client_entry_id) WHERE client_entry_id IS NOT NULL` *(SQLite/PG safe)* · **Partial Unique (single_daily enforced in service):** `idx_tracker_entries_tracker_date (user_id, tracker_id, record_date)` · **Index:** `idx_tracker_entries_user_date (user_id, record_date)`
+- **Partial Unique:** `uq_tracker_entries_user_client_id (user_id, client_entry_id) WHERE client_entry_id IS NOT NULL` *(SQLite/PG safe)* · **Index:** `idx_tracker_entries_tracker_date (user_id, tracker_id, record_date)` · **Index:** `idx_tracker_entries_user_date (user_id, record_date)`
+- **Single-Daily Upsert Rule (`Q8`, Approved 2026-12-21):** Duplicate `POST /api/v1/trackers/{id}/entries` for the same `(user_id, tracker_id, record_date)` on `entry_mode = 'single_daily'` upserts atomically and returns **`200 OK`**.
 
 #### 11. `tracker_daily_summaries` *(Materialized Calendar & Heatmap Index — Rebuildable)*
 | Column | Type | Constraints | Notes |
@@ -287,11 +317,12 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | `target_value` | `Numeric(14, 4)` | nullable | Target active at computation time |
 | `completion_ratio` | `Numeric(5, 4)` | nullable, `CK (0..1)` | Normalized ratio |
 | `status_key` | `String(40)` | `NN` | Custom label key |
+| `status_label_snapshot` *(Approved `ARD-14`)* | `String(60)` | `NN` | Preserves custom status label in calendar history even if `status_config_json` is edited later |
 | `status_kind` | `String(20)` | `NN`, `CK IN ('complete','partial','missed','neutral','unlogged')` | Canonical 5 semantic states |
 | `status_color_token` | `String(24)` | `NN` | Resolved color token / `#RRGGBB` snapshot |
-| `computed_rating` *(proposed `ARD-09`)* | `Numeric(8, 2)` | nullable | Per-tracker rating (`NULL` when unlogged/exempt/missing_field — never `0`) |
-| `rating_scale_max` *(proposed `ARD-09`)* | `Numeric(8, 2)` | nullable | Active scale ceiling snapshot (e.g., `10.00`, `5.00`, `100.00`) |
-| `rating_explanation_json` *(proposed `ARD-09`)* | `JSON` | nullable | Calculation trace `{status, rule_type, field_key, input_value, unit, matched_tier, rating, scale_min, scale_max, normalized_10, summary}` |
+| `computed_rating` *(Approved `ARD-09`)* | `Numeric(8, 2)` | nullable | Per-tracker rating (`NULL` when unlogged/exempt/missing_field — never `0`) |
+| `rating_scale_max` *(Approved `ARD-09`)* | `Numeric(8, 2)` | nullable | Active scale ceiling snapshot (e.g., `10.00`, `5.00`, `100.00`) |
+| `rating_explanation_json` *(Approved `ARD-09`)* | `JSON` | nullable | Calculation trace `{status, rule_type, field_key, input_value, unit, matched_tier, rating, scale_min, scale_max, normalized_10, summary}` |
 | `updated_at_utc` | `UTCDateTime` | `NN` | UTC |
 - **Unique:** `uq_tds_user_tracker_date (user_id, tracker_id, record_date)` · **Indexes:** `idx_tds_user_date (user_id, record_date)`, `idx_tds_tracker_date (user_id, tracker_id, record_date)`
 
@@ -330,7 +361,7 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | `version` | `Integer` | `NN DEFAULT 1` | Optimistic concurrency |
 - **Index:** `idx_dashboard_widgets_user (user_id, is_pinned, sort_order)`
 
-#### 14. `calendar_status_presets` *(Custom Calendar Status Labels & Colors — Proposed `ARD-10`)*
+#### 14. `calendar_status_presets` *(Approved `ARD-10`, 2026-12-21)*
 | Column | Type | Constraints | Notes |
 | :--- | :--- | :--- | :--- |
 | `id` | `Uuid` | `PK` | UUIDv4 |
@@ -347,7 +378,7 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 - **Unique:** `uq_calendar_status_presets_user_key (user_id, status_key)` · **Index:** `idx_csp_user_order (user_id, is_archived, sort_order)`
 - **Defaults (lazy-seeded per user, max 20 active):** `green` (`"On Track"`, `complete`, `#10b981`), `yellow` (`"Partial"`, `partial`, `#f59e0b`), `red` (`"Missed"`, `missed`, `#f43f5e`), `neutral` (`"Rest / Neutral"`, `neutral`, `#475569`).
 
-#### 15. `calendar_day_marks` *(Manual Date Marking — Proposed `ARD-10`)*
+#### 15. `calendar_day_marks` *(Approved `ARD-10`, 2026-12-21)*
 | Column | Type | Constraints | Notes |
 | :--- | :--- | :--- | :--- |
 | `id` | `Uuid` | `PK` | UUIDv4 |
@@ -526,25 +557,29 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 
 ## 4. Non-Destructive Evolution, Isolation & At-Rest Storage Rules
 
-1. **Non-Destructive Archive Policy:** Soft-archiving (`is_archived = true`) on `workspaces`, `tracker_categories`, `trackers`, `tracker_fields`, and `calendar_status_presets` never deletes `tracker_entries`, `tracker_daily_summaries`, `calendar_day_marks` (which retain label/color snapshots), or `tracker_score_snapshots`. `field_key` is immutable once an entry exists; incompatible `field_type` changes require archiving the old field and creating a new one.
-2. **Cross-Table Ownership Invariants:** Repository methods always include `.where(Model.user_id == current_user_id)` and verify FK ownership before writes: `tracker_categories.workspace_id`, `tracker_categories.parent_category_id` (same workspace & depth `<= 1`), `trackers.workspace_id`/`category_id`, `tracker_fields.tracker_id`, `tracker_entries.tracker_id`, `calendar_day_marks.tracker_id`/`preset_id`, and `dashboard_widgets.config_json` target IDs.
-3. **Private User-Created Trackers vs. Gated Private Vault (`ARD-11` vs `ARD-07`):**
-   - `trackers.visibility = 'private'` stores typed records, notes, ratings, and separate calendar marks inside standard SQLite tables with **strict app/API/UI/export isolation** (default-excluded from lists, Overall Calendar, Dashboard widgets [`422`], `Cmd/Ctrl + K`, Analytics, and Default Exports; `notes`/`values_json`/names scrubbed from logs & errors). It does **NOT** provide AES-256-GCM encryption at rest.
-   - `private_vault_entries` remains completely separate and gated pending `gocryptfs` (or equivalent user-space encrypted storage) evaluation before adding `000x_private_vault`.
-4. **Host Storage Posture (`R-06`):** Host Ubuntu root (`/dev/nvme0n1p7`) is currently unencrypted `ext4` (preserved without in-place LUKS conversion). Owner-only POSIX permissions (`0o700` dir / `0o600` DB) provide OS access control only — **not** encryption at rest.
+1. **Non-Destructive Archive & Permanent Delete Policy (`ARD-01` + Approved `ARD-14` / `Q5`):**
+   - **Archive is the default reversible lifecycle operation.** Soft-archiving (`is_archived = true`) on `workspaces`, `tracker_categories`, `trackers`, `tracker_fields`, and `calendar_status_presets` never deletes `tracker_entries`, `tracker_daily_summaries`, `calendar_day_marks` (which retain label/color snapshots), or `tracker_score_snapshots`. `field_key` is immutable once an entry exists; incompatible `field_type` changes require archiving the old field and creating a new one.
+   - **Permanent deletion requires explicit confirmation:** `DELETE /trackers/{id}` cascades child `tracker_fields`, `tracker_entries`, `tracker_daily_summaries`, and per-tracker `calendar_day_marks`, removes `dashboard_widgets` targeting that `tracker_id` transactionally, and **preserves immutable `tracker_score_snapshots`** (`ON DELETE SET NULL` + `tracker_name_snapshot`). `DELETE /categories/{id}` safely sets `trackers.category_id` and child `parent_category_id` to `NULL`. `DELETE /workspaces/{id}` returns `409 WORKSPACE_NOT_EMPTY` while any tracker (active or archived) remains assigned — **no force deletion (`Q5`)**.
+2. **Password-Reset Token Hygiene (Approved `ARD-13` / `Q3`):** Only SHA-256 hex digests of 256-bit CSPRNG tokens are persisted in `password_reset_tokens.token_hash` (default TTL **`30` minutes**, configurable `10..60`). Requesting a new reset supersedes prior active tokens (`revoked_reason='superseded'`). Delivery failures revoke the newly issued token (`revoked_reason='delivery_failed'`). Consuming a token atomically marks `used_at_utc` (`WHERE used_at_utc IS NULL AND revoked_at_utc IS NULL AND expires_at_utc > now`) and revokes all active `auth_sessions` (`revoked_reason='password_changed'`) inside one transaction. Email recovery remains optional and disabled by default (`EMAIL_RECOVERY_ENABLED=false`), preserving the offline M1 CLI (`recover_account.py`).
+3. **Cross-Table Ownership Invariants:** Repository methods always include `.where(Model.user_id == current_user_id)` and verify FK ownership before writes: `tracker_categories.workspace_id`, `tracker_categories.parent_category_id` (same workspace & depth `<= 1`), `trackers.workspace_id` (when set)/`category_id` (matching workspace), `tracker_fields.tracker_id`, `tracker_entries.tracker_id`, `calendar_day_marks.tracker_id`/`preset_id`, and `dashboard_widgets.config_json` target IDs.
+4. **Private User-Created Trackers vs. Gated Private Vault (`ARD-11` / `Q7` vs `ARD-07` / `Q9`):**
+   - `trackers.visibility = 'private'` stores typed records, notes, ratings, and separate calendar marks inside standard SQLite tables using **session authentication, `hide_private_mode`, and strict backend authorization** (default-excluded from lists, Overall Calendar, Dashboard widgets [`422`], `Cmd/Ctrl + K`, Analytics, and Default Exports; `notes`/`values_json`/names scrubbed from logs & errors). It is **NOT encryption and NOT a separate security boundary**.
+   - `private_vault_entries` remains completely separate and gated on an independent `gocryptfs` (or equivalent user-space encrypted storage) evaluation (`Q9` — does not block M1 sign-off or M2 planning) before adding `000x_private_vault`.
+5. **Host Storage Posture (`R-06`):** Host Ubuntu root (`/dev/nvme0n1p7`) is currently unencrypted `ext4` (preserved without in-place LUKS conversion). Owner-only POSIX permissions (`0o700` dir / `0o600` DB) provide OS access control only — **not** encryption at rest.
 
 ---
 
-## 5. Exact Alembic Migration Sequence
+## 5. Exact Alembic Migration Sequence (Unambiguous Linear Order)
 
-| Revision | Milestone | Action |
-| :--- | :---: | :--- |
-| `0001_initial_core_tables` | M1 *(applied)* | Preserved untouched (`5` tables + `v1.0.0` seed). Never rewrite. |
-| `0002_configurable_platform_core` | M2 | `render_as_batch=True`: creates `10` platform tables (`workspaces`, `tracker_categories`, `trackers` [incl. `visibility`, `rating_enabled`, `rating_config_json`, `'range_tiers'`], `tracker_fields`, `tracker_entries`, `tracker_daily_summaries` [incl. `computed_rating`, `rating_scale_max`, `rating_explanation_json`], `tracker_templates`, `dashboard_widgets`, `calendar_status_presets`, `calendar_day_marks`) + SQLite/PG partial unique indexes + seeds `10` `system_starter` templates (incl. `starter.goal_completion`). |
-| `0003_scoring_v2_and_reflections` | M4 | Batch-adds `user_settings.scoring_min_coverage_pct` (`DEFAULT 50.00`), seeds `scoring_formula_versions` row `'v2.0.0'` (`'v1.0.0'` untouched), creates `daily_scores`, `tracker_score_snapshots`, `reflections`. |
-| `0004_gamification_events` | M5 | Creates `gamification_events`. |
-| `0005_telemetry_and_sync` | M6–M7 | Creates `sync_devices`, `sync_batches`, `tracked_apps`, `app_usage`. |
-| `000x_private_vault` | Gated | Added **only after** `ARD-07` / `R-06` encrypted-storage approval; creates `private_vault_entries`. |
+| Revision | `down_revision` | Milestone | Tables | Action |
+| :--- | :--- | :---: | :---: | :--- |
+| `0001_initial_core_tables` | `None` | M1 *(applied)* | `5` | Preserved untouched (`5` tables + `v1.0.0` seed). Never rewrite. |
+| `0002a_password_reset_tokens` | `0001_initial_core_tables` | M2 *(Approved `ARD-13`)* | `1` | `render_as_batch=True`: creates `password_reset_tokens` with unique `token_hash` and active-token index. |
+| `0002b_configurable_platform_core` | `0002a_password_reset_tokens` | M2 *(Approved `ARD-01`–`14`)* | `10` | `render_as_batch=True`: creates `workspaces`, `tracker_categories`, `trackers` (nullable `workspace_id`, `visibility`, `rating_enabled`, `rating_config_json`, `'range_tiers'`), `tracker_fields`, `tracker_entries`, `tracker_daily_summaries` (`status_label_snapshot`, `computed_rating`, `rating_scale_max`, `rating_explanation_json`), `tracker_templates`, `dashboard_widgets`, `calendar_status_presets`, `calendar_day_marks`, SQLite/PG partial unique indexes, and seeds `10` `system_starter` templates (incl. `starter.goal_completion`). |
+| `0003_scoring_v2_and_reflections` | `0002b_configurable_platform_core` | M4 | `3` | Batch-adds `user_settings.scoring_min_coverage_pct` (`DEFAULT 50.00`), seeds `scoring_formula_versions` row `'v2.0.0'` (`'v1.0.0'` untouched), creates `daily_scores`, `tracker_score_snapshots`, `reflections`. |
+| `0004_gamification_events` | `0003_scoring_v2_and_reflections` | M5 | `1` | Creates `gamification_events`. |
+| `0005_telemetry_and_sync` | `0004_gamification_events` | M6–M7 | `4` | Creates `sync_devices`, `sync_batches`, `tracked_apps`, `app_usage`. |
+| `000x_private_vault` | Active head at approval | Gated *(Independent `Q9`)* | `1` | Added **only after** independent `gocryptfs`/encrypted-storage evaluation (`ARD-07` / `R-06`) is approved; creates `private_vault_entries`. |
 
 ---
 
@@ -553,4 +588,4 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 2. Run `alembic upgrade head` against an empty PostgreSQL 16+ database.
 3. Verify all partial unique indexes (`client_entry_id`, `is_primary_metric`, `tracker_templates`, `calendar_day_marks`, `daily_scores.is_current`) exist with expected `WHERE` predicates.
 4. Export/import deterministically via Python preserving UUIDs, `Decimal` strings, `JSON`, `UTCDateTime`, and binary `nonce`/`ciphertext`.
-5. Rebuild `tracker_daily_summaries` checksums and verify exact row counts across all 24 tables (or 23 prior to gated Vault) before cutover.
+5. Rebuild `tracker_daily_summaries` checksums and verify exact row counts across all `25` approved tables (`24` prior to gated Vault) before cutover.

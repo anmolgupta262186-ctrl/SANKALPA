@@ -1,9 +1,9 @@
 # M2_PLAN.md — SANKALPA Milestone 2 Implementation Plan (Core Platform Engine)
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Milestone:** **M2 — Core Platform Engine (`0002_configurable_platform_core`, 10 tables)**  
-> **Status:** **Corrected Design — Pending Approval of Proposed `ARD-09`–`ARD-12` & `ARD-08` Gate (ZERO code written)**  
-> **Baseline Checkpoints Preserved:** `M0` (`af0b0e8`, tag `m0-complete` on `master`) · `M1` (`8f21e00` on `milestone/m1-foundation` — **NOT yet merged or tagged `m1-complete` per modified `ARD-08`**)  
+> **Milestone:** **M2 — Core Platform Engine (`0002a_password_reset_tokens` [`1` table] + `0002b_configurable_platform_core` [`10` tables] = `11` M2 tables; `25` canonical schema tables total)**  
+> **Status:** **Architecture Approved (`ARD-01`–`ARD-14` & `Q1`–`Q9`, 2026-12-21) — Pre-Implementation Only (Awaiting `ARD-08` M1 Gate & Explicit Start Approval; ZERO code written)**  
+> **Baseline Checkpoints Preserved:** `M0` (`af0b0e8`, tag `m0-complete` on `master`) · `M1` on `milestone/m1-foundation` (branch ancestor `3f9f262` includes local-only emergency account recovery CLI — **NOT yet merged or tagged `m1-complete` per modified `ARD-08`**)  
 > **Date:** 2026-12-21  
 > **Canonical References:** [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) · [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) · [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md)
 
@@ -18,56 +18,65 @@
    - Working tree and branch history are verified clean.
    - Final M1 readiness report is presented and explicitly approved by the user.
 2. **Branching Rule (After Approval):** Create `milestone/m2-platform-core` from the approved checkpoint. Never rewrite `0001_initial_core_tables.py`.
-3. **`ARD-07` / `R-06` Vault Gate:** Private Vault (`private_vault_entries`, `000x_private_vault`) stays **strictly excluded** from M2 until the separate `gocryptfs` (or equivalent user-space encrypted storage) evaluation is approved.
+3. **`ARD-07` / `R-06` Vault Gate (`Q9`):** `gocryptfs` (or equivalent user-space encrypted storage) is evaluated **independently** without blocking M1 sign-off or M2 planning. Private Vault (`private_vault_entries`, `000x_private_vault`) stays **strictly excluded** from M2 until that evaluation is approved.
 
-### 0.2 Strict M2 Scope Boundaries *(Updated per Proposed `ARD-09`–`ARD-12`)*
+### 0.2 Strict M2 Scope Boundaries *(All `ARD-01`–`ARD-14` Approved, 2026-12-21)*
 
-| In Scope for M2 | Explicitly Out of Scope (Deferred to M3+) |
-| :--- | :--- |
-| Additive Alembic migration `0002_configurable_platform_core` (**`10` tables** + `10` `system_starter` template seeds + new `trackers`/`tracker_daily_summaries` columns) | Private Vault encryption/table/routes (`ARD-07` / `R-06` gate) |
-| `workspaces` & `tracker_categories` (max 1-level subcategory, reserved core slugs, soft-archive/restore) | 52–53 week Yearly GitHub Heatmap & Weekly Tracker × 7-Day Matrix UI (M3) |
-| Guided **Add Tracker** wizard (`AddTrackerModal` / `/trackers/new`) + separate **`+ Create Workspace`** flow, `trackers` & `tracker_fields` Builder (all 10 `ARD-02` field types, `status_config_json`, immutable `field_key`) | Interactive drag/pin/reorder bento grid UI on `/` (M3) |
-| **Per-Tracker Configurable Rating Engine (`ARD-09`):** `range_tiers` (8th declarative rule) + 6 single-field rules, configurable `scale_min`/`scale_max`, overlap/gap validation, `NULL` missing data, `rating_explanation_json`, `POST /api/v1/trackers/rating-preview` | Dynamic `Cmd/Ctrl + K` indexing active standard trackers, workspaces & date jumps (M3) |
-| **Calendar-First Foundation (`ARD-10`):** `calendar_status_presets` (lazy-seeded `green`/`yellow`/`red`/`neutral` + custom), `calendar_day_marks` (zero-tracker overall + per-tracker marks + notes), working `/calendar` (Monthly view), `/daily/:date` Inspector, separate Per-Tracker Calendar, `tracker_daily_summaries` upsert & deterministic rebuild (`POST /api/v1/calendar/rebuild`) | Overall Daily Performance Score `v2.0.0` engine, `0003`, `daily_scores`, `tracker_score_snapshots`, `composite_weighted`, `reflections` (M4) |
-| **Private User-Created Trackers (`ARD-11`):** `visibility='private'`, strict default-exclusion across lists/Overall Calendar/Dashboard(`422`)/`Cmd/Ctrl+K`/Analytics/Default Exports, separate calendar, `scoring_enabled=false` until explicit confirmation, log/error redaction in `core/logging.py` & `core/errors.py` | Cross-tracker analytics, Pearson `r`, `gamification_events` (M5) |
-| Strict dynamic Pydantic v2 entry validator (`trackers/validator.py`, exact `Decimal`, hard caps, zero `eval()`), `tracker_entries` CRUD (`single_daily`/`multi_entry`, partial-unique `client_entry_id`, `source`) | Android Kotlin companion, `0005`, `UsageStatsManager` sync (M6–M7) |
-| `tracker_templates` (10 starters incl. `starter.goal_completion` + user "Save as Template" + 1-click instantiate) & `dashboard_widgets` API foundation | PWA service worker & IndexedDB offline outbox (M7) |
-| **Navigation, Dashboard & Settings Redesign (`ARD-12`):** Retire/redirect legacy M1 fixed domain routes (`/study`, `/screen-time`, `/nutrition`, `/fitness`, `/finance`, `/habits`, `/goals`), update `MobileBottomNav`/`MoreDrawer`/`CommandPalette`, replace synthetic 10-category sample `/` preview with clean onboarding, redesign `/settings` with sticky bottom Save/Discard bar, dirty indicator, inline validation, and collapsible legacy `targets_json` accordion (`GET/PATCH /api/v1/settings` 100% backward-compatible) | Safe backup/restore scripts, Playwright E2E, PostgreSQL dry-run (M8), file/image attachments, rich-text field editors, arbitrary nested trees, light theme (`OD-09`) |
+| Track | In Scope for M2 | Explicitly Out of Scope (Deferred to M3+) |
+| :--- | :--- | :--- |
+| **Core Platform (`ARD-01`–`ARD-08`)** | Additive migration `0002b_configurable_platform_core` (`8` base tables: `workspaces`, `tracker_categories`, `trackers`, `tracker_fields`, `tracker_entries`, `tracker_daily_summaries`, `tracker_templates` + `10` starter seeds, `dashboard_widgets`); Workspaces & 1-level Categories (reserved core slugs, soft-archive/restore); Custom Tracker Builder (all 10 `ARD-02` field types, `status_config_json`, immutable `field_key`); dynamic Pydantic v2 validator (`trackers/validator.py`, exact `Decimal`, hard caps, zero `eval()`); `tracker_entries` CRUD (`single_daily` upsert returning `200 OK` [`Q8`] / `multi_entry`, partial-unique `client_entry_id`, `source`); `tracker_daily_summaries` upsert & deterministic rebuild (`POST /api/v1/calendar/rebuild`); `tracker_templates` + `dashboard_widgets` API foundation | Private Vault encryption/table/routes (`ARD-07` / `R-06` gate, `Q9`); 52–53w Yearly GitHub Heatmap & Weekly 7-Day Matrix UI (M3, `Q6`); interactive bento grid UI & dynamic `Cmd/Ctrl+K` (M3); Overall Daily Performance Score `v2.0.0`, `0003`, `daily_scores`, `tracker_score_snapshots`, `composite_weighted`, `reflections` (M4); analytics/Pearson `r`/`gamification_events` (M5); Android companion/`0005`/`UsageStatsManager` (M6–M7); PWA offline outbox (M7); backup/restore scripts, Playwright E2E, PG dry-run (M8) |
+| **Approved `ARD-09`** | **Per-Tracker Configurable Rating Engine:** `range_tiers` (8th declarative rule) + 6 single-field rules, configurable `scale_min`/`scale_max`, overlap/gap validation, `NULL` missing data, `rating_explanation_json`, `POST /api/v1/trackers/rating-preview` (independent of `scoring_enabled`) | Custom user-written scripting/expression DSL (never allowed) |
+| **Approved `ARD-10`** | **Calendar-First Foundation (`+2` tables in `0002b`):** `calendar_status_presets` (lazy-seeded `green`/`yellow`/`red`/`neutral` + custom, max 20 active), `calendar_day_marks` (zero-tracker overall + per-tracker marks + notes), working `/calendar` Monthly view, `/daily/:date` Inspector, separate Per-Tracker Calendar | Yearly 52–53w Heatmap & Weekly 7-Day Matrix (M3, `Q6`) |
+| **Approved `ARD-11`** | **Private User-Created Trackers:** `visibility='private'`, session auth + `hide_private_mode` + strict backend authorization (**NOT encryption and NOT a separate security boundary [`Q7`]**), default-exclusion across lists/Overall Calendar/Dashboard(`422`)/`Cmd/Ctrl+K`/Analytics/Default Exports, separate calendar, `scoring_enabled=false` until explicit confirmation, log/error redaction in `core/logging.py` & `core/errors.py` | AES-256-GCM Private Vault (remains gated independently on `ARD-07` / `R-06` / `Q9`) |
+| **Approved `ARD-12`** | **Nav, Dashboard & Settings Redesign:** Retire/redirect legacy M1 fixed domain routes, update `MobileBottomNav`/`MoreDrawer`/`CommandPalette`, replace synthetic 10-category sample `/` preview with clean onboarding, redesign `/settings` with sticky bottom Save/Discard bar, dirty indicator, inline validation, and collapsible legacy `targets_json` accordion (`GET/PATCH /api/v1/settings` 100% backward-compatible) | File/image attachments, rich-text field editors, arbitrary nested trees, light theme (`OD-09`) |
+| **Approved `ARD-13`** | **Optional Email Password Recovery via Resend (`+1` table in `0002a_password_reset_tokens`):** `Forgot password?` on `/login`, `/forgot-password`, `/reset-password`, `EmailProvider` + `ResendEmailProvider` (**`httpx` [`Q2`]**), SHA-256 hashed single-use expiring tokens (**`30`-min TTL [`Q3`]**), disabled by default (`EMAIL_RECOVERY_ENABLED=false`), anti-enumeration (`503` pre-DB when disabled; uniform `202` when enabled even on outage), full `auth_sessions` revocation, credentials strictly in gitignored `.env`, offline M1 CLI fallback preserved | Mandatory cloud/email account, SMTP relay server, resetting Private Vault passcode |
+| **Approved `ARD-14`** | **Complete Custom Workspace, Category & Tracker Lifecycle:** Archive as default reversible operation; confirmed permanent `DELETE /trackers/{id}` (cascade + preserve immutable `tracker_score_snapshots` + clean widgets), `DELETE /categories/{id}` (`SET NULL`), `DELETE /workspaces/{id}` (`409 WORKSPACE_NOT_EMPTY`, **no force delete [`Q5`]**), nullable `trackers.workspace_id` (**`Q4`**) + inline creation, `tracker_daily_summaries.status_label_snapshot` & deterministic custom status precedence | Forced bulk-delete cascade of non-empty workspaces (prohibited per `Q5`) |
 
 ---
 
-## 1. Exact Proposed Repository Additions & Modifications (M2)
+## 1. Exact Planned Repository Additions & Modifications (M2)
 
 ### 1.1 Backend (`backend/`)
 ```text
 backend/
+├── .env.example                                 # [MODIFY, ARD-13] Add EMAIL_RECOVERY_ENABLED=false, EMAIL_PROVIDER=resend, RESEND_API_KEY=, RESEND_FROM_EMAIL=, APP_PUBLIC_BASE_URL=, PASSWORD_RESET_TOKEN_EXPIRE_MINUTES=30
+├── pyproject.toml                               # [MODIFY, ARD-13 / Q2] Promote httpx from dev group to runtime dependencies for Resend HTTPS calls
 ├── alembic/versions/
-│   └── 0002_configurable_platform_core.py       # 10 tables + partial unique indexes + 10 starter seeds
+│   ├── 0002a_password_reset_tokens.py           # [ARD-13] +1 isolated table (password_reset_tokens); down_revision="0001_initial_core_tables"
+│   └── 0002b_configurable_platform_core.py      # [ARD-01..14] 10 tables (8 base + 2 ARD-10) + partial unique indexes + 10 starter seeds; down_revision="0002a_password_reset_tokens"
 ├── app/
-│   ├── main.py                                  # [MODIFY] Mount workspaces, trackers, templates, calendar, dashboard routers
+│   ├── main.py                                  # [MODIFY] Mount workspaces, trackers, templates, calendar, dashboard routers; Referrer-Policy: no-referrer header on reset routes
 │   ├── core/
-│   │   ├── logging.py                           # [MODIFY] Extend sensitive key redaction (notes, values_json, private tracker metadata)
-│   │   └── errors.py                            # [MODIFY] Ensure validation 422/500 envelopes never echo sensitive field values/notes
+│   │   ├── config.py                            # [MODIFY, ARD-13] Email recovery settings (SecretStr / repr=False, placeholder marker rejection when enabled)
+│   │   ├── email.py                             # [NEW, ARD-13 / Q2] EmailProvider protocol + ResendEmailProvider (httpx REST POST https://api.resend.com/emails)
+│   │   ├── logging.py                           # [MODIFY] Extend sensitive key redaction (notes, values_json, private tracker metadata, reset tokens, RESEND_API_KEY)
+│   │   └── errors.py                            # [MODIFY] Ensure validation 422/500 envelopes never echo sensitive field values/notes/tokens
 │   ├── models/
-│   │   └── registry.py                          # [MODIFY] Import M2 ORM models (10 tables) for Alembic metadata
+│   │   └── registry.py                          # [MODIFY] Import M2 ORM models (11 M2 tables; 25 canonical total) for Alembic metadata
 │   └── modules/
+│       ├── auth/
+│       │   ├── models.py                        # [MODIFY, ARD-13] PasswordResetToken ORM model
+│       │   ├── repository.py                    # [MODIFY, ARD-13] Token create/supersede/atomic-consume/rate-limit queries
+│       │   ├── schemas.py                       # [MODIFY, ARD-13] RecoveryStatus, ForgotPasswordRequest, ResetPasswordRequest
+│       │   ├── service.py                       # [MODIFY, ARD-13] Resend dispatch, uniform 202 anti-enumeration, atomic reset + full session revocation
+│       │   └── router.py                        # [MODIFY, ARD-13] GET /recovery-status, POST /forgot-password, POST /reset-password
 │       ├── workspaces/
 │       │   ├── __init__.py
 │       │   ├── models.py                        # Workspace, TrackerCategory
-│       │   ├── constants.py                     # RESERVED_CORE_SLUGS, ALLOWED_ICONS, COLOR_TOKENS
+│       │   ├── constants.py                     # RESERVED_CORE_SLUGS (incl. forgot-password, reset-password), ALLOWED_ICONS, COLOR_TOKENS
 │       │   ├── schemas.py                       # Create/Update/Read/Reorder DTOs
 │       │   ├── repository.py                    # Strict user_id scoping + cross-FK ownership checks
-│       │   ├── service.py                       # Slug guard, depth<=1 & cycle checks, archive/restore
+│       │   ├── service.py                       # Slug guard, depth<=1 & cycle checks, archive/restore, safe delete [ARD-14]
 │       │   └── router.py                        # /api/v1/workspaces*, /api/v1/categories*
 │       ├── trackers/
 │       │   ├── __init__.py
-│       │   ├── models.py                        # Tracker (visibility, rating_*), TrackerField, TrackerEntry
+│       │   ├── models.py                        # Tracker (nullable workspace_id [ARD-14], visibility [ARD-11], rating_* [ARD-09]), TrackerField, TrackerEntry
 │       │   ├── schemas.py                       # Tracker, Field, StatusConfig, RatingConfig, RangeTier, Entry DTOs
 │       │   ├── validator.py                     # Dynamic Pydantic v2 validator for 10 types + caps + Decimal
 │       │   ├── rating_engine.py                 # [ARD-09] Declarative range_tiers + 6 rules, overlap/gap check, explanation trace
-│       │   ├── status_resolver.py               # status_config_json -> status_key/status_kind/color resolver
+│       │   ├── status_resolver.py               # status_config_json -> status_key/status_label_snapshot/status_kind/color resolver
 │       │   ├── repository.py                    # Strict user_id + visibility default-exclusion + cursor pagination
-│       │   ├── service.py                       # Field immutability, single_daily upsert, archive, summary + rating hook
+│       │   ├── service.py                       # Field immutability, single_daily upsert, archive, delete [ARD-14], summary + rating hook
 │       │   └── router.py                        # /api/v1/trackers*, /api/v1/trackers/rating-preview, /api/v1/entries*
 │       ├── templates/
 │       │   ├── __init__.py
@@ -79,12 +88,12 @@ backend/
 │       │   └── router.py                        # /api/v1/templates*
 │       ├── calendar/
 │       │   ├── __init__.py
-│       │   ├── models.py                        # TrackerDailySummary (computed_rating*), CalendarStatusPreset, CalendarDayMark
+│       │   ├── models.py                        # TrackerDailySummary (status_label_snapshot [ARD-14], computed_rating* [ARD-09]), CalendarStatusPreset [ARD-10], CalendarDayMark [ARD-10]
 │       │   ├── schemas.py                       # DailySummaryRead, Preset*, DayMark*, MonthRead, DayFlagsUpdate, Rebuild*
 │       │   ├── repository.py                    # Strict user_id + excludes private trackers on overall calendar queries
 │       │   ├── presets_service.py               # [ARD-10] Lazy-seed green/yellow/red/neutral, max 20 active, soft-archive
 │       │   ├── marks_service.py                 # [ARD-10] Overall (zero-tracker) & per-tracker manual marks + snapshots
-│       │   ├── summary_service.py               # Pure deterministic recompute_daily_summary + rating_engine + rebuild
+│       │   ├── summary_service.py               # Pure deterministic recompute_daily_summary + custom status precedence + rating_engine + rebuild
 │       │   └── router.py                        # /api/v1/calendar/*, /api/v1/trackers/{id}/calendar/*
 │       └── dashboard/
 │           ├── __init__.py
@@ -94,15 +103,17 @@ backend/
 │           ├── service.py                       # Starter widget seeding, rejects private trackers (422)
 │           └── router.py                        # /api/v1/dashboard/widgets*
 └── tests/
-    ├── test_migration_0002.py                   # 0001 -> 0002 -> 0001 -> 0002 round-trip + 10 tables + 10 starter seeds
-    ├── test_workspaces_and_categories.py        # Reserved slugs, depth<=1, cycles, archive/restore, IDOR
+    ├── test_migration_0002.py                   # 0001 -> 0002a -> 0002b -> 0001 -> head round-trip + table counts + 10 starter seeds
+    ├── test_password_reset.py                   # [ARD-13] SHA-256 hash-only, 30m TTL, single-use race, anti-enumeration (disabled 503 vs outage 202), session revocation, rate limit, Host poisoning, log redaction
+    ├── test_workspaces_and_categories.py        # Reserved slugs (incl. reset routes), depth<=1, cycles, archive/restore, safe delete (no force delete), IDOR
     ├── test_tracker_field_validator.py          # All 10 field types, Decimal, caps, 32 KiB, zero eval/regex
     ├── test_rating_engine.py                    # [ARD-09] Screen Time range_tiers, custom scales, overlap/gap/inversion 422, NULL missing, explanation
-    ├── test_trackers_and_entries.py             # single_daily vs multi_entry, client_entry_id idempotency, immutability, archive
+    ├── test_trackers_and_entries.py             # single_daily upsert (200 OK, Q8) vs multi_entry, nullable workspace_id [ARD-14/Q4], client_entry_id idempotency, immutability, archive
+    ├── test_tracker_deletion_and_lifecycle.py   # [ARD-14] Permanent tracker delete cascade + widget cleanup + score snapshot preservation, category SET NULL, workspace 409 non-empty (no force)
     ├── test_private_trackers_isolation.py       # [ARD-11] Default-exclusion, Overall Calendar, Dashboard 422, separate calendar, log/error redaction, IDOR 404
-    ├── test_calendar_marks_and_presets.py       # [ARD-10] Zero-tracker overall marks, custom labels/colors, snapshots, clear mark, unlogged vs missed
+    ├── test_calendar_marks_and_presets.py       # [ARD-10] Zero-tracker overall marks, custom labels/colors, snapshots, clear mark, unlogged vs missed, precedence
     ├── test_templates.py                        # 10 starters instantiate, save-as-template excludes entries, read-only guards
-    ├── test_daily_summaries_rebuild.py          # Transactional upsert + marks + ratings + wipe & deterministic rebuild parity
+    ├── test_daily_summaries_rebuild.py          # Transactional upsert + marks + status_label_snapshot + ratings + wipe & deterministic rebuild parity
     └── test_dashboard_widgets.py                # CRUD, pin/reorder, sm/md/lg validation, private tracker 422, cross-user rejection
 ```
 
@@ -112,7 +123,7 @@ frontend/
 ├── src/
 │   ├── app/
 │   │   ├── routes.ts                            # [MODIFY] Core System (Dashboard, Daily, Calendar, Tracker Studio, Analytics) + System (Telemetry, Settings); retire fixed domain routes
-│   │   ├── router.tsx                           # [MODIFY] Mount /calendar, /daily/:date, /trackers, /trackers/new, /trackers/:id, /w/:slug; redirect legacy M1 routes -> /trackers?tab=templates
+│   │   ├── router.tsx                           # [MODIFY] Mount /forgot-password, /reset-password [ARD-13], /calendar, /daily/:date, /trackers, /trackers/new, /trackers/:id, /w/:slug; redirect legacy M1 routes -> /trackers?tab=templates
 │   │   └── layout/
 │   │       ├── Sidebar.tsx                      # [MODIFY] Quick Actions (+ Add Tracker, + Create Workspace) + Core System + My Workspaces + System
 │   │       ├── MobileBottomNav.tsx              # [MODIFY] Home, Calendar, + Quick Action FAB, Workspaces, More
@@ -122,6 +133,10 @@ frontend/
 │   ├── lib/
 │   │   └── platformTypes.ts                     # Shared TypeScript interfaces matching M2 OpenAPI schemas
 │   └── features/
+│       ├── auth/
+│       │   ├── LoginPage.tsx                    # [MODIFY, ARD-13] Add "Forgot password?" link to /forgot-password
+│       │   ├── ForgotPasswordPage.tsx           # [NEW, ARD-13] Email request form, uniform 202 confirmation, offline CLI fallback notice
+│       │   └── ResetPasswordPage.tsx            # [NEW, ARD-13] Strips ?token= via replaceState on mount, new password form, post-reset sign-in prompt
 │       ├── dashboard/
 │       │   └── DashboardPage.tsx                # [MODIFY] Replace synthetic 10-Category Snapshot with calm onboarding (+ Add Tracker / + Create Workspace / Starter Templates)
 │       ├── settings/
@@ -131,13 +146,14 @@ frontend/
 │       ├── onboarding/
 │       │   └── OnboardingChoiceCard.tsx         # Blank Workspace vs Cherry-Pick Starter Templates (shown when 0 trackers)
 │       ├── workspaces/
-│       │   ├── WorkspacePage.tsx                # /w/:slug — categories, 1-level subcategories, standard tracker cards, archive
+│       │   ├── WorkspacePage.tsx                # /w/:slug — categories, 1-level subcategories, standard tracker cards, archive & empty delete [ARD-14]
 │       │   ├── WorkspaceFormModal.tsx           # Distinct Create/Edit Workspace modal (slug validation, icon/color allowlist)
-│       │   └── CategoryManagerModal.tsx         # Create/edit/archive categories & 1-level subcategories
+│       │   └── CategoryManagerModal.tsx         # Create/edit/archive/delete [ARD-14] categories & 1-level subcategories
 │       ├── trackers/
 │       │   ├── TrackersStudioPage.tsx           # /trackers — Active / Templates / Private (hideable) / Archived tabs + Add Tracker CTA
-│       │   ├── AddTrackerModal.tsx              # [NEW] Guided 5-step wizard (Identity/Visibility, 10-type Fields, Schedule/Statuses, Optional Rating, Optional Scoring)
-│       │   ├── TrackerDetailPage.tsx            # /trackers/:id — Fields, Statuses, Rating, Scoring (M4), Separate Calendar, Entries & History
+│       │   ├── AddTrackerModal.tsx              # [NEW] Guided 5-step wizard (Identity/optional Workspace/inline create/Visibility, 10-type Fields, Schedule/Statuses, Optional Rating, Optional Scoring)
+│       │   ├── DeleteTrackerConfirmModal.tsx    # [NEW, ARD-14] Warns about cascade, shows entry count, recommends Archive first
+│       │   ├── TrackerDetailPage.tsx            # /trackers/:id — Fields, Statuses, Rating, Scoring (M4), Separate Calendar, Entries & History, Archive/Delete
 │       │   ├── FieldBuilderModal.tsx            # Add/edit all 10 field types + primary metric + aggregation
 │       │   ├── StatusConfigEditor.tsx           # Custom labels, validated hex/tokens mapped to 5 status_kind buckets
 │       │   ├── RatingRuleEditor.tsx             # [ARD-09] Visual range_tiers editor, scale config, overlap/gap inline errors, live rating-preview tester
@@ -152,28 +168,38 @@ frontend/
 │       └── templates/
 │           └── TemplateGallery.tsx              # 10 Starter Templates + user templates, 1-click instantiate modal
 └── tests/
+    ├── ForgotPasswordFlow.test.tsx              # [NEW, ARD-13] Login link, uniform 202 confirmation, disabled 503 CLI fallback, ?token= URL strip, reset submit
     ├── TrackerEntryForm.test.tsx                # Renders & submits all 10 field types + Decimal formatting
-    ├── AddTrackerModal.test.tsx                 # Guided wizard, range_tiers live preview/overlap error, private visibility toggle, vs Create Workspace
-    ├── CalendarPage.test.tsx                    # Overall manual date mark without trackers, custom presets, notes, clear mark, unlogged vs missed
-    ├── WorkspacesAndNav.test.tsx                # Core vs My Workspaces, legacy route redirects, mobile nav cleanup, reserved slug error
-    ├── TrackersStudio.test.tsx                  # Blank-or-template onboarding, Private tab hidden when hide_private_mode=true, archive preserves history
+    ├── AddTrackerModal.test.tsx                 # Guided wizard, optional/inline workspace, range_tiers live preview/overlap error, private visibility toggle
+    ├── CalendarPage.test.tsx                    # Overall manual date mark without trackers, custom presets, notes, clear mark, unlogged vs missed, custom status labels
+    ├── WorkspacesAndNav.test.tsx                # Core vs My Workspaces, delete guards [ARD-14], legacy route redirects, mobile nav cleanup, reserved slug error
+    ├── TrackersStudio.test.tsx                  # Blank-or-template onboarding, Private tab hidden when hide_private_mode=true, archive vs delete confirmation
     ├── TemplateGallery.test.tsx                 # Instantiate starter template & Save as Template flow
     └── SettingsPage.test.tsx                    # [UPDATE] Sticky Save/Discard bar, dirty indicator, Discard reset, inline validation, reload persistence, 409 conflict
 ```
 
 ---
 
-## 2. Migration `0002_configurable_platform_core` Specification
+## 2. Migrations `0002a` & `0002b` Specification *(Unambiguous Linear Order — `25` Approved Canonical Tables)*
 
-- **Base Revision:** `down_revision = "0001_initial_core_tables"` (`render_as_batch=True` enabled in `alembic/env.py`). **`0001_initial_core_tables.py` is never modified.**
-- **Tables Created (`10`):** `workspaces`, `tracker_categories`, `trackers` *(includes `visibility`, `rating_enabled`, `rating_config_json`, `'range_tiers'` in `scoring_rule_type` CHECK, `idx_trackers_user_vis`)*, `tracker_fields`, `tracker_entries`, `tracker_daily_summaries` *(includes `computed_rating`, `rating_scale_max`, `rating_explanation_json`)*, `tracker_templates`, `dashboard_widgets`, `calendar_status_presets`, `calendar_day_marks`. (Exact columns, types, and `CHECK` constraints match [DATABASE.md §3.2](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md).)
+| Historical / Approved Row | `0002a` (`ARD-13`) | `0002b` (Base + `ARD-10`) | Total M2 Tables | Total Schema Tables (`0001`–`000x`) | Status |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `ARD-01`–`ARD-08` baseline only | 0 | 8 | `8` | `22` | Superseded baseline |
+| Baseline + `ARD-13` only | 1 | 8 | `9` | `23` | Reference only |
+| Baseline + `ARD-10` only | 0 | 10 | `10` | `24` | Reference only |
+| **Baseline + `ARD-10` + `ARD-13` (`ARD-01`–`ARD-14`)** | **1** | **10** | **`11`** | **`25`** | **Active Approved Target** |
+
+- **Unambiguous Linear Migration Chain:**
+  `0001_initial_core_tables` (`down_revision = None`) → `0002a_password_reset_tokens` (`down_revision = "0001_initial_core_tables"`) → `0002b_configurable_platform_core` (`down_revision = "0002a_password_reset_tokens"`) → `0003_scoring_v2_and_reflections` (`down_revision = "0002b_configurable_platform_core"`) → `0004_gamification_events` (`down_revision = "0003_scoring_v2_and_reflections"`) → `0005_telemetry_and_sync` (`down_revision = "0004_gamification_events"`). `render_as_batch=True` enabled in `alembic/env.py`. **`0001_initial_core_tables.py` is never modified.**
+- **Isolated `0002a_password_reset_tokens` (`1` table, *Approved `ARD-13`*):** Creates `password_reset_tokens` (`token_hash` unique SHA-256 hex digest, `expires_at_utc` [default `+30 min`, `Q3`], `used_at_utc`, `revoked_at_utc`, `revoked_reason`, active-token composite index).
+- **Platform `0002b_configurable_platform_core` (`10` tables = `8` base + `2` *Approved `ARD-10`*):** `workspaces`, `tracker_categories` (`workspace_id` `NOT NULL CASCADE`), `trackers` (nullable `workspace_id` `SET NULL` [`ARD-14`/`Q4`], `visibility` [`ARD-11`], `rating_enabled`/`rating_config_json`/`'range_tiers'` [`ARD-09`]), `tracker_fields`, `tracker_entries`, `tracker_daily_summaries` (`status_label_snapshot` [`ARD-14`], `computed_rating`/`rating_scale_max`/`rating_explanation_json` [`ARD-09`]), `tracker_templates`, `dashboard_widgets`, `calendar_status_presets`, `calendar_day_marks`. (Exact columns, types, and `CHECK` constraints match [DATABASE.md §3.1b & §3.2](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md).)
 - **SQLite & PostgreSQL Safe Partial Unique Indexes:**
   1. `uq_tracker_fields_primary_metric`: `ON tracker_fields (tracker_id) WHERE is_primary_metric = true AND is_archived = false`.
   2. `uq_tracker_entries_user_client_id`: `ON tracker_entries (user_id, client_entry_id) WHERE client_entry_id IS NOT NULL`.
   3. `uq_tracker_templates_system_key`: `ON tracker_templates (template_key) WHERE scope = 'system_starter'`.
   4. `uq_tracker_templates_user_key`: `ON tracker_templates (user_id, template_key) WHERE scope = 'user_custom'`.
-  5. `uq_calendar_day_marks_overall`: `ON calendar_day_marks (user_id, record_date) WHERE scope_type = 'overall'`.
-  6. `uq_calendar_day_marks_tracker`: `ON calendar_day_marks (user_id, tracker_id, record_date) WHERE scope_type = 'tracker'`.
+  5. `uq_calendar_day_marks_overall` *(Approved `ARD-10`)*: `ON calendar_day_marks (user_id, record_date) WHERE scope_type = 'overall'`.
+  6. `uq_calendar_day_marks_tracker` *(Approved `ARD-10`)*: `ON calendar_day_marks (user_id, tracker_id, record_date) WHERE scope_type = 'tracker'`.
 - **10 Seeded `system_starter` Templates (`starter_seeds.py`):**
   1. `starter.study_productivity` (`multi_entry`, suggested workspace `Learning & Work`)
   2. `starter.digital_discipline` (`single_daily`, `connector_key='android_app_usage'`, `Digital Wellbeing`)
@@ -187,20 +213,23 @@ frontend/
   10. `starter.self_discipline_reflection` (`single_daily`, `Reflections`)
 - **All Starter Templates default to `visibility = 'standard'`, `rating_enabled = false`, `scoring_enabled = false`** (`ARD-05` #5: explicit user opt-in only) and carry editable starting target suggestions (zero hardcoded personal targets in code per `OD-08`).
 - **Backward Compatibility:** `GET /api/v1/settings` and `PATCH /api/v1/settings` (including `targets_json`, `version` optimistic concurrency, and all M1 auth/settings tests) remain 100% intact. No existing user data is rewritten or deleted.
-- **`downgrade()`:** Drops partial unique indexes and tables in reverse FK dependency order (`calendar_day_marks`, `calendar_status_presets`, `dashboard_widgets`, `tracker_templates`, `tracker_daily_summaries`, `tracker_entries`, `tracker_fields`, `trackers`, `tracker_categories`, `workspaces`).
+- **`downgrade()`:** Drops partial unique indexes and tables in reverse FK dependency order (`0002b`: `calendar_day_marks`, `calendar_status_presets`, `dashboard_widgets`, `tracker_templates`, `tracker_daily_summaries`, `tracker_entries`, `tracker_fields`, `trackers`, `tracker_categories`, `workspaces`; `0002a`: `password_reset_tokens`).
 
 ---
 
 ## 3. Backend Core Services & Security Invariants
 
-### 3.1 `workspaces` & `tracker_categories` (`ARD-03`)
-- **Reserved Core Slugs:** `{"calendar", "daily", "analytics", "trackers", "settings", "vault", "telemetry", "login", "setup", "w", "api", "health", "new"}` — case-insensitive match rejected with `422 RESERVED_SLUG`.
+### 3.1 `workspaces` & `tracker_categories` (`ARD-03` + Approved `ARD-14` / `Q5`)
+- **Reserved Core Slugs:** `{"calendar", "daily", "analytics", "trackers", "settings", "vault", "telemetry", "login", "setup", "forgot-password", "reset-password", "w", "api", "health", "new"}` — case-insensitive match rejected with `422 RESERVED_SLUG`.
 - **Slug Normalization:** Strict regex `^[a-z0-9]+(?:-[a-z0-9]+)*$`, length `2..80`.
 - **1-Level Subcategory Guard:** When setting `parent_category_id`:
   - Must belong to same `user_id` AND same `workspace_id` (`404`/`422` otherwise).
   - Parent itself must have `parent_category_id IS NULL` (rejects depth `> 1` with `422 MAX_CATEGORY_DEPTH`).
   - Category cannot be its own parent or become a parent while already having children (`422 CATEGORY_CYCLE`).
-- **Soft Archive:** Archiving a workspace hides it from active lists without deleting child categories, trackers, entries, or summaries.
+- **Soft Archive & Safe Delete (`Approved ARD-14` / `Q5`):**
+  - **Archive is the default reversible operation** — hides workspace/category from active lists without deleting child categories, trackers, entries, or summaries.
+  - `DELETE /api/v1/categories/{id}` safely sets `trackers.category_id = NULL` and child subcategories' `parent_category_id = NULL` (`ON DELETE SET NULL`) — never destroys trackers or entries.
+  - `DELETE /api/v1/workspaces/{id}` returns `409 WORKSPACE_NOT_EMPTY` while any tracker (active or archived) remains assigned (**no force deletion — `?force=true` prohibited per `Q5`**); cleans up workspace-bound `dashboard_widgets` transactionally when empty deletion succeeds.
 
 ### 3.2 `trackers/validator.py` (Dynamic Runtime Payload Validation)
 - Enforces **hard platform caps**: max `20` active fields/tracker, `50` checklist items/field, `30` options/`select`/`multi_select`, `4,000` chars/`text` or `notes`, `32 KiB` serialized `values_json`.
@@ -219,70 +248,93 @@ frontend/
   - `field_key` (`^[a-z][a-z0-9_]{0,63}$`) becomes **immutable** once `COUNT(tracker_entries WHERE tracker_id=...) > 0` (`409 FIELD_KEY_LOCKED`).
   - Incompatible `field_type` change rejected (`409 FIELD_TYPE_LOCKED`); UI directs user to archive old field & add new field.
   - On `PATCH /entries/{id}`, previously stored archived field keys are retained read-only without failing validation; new unknown keys are strictly rejected (`422 UNKNOWN_FIELD_KEY`).
-- **Declarative Metadata Safety:** Zero `eval()`, `exec()`, or expression strings. `scoring_rule_type` & `scoring_config_json` validated strictly against the 7 whitelisted rule schemas (even before M4 computes scores). `icon` checked against curated Lucide allowlist; `color_token` checked against token allowlist or `^#[0-9a-fA-F]{6}$`.
+- **Permanent Tracker Deletion, Nullable Workspace & `single_daily` Upsert (`Approved ARD-14`, `Q4`, `Q8`):**
+  - `trackers.workspace_id` is nullable (`ON DELETE SET NULL`, **`Q4`**) so users can create standalone custom trackers with zero predefined workspaces or categories. Whenever `category_id` is set, service validates `tracker.workspace_id == category.workspace_id`.
+  - Duplicate `POST /api/v1/trackers/{id}/entries` on `entry_mode = 'single_daily'` for the same `(user_id, tracker_id, record_date)` performs an atomic **upsert returning `200 OK`** (`Q8`).
+  - `DELETE /api/v1/trackers/{id}` cascades child `tracker_fields`, `tracker_entries`, `tracker_daily_summaries`, and per-tracker `calendar_day_marks` (`ON DELETE CASCADE`), transactionally deletes `dashboard_widgets` referencing that `tracker_id`, and **preserves immutable `tracker_score_snapshots`** (`ON DELETE SET NULL` + `tracker_name_snapshot`). Soft-archive (`POST .../archive`) remains the default reversible action.
+- **Declarative Metadata Safety:** Zero `eval()`, `exec()`, or expression strings. `scoring_rule_type` & `scoring_config_json` validated strictly against the 8 whitelisted rule schemas (incl. approved `range_tiers`, even before M4 computes scores). `icon` checked against curated Lucide allowlist; `color_token` checked against token allowlist or `^#[0-9a-fA-F]{6}$`.
 
-### 3.3 `trackers/rating_engine.py` (Configurable Per-Tracker Rating Engine — Proposed `ARD-09`)
+### 3.3 `trackers/rating_engine.py` (Configurable Per-Tracker Rating Engine — Approved `ARD-09`)
 - **Decoupled from Overall Scoring:** Runs whenever `tracker.rating_enabled = true` even when `scoring_enabled = false`.
 - **Supported Rules:** `range_tiers` (8th whitelisted declarative rule) plus 6 single-field rules (`binary`, `threshold_linear`, `cap_decay`, `target_band`, `scale_linear`, `checklist_ratio`) over exact Python `Decimal` and configurable `scale_min`/`scale_max` (`0 <= scale_min < scale_max <= 1000`). Zero `eval()`, `exec()`, or user scripts.
 - **Interval Validation:** Rejects ratings outside `[scale_min, scale_max]`, inverted/empty ranges, duplicate unbounded endpoints, overlapping/contradictory boundaries (`422 RATING_RULE_OVERLAP`), and unintended gaps (`gap_policy='reject'` → `422 RATING_RULE_GAP`; recognizes integer-step contiguity for `duration`/`rating` so `[0,60]` + `[61,120]` + `>240` is valid).
 - **Missing Data Neutrality & Explainability:** Unlogged/exempt/missing-field inputs return `computed_rating = None` (never `0`) with structured `rating_explanation_json` stored on `tracker_daily_summaries` and returned by `POST /api/v1/trackers/rating-preview`.
 
-### 3.4 `calendar/summary_service.py`, `presets_service.py` & `marks_service.py` (Proposed `ARD-10`)
+### 3.4 `calendar/summary_service.py`, `presets_service.py` & `marks_service.py` (Approved `ARD-10`)
 - **Custom Status Presets (`presets_service.py`):** Lazy-seeds 4 defaults (`green` `"On Track"`, `yellow` `"Partial"`, `red` `"Missed"`, `neutral` `"Rest / Neutral"`), enforces max 20 active presets per user, validates `#RRGGBB` or token colors, soft-archives without erasing historical mark snapshots.
 - **Manual Date Marks (`marks_service.py`):** Overall marks (`scope_type='overall'`, `tracker_id=NULL`) require zero trackers and store `status_label_snapshot` + `color_token_snapshot` + optional `notes` (`<= 4,000` chars). Per-tracker marks (`scope_type='tracker'`) trigger transactional `recompute_daily_summary`. Unmarked/unlogged dates render `unlogged` (`#1F2631`), never `missed`.
 - **Single-Day Pure Function (`recompute_daily_summary`):**
   1. Loads `tracker`, active/primary `tracker_fields`, `tracker_entries`, per-tracker `calendar_day_marks`, and `daily_records` flags for `(user_id, tracker_id, record_date)`.
   2. Evaluates `is_scheduled`, `is_exempt`, and `aggregation_mode` (`sum`, `avg`, `latest`, `max`, `min`, `count`) using exact `Decimal`.
-  3. Resolves `status_key`, `status_kind` (`complete`/`partial`/`missed`/`neutral`/`unlogged`), and `status_color_token` (explicit mark/override > `entry_count == 0` → `neutral` or **`unlogged`** [never `missed`!] > `status_config_json` thresholds).
+  3. Resolves `status_key`, `status_label_snapshot` *(Approved `ARD-14`)*, `status_kind` (`complete`/`partial`/`missed`/`neutral`/`unlogged`), and `status_color_token` using strict deterministic precedence: (a) explicit per-tracker `calendar_day_marks` or entry `status_override_key`, (b) day exemption (`daily_records`) → `neutral`, (c) evaluated `trackers.status_config_json` custom rules/colors, (d) unscheduled + `entry_count == 0` → `neutral`, (e) otherwise **`unlogged`** (`#1F2631`, never `missed`!).
   4. Computes `computed_rating`, `rating_scale_max`, and `rating_explanation_json` via `rating_engine.py` when `rating_enabled = true`.
   5. Upserts `tracker_daily_summaries` row **inside the same DB transaction**.
 - **Deterministic Rebuild (`rebuild_tracker_summaries`):** Caps single request to `400` days; deletes and deterministically regenerates summaries from canonical records via `POST /api/v1/calendar/rebuild`.
 
-### 3.5 Private Trackers Isolation & Log/Error Redaction (Proposed `ARD-11`)
+### 3.5 Private Trackers Isolation & Log/Error Redaction (Approved `ARD-11` / `Q7`)
+- **Access Model (`Q7`):** Uses **session authentication, `hide_private_mode`, and strict backend authorization**. It is **NOT encryption and NOT a separate security boundary**.
 - **Default Exclusion:** `GET /api/v1/trackers` filters `visibility = 'standard'` by default; private trackers return only with explicit `?include_private=true` or `?visibility=private`.
 - **Overall Calendar & Dashboard Isolation:** Overall `/calendar/*` queries strictly exclude `visibility = 'private'` trackers, summaries, and marks. `dashboard_widgets` rejects binding a private tracker (`422 PRIVATE_TRACKER_DISALLOWED_ON_DASHBOARD`).
 - **Scoring & Log Safety:** `scoring_enabled` forced `false` on private tracker creation (explicit user confirmation required to enable). `core/logging.py` and `core/errors.py` scrub `notes`, `values_json`, private tracker names/descriptions, and raw validation input echoes so sensitive content never enters logs or error envelopes.
-- **Explicit Distinction:** Ordinary private trackers are NOT AES-256-GCM ciphertext (`R-06` unencrypted `ext4` host notice shown); the gated Private Vault (`ARD-07`) remains completely separate.
+- **Explicit Distinction:** Ordinary private trackers are stored in standard SQLite tables on unencrypted `ext4` (`R-06` notice shown) and are NOT AES-256-GCM ciphertext; the gated Private Vault (`ARD-07` / `Q9`) remains completely separate.
 
 ### 3.6 `templates`, `dashboard` & Android Sync Readiness
 - **`templates`:** `system_starter` rows are immutable (`403 SYSTEM_TEMPLATE_READONLY` on edit/archive). `POST /templates/{id}/instantiate` atomically creates (or reuses) workspace + category + tracker + fields (with `scoring_enabled=false`, `rating_enabled=false` unless explicitly passed and validated). `POST /templates` ("Save as Template") copies schema/status/rating/scoring defaults only — **zero** `tracker_entries`.
 - **`dashboard`:** Seeds 3 calm starter widgets (`score_ring`, `calendar_heatmap`, `streak_xp`) on first read if none exist. Verifies every `tracker_id` / `workspace_id` inside `config_json` belongs to `current_user_id` and is not `visibility = 'private'`.
 - **Android Integration Hooks:** `tracker_entries.client_entry_id` enforces idempotent dedup for offline/Android retries; `source` distinguishes `'manual'`, `'timer'`, `'telemetry'`, `'import'`; `trackers.connector_key` reserves bindings like `'android_app_usage'` for M6 without altering schema.
 
+### 3.7 Optional Email Password Recovery Service (`core/email.py` & `modules/auth/*` — *Approved `ARD-13`, `Q2`, `Q3`*)
+- **Provider Abstraction (`Q2`):** `EmailProvider` protocol with `ResendEmailProvider` posting JSON to `https://api.resend.com/emails` via **`httpx`** (promoted from dev to runtime dep in `backend/pyproject.toml`). Zero heavy third-party email SDK; provider remains cleanly swappable.
+- **Credential & Origin Hygiene (`Q3`):** Configured strictly via gitignored `backend/.env` (`EMAIL_RECOVERY_ENABLED=false` default, `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` as `SecretStr`/`repr=False` with placeholder-marker rejection when enabled, `RESEND_FROM_EMAIL`, `APP_PUBLIC_BASE_URL`, `PASSWORD_RESET_TOKEN_EXPIRE_MINUTES=30` [`10..60`]). Reset links are built **solely** from `APP_PUBLIC_BASE_URL` (never request `Host`/`Origin`/`X-Forwarded-Host`). `RESEND_API_KEY` and raw reset tokens are scrubbed from logs/errors.
+- **Token Lifecycle (`password_reset_tokens`):** Generates 256-bit `secrets.token_urlsafe(32)`, stores **only** SHA-256 hex digest in `token_hash`. Requesting a new token supersedes prior active tokens (`revoked_reason='superseded'`). Reset consumption (`POST /api/v1/auth/reset-password`) runs inside **one DB transaction**: atomic conditional `UPDATE` setting `used_at_utc` only where `used_at_utc IS NULL AND revoked_at_utc IS NULL AND expires_at_utc > now`, Argon2id password update (`10..128` chars), revoking remaining reset tokens, and revoking **all active `auth_sessions`** (`revoked_reason='password_changed'`, immediately killing refresh cookies AND JWT access tokens via M1 `SEC-M1`), plus clearing the refresh cookie on the response.
+- **Anti-Enumeration & Unavailability Behavior:**
+  - `GET /api/v1/auth/recovery-status` returns only global non-sensitive `{"email_recovery_enabled": bool}`.
+  - When `EMAIL_RECOVERY_ENABLED=false`: `POST /api/v1/auth/forgot-password` returns `503 EMAIL_RECOVERY_UNAVAILABLE` **before** any DB lookup (zero enumeration), directing local owners to the M1 CLI (`python -m app.cli.recover_account --email <email>`).
+  - When `EMAIL_RECOVERY_ENABLED=true`: `POST /api/v1/auth/forgot-password` **always** returns uniform `202 Accepted` with generic copy whether the email exists, is inactive, or hits a transient Resend/network outage. On delivery failure, the newly created token is revoked (`revoked_reason='delivery_failed'`) and a sanitized error is logged server-side.
+  - `POST /api/v1/auth/reset-password` returns uniform `400 INVALID_OR_EXPIRED_RESET_TOKEN` for invalid, expired, used, or revoked tokens.
+- **Rate Limiting & Referrer Protection:** Lightweight DB/in-process rate limits (max 3 emails/account/15m, max 10 requests/IP/15m — zero Redis). Reset page emits `Referrer-Policy: no-referrer`, strips `?token=` from browser URL via `window.history.replaceState` on mount, and submits token inside the `POST` JSON body.
+- **Local-First & Privacy Disclosure:** Core SANKALPA needs zero internet or Resend account. Email recovery requires outbound HTTPS internet access and a configured Resend sender; only recipient email and reset link leave the host. Resetting login password does **not** reset or unlock the separate Private Vault passcode (`ARD-07`).
+
 ---
 
 ## 4. M2 API Contracts & Error Semantics (`/api/v1/*`)
 
-All endpoints require Bearer JWT (`get_current_user` backed by M1 `auth_sessions` check), return M1 standard `{error: {code, message, details, request_id}}` on errors (never echoing sensitive notes/values), enforce `user_id` isolation (`404` on cross-user IDs), and return `409 VERSION_CONFLICT` on stale `version`. Existing `GET /api/v1/settings` and `PATCH /api/v1/settings` remain **100% backward-compatible**.
+Existing M1 endpoints (`/health`, `/setup/*`, `/auth/*`, `/settings`) remain **100% backward-compatible**. All authenticated endpoints require Bearer JWT (`get_current_user` backed by M1 `auth_sessions` check), return M1 standard `{error: {code, message, details, request_id}}` on errors (never echoing sensitive notes/values/tokens), enforce `user_id` isolation (`404` on cross-user IDs), and return `409 VERSION_CONFLICT` on stale `version`.
 
-| Method & Path | Purpose | Key Codes |
-| :--- | :--- | :--- |
-| `GET /workspaces` · `POST /workspaces` | List (optional `?include_archived=`) / Create workspace | `200`, `201`, `409 DUPLICATE_SLUG`, `422 RESERVED_SLUG` |
-| `GET /workspaces/{id}` · `PATCH /workspaces/{id}` | Fetch / Update workspace (optimistic `version`) | `200`, `404`, `409`, `422` |
-| `POST /workspaces/{id}/archive` · `POST /workspaces/{id}/restore` | Soft-archive / restore | `200`, `404` |
-| `PUT /workspaces/reorder` | Batch update `sort_order` | `200`, `404` |
-| `GET /workspaces/{id}/categories` · `POST /workspaces/{id}/categories` | List tree / Create category or 1-level subcategory | `200`, `201`, `404`, `422 MAX_CATEGORY_DEPTH` |
-| `PATCH /categories/{id}` · `POST /categories/{id}/archive` · `POST /categories/{id}/restore` | Update / archive / restore category | `200`, `404`, `409`, `422 CATEGORY_CYCLE` |
-| `GET /trackers` · `POST /trackers` | List (**defaults `visibility='standard'`; opt-in `?include_private=true`**) / Create tracker + fields + rating rule | `200`, `201`, `404`, `422` |
-| `POST /trackers/rating-preview` | Validate `rating_config_json` (`range_tiers`, scale, bounds) & evaluate test input | `200`, `422 RATING_RULE_OVERLAP`, `422 RATING_RULE_GAP` |
-| `GET /trackers/{id}` · `PATCH /trackers/{id}` | Read tracker + fields / Update metadata, visibility, schedule, status, rating, scoring config | `200`, `404`, `409`, `422` |
-| `POST /trackers/{id}/archive` · `POST /trackers/{id}/restore` | Non-destructive archive / restore | `200`, `404` |
-| `POST /trackers/{id}/fields` · `PATCH /trackers/{id}/fields/{field_id}` | Add / edit field (`field_key` locked after 1st entry) | `201`, `200`, `409 FIELD_KEY_LOCKED`, `422` |
-| `POST /trackers/{id}/fields/{field_id}/archive` · `PUT /trackers/{id}/fields/reorder` | Soft-archive field (preserves history) / reorder | `200`, `404`, `422` |
-| `GET /trackers/{id}/entries?from=&to=&limit=&cursor=` | Paginated entries (includes archived field values read-only) | `200`, `404` |
-| `POST /trackers/{id}/entries` | Dynamic-validated entry write (`single_daily` upsert / `client_entry_id` dedup) + rollup + rating | `201`/`200`, `404`, `422 PAYLOAD_TOO_LARGE` |
-| `PATCH /entries/{id}` · `DELETE /entries/{id}` | Edit / delete entry + transactional summary & rating recompute | `200`/`204`, `404`, `409`, `422` |
-| `GET /templates?scope=` · `POST /templates` | List templates / Save tracker as `user_custom` template | `200`, `201`, `404` |
-| `POST /templates/{id}/instantiate` · `POST /templates/{id}/archive` | 1-click install / archive user template | `201`/`200`, `403 SYSTEM_TEMPLATE_READONLY`, `404` |
-| `GET /calendar/status-presets` · `POST /calendar/status-presets` · `PATCH /calendar/status-presets/{id}` · `POST .../archive` · `PUT .../reorder` | Manage custom status labels & colors (lazy-seeds 4 defaults, max 20 active) | `200`, `201`, `404`, `409`, `422` |
-| `GET /calendar/marks?scope=&tracker_id=&from=&to=` | List manual marks (overall excludes private trackers) | `200`, `404`, `422` |
-| `PUT /calendar/marks/{date}` · `DELETE /calendar/marks/{date}` | Upsert / clear **overall zero-tracker** manual date mark + note | `200`/`204`, `409`, `422` |
-| `PUT /trackers/{id}/calendar/marks/{date}` · `DELETE /trackers/{id}/calendar/marks/{date}` | Upsert / clear per-tracker mark + transactional summary recompute | `200`/`204`, `404`, `409`, `422` |
-| `GET /calendar/month?year=&month=` · `GET /calendar/day/{date}/summaries` · `PUT /calendar/day/{date}/flags` | Monthly overall view (excl. private) / daily summaries / `daily_records` flags | `200`, `422` |
-| `GET /trackers/{id}/calendar/month?year=&month=` | Separate per-tracker calendar (supports private trackers by owner) | `200`, `404` |
-| `POST /calendar/rebuild` | Deterministically rebuild `tracker_daily_summaries` (incl. marks & ratings) | `200`, `422` |
-| `GET /dashboard/widgets` · `POST /dashboard/widgets` | List (auto-seeds 3 calm defaults) / Add widget (rejects private trackers) | `200`, `201`, `404`, `422 PRIVATE_TRACKER_DISALLOWED_ON_DASHBOARD` |
-| `PATCH /dashboard/widgets/{id}` · `DELETE /dashboard/widgets/{id}` · `PUT /dashboard/widgets/reorder` | Update (`title`, `size`, `is_pinned`, `config_json`) / remove / reorder | `200`/`204`, `404`, `409`, `422` |
+| Method & Path | Status Tag | Purpose | Key Codes |
+| :--- | :---: | :--- | :--- |
+| `GET /auth/recovery-status` | Approved (`ARD-13`) | Public global `{"email_recovery_enabled": bool}` (zero user data) | `200` |
+| `POST /auth/forgot-password` | Approved (`ARD-13`) | Request reset email (`503` pre-DB when disabled; uniform `202` when enabled) | `202`, `422`, `429`, `503 EMAIL_RECOVERY_UNAVAILABLE` |
+| `POST /auth/reset-password` | Approved (`ARD-13`) | Consume single-use `30m` token, update password, revoke all `auth_sessions` | `200`, `400 INVALID_OR_EXPIRED_RESET_TOKEN`, `422` |
+| `GET /workspaces` · `POST /workspaces` | Approved | List (optional `?include_archived=`) / Create workspace | `200`, `201`, `409 DUPLICATE_SLUG`, `422 RESERVED_SLUG` |
+| `GET /workspaces/{id}` · `PATCH /workspaces/{id}` | Approved | Fetch / Update workspace (optimistic `version`) | `200`, `404`, `409`, `422` |
+| `DELETE /workspaces/{id}` | Approved (`ARD-14`/`Q5`) | Delete empty workspace only (**no force delete**; cleans targeting widgets) | `204`, `404`, `409 WORKSPACE_NOT_EMPTY` |
+| `POST /workspaces/{id}/archive` · `POST /workspaces/{id}/restore` | Approved | Soft-archive / restore (default lifecycle op) | `200`, `404` |
+| `PUT /workspaces/reorder` | Approved | Batch update `sort_order` | `200`, `404` |
+| `GET /workspaces/{id}/categories` · `POST /workspaces/{id}/categories` | Approved | List tree / Create category or 1-level subcategory | `200`, `201`, `404`, `422 MAX_CATEGORY_DEPTH` |
+| `PATCH /categories/{id}` · `POST /categories/{id}/archive` · `POST /categories/{id}/restore` | Approved | Update / archive / restore category | `200`, `404`, `409`, `422 CATEGORY_CYCLE` |
+| `DELETE /categories/{id}` | Approved (`ARD-14`) | Delete category (`SET NULL` on trackers & child subcategories) | `204`, `404` |
+| `GET /trackers` · `POST /trackers` | Approved (`ARD-11`/`14`/`Q4`) | List (**defaults `visibility='standard'`; opt-in `?include_private=true`**) / Create tracker (nullable `workspace_id`, fields, rating rule) | `200`, `201`, `404`, `422` |
+| `POST /trackers/rating-preview` | Approved (`ARD-09`) | Validate `rating_config_json` (`range_tiers`, scale, bounds) & evaluate test input | `200`, `422 RATING_RULE_OVERLAP`, `422 RATING_RULE_GAP` |
+| `GET /trackers/{id}` · `PATCH /trackers/{id}` | Approved (`ARD-09`/`11`/`14`) | Read tracker + fields / Update metadata, workspace, visibility, schedule, status, rating, scoring config | `200`, `404`, `409`, `422` |
+| `DELETE /trackers/{id}` | Approved (`ARD-14`) | Permanently delete tracker (confirmed; cascade children, clean widgets, preserve `tracker_score_snapshots`) | `204`, `404` |
+| `POST /trackers/{id}/archive` · `POST /trackers/{id}/restore` | Approved | Non-destructive archive / restore (recommended default) | `200`, `404` |
+| `POST /trackers/{id}/fields` · `PATCH /trackers/{id}/fields/{field_id}` | Approved | Add / edit field (`field_key` locked after 1st entry) | `201`, `200`, `409 FIELD_KEY_LOCKED`, `422` |
+| `POST /trackers/{id}/fields/{field_id}/archive` · `PUT /trackers/{id}/fields/reorder` | Approved | Soft-archive field (preserves history) / reorder | `200`, `404`, `422` |
+| `GET /trackers/{id}/entries?from=&to=&limit=&cursor=` | Approved | Paginated entries (includes archived field values read-only) | `200`, `404` |
+| `POST /trackers/{id}/entries` | Approved (`Q8`) | Dynamic-validated entry write (`single_daily` upsert → **`200 OK`** / `multi_entry` → `201` / `client_entry_id` dedup) + rollup + rating | `201`/`200`, `404`, `422 PAYLOAD_TOO_LARGE` |
+| `PATCH /entries/{id}` · `DELETE /entries/{id}` | Approved | Edit / delete entry + transactional summary & rating recompute | `200`/`204`, `404`, `409`, `422` |
+| `GET /templates?scope=` · `POST /templates` | Approved | List templates / Save tracker as `user_custom` template | `200`, `201`, `404` |
+| `POST /templates/{id}/instantiate` · `POST /templates/{id}/archive` | Approved | 1-click install / archive user template | `201`/`200`, `403 SYSTEM_TEMPLATE_READONLY`, `404` |
+| `GET /calendar/status-presets` · `POST /calendar/status-presets` · `PATCH /calendar/status-presets/{id}` · `POST .../archive` · `PUT .../reorder` | Approved (`ARD-10`) | Manage custom status labels & colors (lazy-seeds 4 defaults, max 20 active) | `200`, `201`, `404`, `409`, `422` |
+| `GET /calendar/marks?scope=&tracker_id=&from=&to=` | Approved (`ARD-10`) | List manual marks (overall excludes private trackers) | `200`, `404`, `422` |
+| `PUT /calendar/marks/{date}` · `DELETE /calendar/marks/{date}` | Approved (`ARD-10`) | Upsert / clear **overall zero-tracker** manual date mark + note | `200`/`204`, `409`, `422` |
+| `PUT /trackers/{id}/calendar/marks/{date}` · `DELETE /trackers/{id}/calendar/marks/{date}` | Approved (`ARD-10`) | Upsert / clear per-tracker mark + transactional summary recompute | `200`/`204`, `404`, `409`, `422` |
+| `GET /calendar/month?year=&month=` · `GET /calendar/day/{date}/summaries` · `PUT /calendar/day/{date}/flags` | Approved (`ARD-10`/`11`) | Monthly overall view (excl. private) / daily summaries / `daily_records` flags | `200`, `422` |
+| `GET /trackers/{id}/calendar/month?year=&month=` | Approved (`ARD-11`) | Separate per-tracker calendar (supports private trackers by owner) | `200`, `404` |
+| `POST /calendar/rebuild` | Approved | Deterministically rebuild `tracker_daily_summaries` (incl. labels, marks & ratings) | `200`, `422` |
+| `GET /dashboard/widgets` · `POST /dashboard/widgets` | Approved (`ARD-11`) | List (auto-seeds 3 calm defaults) / Add widget (rejects private trackers) | `200`, `201`, `404`, `422 PRIVATE_TRACKER_DISALLOWED_ON_DASHBOARD` |
+| `PATCH /dashboard/widgets/{id}` · `DELETE /dashboard/widgets/{id}` · `PUT /dashboard/widgets/reorder` | Approved | Update (`title`, `size`, `is_pinned`, `config_json`) / remove / reorder | `200`/`204`, `404`, `409`, `422` |
 
 ---
 
@@ -299,31 +351,36 @@ All endpoints require Bearer JWT (`get_current_user` backed by M1 `auth_sessions
 5. **Private Trackers (`TrackersStudioPage.tsx`, `PrivateTrackerCalendarView.tsx`):** Isolated `Private` tab (hidden if `hide_private_mode = true`), dedicated separate calendar, optional blur, honest `R-06` ext4 disclosure.
 6. **Redesigned Settings Page (`SettingsPage.tsx`):** Sticky bottom Save/Discard bar when dirty (`Unsaved changes` indicator, `Discard Changes`, `Save Changes`), inline validation, scroll-visible success/error feedback, `409 VERSION_CONFLICT` recovery, and collapsible **"Legacy v1.0.0 / Starter Default Targets"** accordion preserving `targets_json` API compatibility.
 7. **Typed Entry Form (`TrackerEntryForm.tsx`):** Dynamic form using `JetBrains Mono` `tabular-nums`, exact decimal string submission, star/segmented `rating`, inline checklist, pill selectors, inline validation errors + `request_id`.
+8. **Auth Password Recovery UX (`LoginPage.tsx`, `ForgotPasswordPage.tsx`, `ResetPasswordPage.tsx` — *Approved `ARD-13`*):** `Forgot password?` link below password input on `/login`; `/forgot-password` calls `/auth/recovery-status` and shows uniform confirmation copy (plus local CLI fallback note when disabled or if no email arrives); `/reset-password` strips `?token=` via `window.history.replaceState` on mount, accepts new password (`10..128` chars), and redirects to `/login` with confirmation banner.
+9. **Archive vs. Permanent Delete UX & Unrestricted Creation (`DeleteTrackerConfirmModal.tsx` — *Approved `ARD-14`*):** Add Tracker allows leaving workspace/category empty or creating one inline. Tracker menus default to **Archive** (reversible); **Delete Permanently** opens a confirmation modal displaying entry count, warning that history/summaries will be removed (immutable `tracker_score_snapshots` retained), and recommending Archive first.
 
 ---
 
-## 6. Staged M2 Implementation Breakdown (Stages 1–7)
+## 6. Staged M2 Implementation Breakdown (Stages 1–8)
 
-| Stage | Focus | Deliverables | Verification Gate |
-| :---: | :--- | :--- | :--- |
-| **Stage 1** | **Database Schema & Migration `0002`** | 10 SQLAlchemy 2.0 models, `starter_seeds.py` (10 starters), `0002_configurable_platform_core.py`, `core/logging.py` & `errors.py` redaction expansion | `pytest test_migration_0002.py` (round-trip + 10 tables + 10 seeds) + all M1 tests green + `ruff` + `mypy --strict` |
-| **Stage 2** | **Workspaces & Categories API** | `modules/workspaces/` (slug guard, depth `<=1`, cycles, archive/restore, cross-FK checks) + router mount | `pytest test_workspaces_and_categories.py` + `ruff` + `mypy --strict` |
-| **Stage 3** | **Trackers, 10-Type Validator, Rating Engine & Entries API** | `modules/trackers/` (`validator.py`, `rating_engine.py`, `status_resolver.py`, `visibility='private'` isolation, `rating-preview`, `field_key` immutability, `client_entry_id`) | `pytest test_tracker_field_validator.py test_rating_engine.py test_trackers_and_entries.py test_private_trackers_isolation.py` + `ruff` + `mypy --strict` |
-| **Stage 4** | **Calendar Presets, Manual Marks, Rebuild, Templates & Widgets API** | `modules/calendar/` (`presets_service`, `marks_service`, `summary_service` + `rebuild`), `modules/templates/`, `modules/dashboard/` (private tracker `422` guard) | `pytest test_calendar_marks_and_presets.py test_daily_summaries_rebuild.py test_templates.py test_dashboard_widgets.py` + `ruff` + `mypy --strict` |
-| **Stage 5** | **Frontend Navigation, Onboarding, Settings Redesign & Tracker Studio** | Coherent nav + legacy route redirects, `DashboardPage` onboarding, `SettingsPage` sticky Save/Discard + collapsible legacy targets, `AddTrackerModal` + `RatingRuleEditor`, `WorkspacePage`, `TrackersStudioPage`, `PrivateTrackerCalendarView`, `TemplateGallery` | `Vitest` (`AddTrackerModal`, `WorkspacesAndNav`, `TrackersStudio`, `TemplateGallery`, `TrackerEntryForm`, updated `SettingsPage`) + `eslint` + `prettier` + `tsc --noEmit` |
-| **Stage 6** | **Calendar-First Monthly & Daily Inspector UI** | `CalendarPage` (Monthly + Overall vs standard tracker), `ManualMarkPopover`, `StatusPresetManagerModal`, `DailyInspectorPage` (rating explanation drawer, day flags, rebuild) | `Vitest` (`CalendarPage.test.tsx` + all suites) + `eslint` + `prettier` + `tsc --noEmit` + `vite build` |
-| **Stage 7** | **Full Verification & M2 Readiness Review** | End-to-end API smoke test (blank start → manual overall mark w/ 0 trackers → instantiate template → create custom Screen Time `range_tiers` tracker → log & verify explanation → create private tracker & confirm isolation/log redaction → wipe & rebuild summaries → Settings sticky save/reload), RSS check (`<= 500 MiB`), docs sync (`PROGRESS.md`) | All backend & frontend suites green; live smoke report presented before merge/tag |
+| Stage | Focus | Depends On | Deliverables | Acceptance Criteria | Verification Gate |
+| :---: | :--- | :---: | :--- | :--- | :--- |
+| **Stage 1** | **Database Schema & Migrations `0002a` / `0002b`** | `ARD-08` M1 gate + explicit user start approval | `0002a_password_reset_tokens.py` (`1` table), `0002b_configurable_platform_core.py` (`10` tables = `8` base + `2` `ARD-10`), `starter_seeds.py`, ORM models, `core/logging.py` & `errors.py` redaction | `0001` untouched; linear chain `0001 → 0002a → 0002b`; clean `upgrade`/`downgrade`/`upgrade` on temp SQLite with `FK=1`; exact table count `25` canonical (`11` M2) | `pytest test_migration_0002.py` + M1 suite + `ruff` + `mypy --strict` |
+| **Stage 2** | **Optional Email Password Recovery API (`ARD-13`)** | Stage 1 | `core/email.py` (`ResendEmailProvider` + `httpx`), `core/config.py`, `.env.example`, `pyproject.toml`, `modules/auth/*` reset endpoints + rate limits + `no-referrer` | `503` pre-DB when disabled; uniform `202` when enabled (even on outage); SHA-256 hash-only; atomic single-use; revokes all `auth_sessions`; zero secrets/tokens in logs | `pytest test_password_reset.py` + `ruff` + `mypy --strict` |
+| **Stage 3** | **Workspaces & Categories API (`ARD-03`, `ARD-14`)** | Stage 1 | `modules/workspaces/` (reserved slugs incl. reset routes, depth `<=1`, cycles, archive/restore, `DELETE /categories/{id}`, `DELETE /workspaces/{id}` `409`) | Cross-FK `user_id` isolation (`404`); empty workspace deletes & cleans widgets; non-empty returns `409` | `pytest test_workspaces_and_categories.py` + `ruff` + `mypy --strict` |
+| **Stage 4** | **Trackers, Validator, Rating, Private & Delete API (`ARD-02`, `09`, `11`, `14`)** | Stage 3 | `modules/trackers/` (`validator.py`, `rating_engine.py`, `status_resolver.py`, nullable `workspace_id`, `visibility='private'`, `DELETE /trackers/{id}`, `rating-preview`) | All 10 field types + caps enforced; `range_tiers` overlap/gap `422`; `NULL` missing; private excluded & scrubbed; permanent delete cascades children & keeps score snapshots | `pytest test_tracker_field_validator.py test_rating_engine.py test_trackers_and_entries.py test_tracker_deletion_and_lifecycle.py test_private_trackers_isolation.py` + `ruff` + `mypy --strict` |
+| **Stage 5** | **Calendar Presets, Manual Marks, Rebuild, Templates & Widgets API (`ARD-04`, `06`, `10`, `14`)** | Stage 4 | `modules/calendar/` (`presets_service`, `marks_service`, `summary_service` w/ `status_label_snapshot` & deterministic precedence + `rebuild`), `modules/templates/`, `modules/dashboard/` | Zero-tracker overall marks work; snapshots survive preset edit; `rebuild` parity exact; private tracker rejected by widgets (`422`); templates copy zero entries | `pytest test_calendar_marks_and_presets.py test_daily_summaries_rebuild.py test_templates.py test_dashboard_widgets.py` + `ruff` + `mypy --strict` |
+| **Stage 6** | **Frontend Auth Recovery, Navigation, Onboarding & Settings (`ARD-12`, `13`)** | Stage 2, Stage 5 | `LoginPage` link, `ForgotPasswordPage`, `ResetPasswordPage`, nav cleanup + legacy redirects, `DashboardPage` onboarding, `SettingsPage` sticky Save/Discard + collapsible legacy targets | `?token=` stripped on mount; disabled CLI fallback shown; dirty bar sticky & discards cleanly; inline validation + `409` recovery | `Vitest` (`ForgotPasswordFlow`, `WorkspacesAndNav`, updated `SettingsPage`) + `eslint` + `prettier` + `tsc --noEmit` |
+| **Stage 7** | **Frontend Workspaces, Trackers Studio, Delete Modals & Templates (`ARD-09`, `11`, `14`)** | Stage 6 | `AddTrackerModal` (optional/inline workspace), `RatingRuleEditor`, `DeleteTrackerConfirmModal`, `WorkspacePage`, `CategoryManagerModal`, `TrackersStudioPage`, `PrivateTrackerCalendarView`, `TemplateGallery`, `TrackerEntryForm` | Standalone tracker creation works without predefined workspace; live `range_tiers` preview; Archive default vs Delete warning; Private tab hidden when `hide_private_mode=true` | `Vitest` (`AddTrackerModal`, `TrackersStudio`, `TemplateGallery`, `TrackerEntryForm`) + `eslint` + `prettier` + `tsc --noEmit` |
+| **Stage 8** | **Frontend Calendar-First UI & Full M2 Readiness Review (`ARD-10`, `14`)** | Stage 7 | `CalendarPage` (Monthly + Overall vs standard tracker), `ManualMarkPopover`, `StatusPresetManagerModal`, `DailyInspectorPage`, live smoke test, RSS check (`<= 500 MiB`), docs sync | Manual marks work with zero trackers; custom status labels preserved; full smoke flow passes; zero unresolved high-severity findings before merge/tag | All `pytest`, `Vitest`, `ruff`, `mypy --strict`, `eslint`, `prettier`, `tsc --noEmit`, `vite build` green |
 
 ---
 
-## 7. Verification Matrix, Risks & Open Questions
+## 7. Verification Matrix, Risks & Resolved Decisions
 
 ### 7.1 Mandatory Test Scenarios
-- **Migration safety:** `0001` untouched; `0002` (10 tables) round-trips cleanly (`0001 -> 0002 -> 0001 -> 0002`) with `PRAGMA foreign_keys = ON`.
+- **Migration safety:** `0001` untouched; `0002a` (`1` table) + `0002b` (`10` tables) round-trip cleanly (`0001 -> 0002a -> 0002b -> 0001 -> head`) with `PRAGMA foreign_keys = ON` and match `25` canonical schema tables (`11` M2).
+- **Email password recovery (`test_password_reset.py`, `ForgotPasswordFlow.test.tsx` — *Approved `ARD-13`*):** Only SHA-256 hash stored; `30`-min TTL default; `EMAIL_RECOVERY_ENABLED=false` returns `503` pre-DB and shows CLI fallback; enabled mode returns uniform `202` for unknown, inactive, existing, and Resend-failure cases; delivery failure revokes token (`delivery_failed`); concurrent replay allows only one reset; expired/used/revoked tokens return uniform `400`; successful reset revokes all active `auth_sessions` (refresh cookie + access JWT fail with `401`); reset URL ignores request `Host`/`Origin`; `RESEND_API_KEY` & raw tokens absent from logs/errors; `?token=` stripped on mount.
 - **Tenant & IDOR isolation:** User B gets `404` when linking User A's `workspace_id`, `category_id`, `parent_category_id`, `tracker_id`, `preset_id`, or `dashboard_widgets.config_json` target.
-- **All 10 field types & payload hardening:** Valid + invalid boundaries (exact `Decimal`), rejects 21st active field, 51st checklist item, 31st option, `>4,000` chars text, `>32 KiB` `values_json`, unknown keys, invalid hex colors, non-whitelisted icons, reserved workspace slugs.
+- **All 10 field types & payload hardening:** Valid + invalid boundaries (exact `Decimal`), rejects 21st active field, 51st checklist item, 31st option, `>4,000` chars text, `>32 KiB` `values_json`, unknown keys, invalid hex colors, non-whitelisted icons, reserved workspace slugs (incl. `forgot-password`, `reset-password`).
+- **Tracker deletion & unrestricted creation (`test_tracker_deletion_and_lifecycle.py` — *Approved `ARD-14`, `Q4`, `Q5`, `Q8`*):** Standalone tracker creates cleanly with `workspace_id=NULL`; inline workspace/category creation works; duplicate `single_daily` `POST` upserts and returns `200 OK`; `DELETE /trackers/{id}` cascades fields/entries/summaries/per-tracker marks, removes targeting widgets, and preserves immutable `tracker_score_snapshots` (`SET NULL` + `tracker_name_snapshot`); `DELETE /categories/{id}` nulls child references safely; `DELETE /workspaces/{id}` rejects non-empty (`409 WORKSPACE_NOT_EMPTY`, no force delete) and deletes cleanly when empty; `status_label_snapshot` preserves custom calendar labels after `status_config_json` edits.
 - **Rating Engine (`test_rating_engine.py`):** Worked Screen Time example (`0–60=10`, `61–120=8`, `121–180=6`, `181–240=3`, `>240=0`), custom rating scales (`0–5`, `0–100`) normalized cleanly to `0–10`, rejects overlapping/inverted/contradictory/gapped brackets (`422`), missing/unlogged/exempt yields `NULL` (never `0`), explanation trace verified, works with `scoring_enabled=false`.
-- **Manual Calendar Marks & Presets (`test_calendar_marks_and_presets.py`):** Overall mark works with zero trackers, custom labels/colors/notes persist, historical label/color snapshots survive preset edit/archive, clearing a mark returns date to `unlogged`, `unlogged` never treated as `missed`, deterministic rebuild parity across entries + marks + ratings.
+- **Manual Calendar Marks & Presets (`test_calendar_marks_and_presets.py`):** Overall mark works with zero trackers, custom labels/colors/notes persist, historical label/color snapshots survive preset edit/archive, clearing a mark returns date to `unlogged`, `unlogged` never treated as `missed`, deterministic custom-status precedence & rebuild parity across entries + marks + ratings.
 - **Private Trackers Isolation (`test_private_trackers_isolation.py`):** Excluded from default `GET /trackers`, excluded from Overall Calendar, rejected by Dashboard widgets (`422`), accessible on separate per-tracker calendar by owner only, `scoring_enabled=false` on creation, `notes`/`values_json`/names absent from logs & `422`/`500` error envelopes, `hide_private_mode=true` hides UI entrypoints.
 - **Settings UX (`SettingsPage.test.tsx`):** Sticky bottom Save/Discard bar visible on edit, `Unsaved changes` indicator, `Discard Changes` resets draft, inline validation catches invalid `hard_cap`/`HH:MM`/`Decimal`, `PATCH /api/v1/settings` persists across reload (incl. legacy `targets_json`), `409 VERSION_CONFLICT` recovery works.
 - **Navigation & Onboarding (`WorkspacesAndNav.test.tsx`, `AddTrackerModal.test.tsx`, `CalendarPage.test.tsx`):** Legacy M1 routes redirect cleanly, Add Tracker vs Create Workspace are distinct flows, remaining placeholder pages (`Analytics`, `Telemetry`) remain explicitly labelled upcoming.
@@ -332,15 +389,39 @@ All endpoints require Bearer JWT (`get_current_user` backed by M1 `auth_sessions
 ### 7.2 M2 Risks & Mitigations
 | Risk | Mitigation |
 | :--- | :--- |
-| SQLite partial unique index reflection quirks in `render_as_batch=True` | Verify `0002` explicitly via `upgrade -> downgrade -> upgrade` on temp SQLite DB with `PRAGMA foreign_keys = ON` |
+| SQLite partial unique index reflection quirks in `render_as_batch=True` | Verify `0002a` + `0002b` explicitly via `upgrade -> downgrade -> upgrade` on temp SQLite DB with `PRAGMA foreign_keys = ON` |
 | `values_json` / rating precision loss via JS `Number` | Backend stores & returns `Decimal` strings; frontend submits exact decimal strings |
 | Ambiguous `range_tiers` boundaries or silent `0` ratings | Strict validator (`RATING_RULE_OVERLAP` / `RATING_RULE_GAP`), live preview, `NULL` for unlogged/missing |
-| Private tracker metadata/notes leaking via logs or 422 echoes | Scrub `notes`/`values_json`/private tracker titles in `core/logging.py` & `core/errors.py` + automated tests |
+| Private tracker metadata/notes or reset tokens leaking via logs/errors | Scrub `notes`/`values_json`/private tracker titles/`RESEND_API_KEY`/reset tokens in `core/logging.py` & `core/errors.py` + automated tests |
+| Resend outage or unconfigured host breaking login/recovery or leaking emails (`R-17`) | Default `EMAIL_RECOVERY_ENABLED=false`, `503` pre-DB when disabled, uniform `202` on outage when enabled, `delivery_failed` token revocation, offline CLI fallback documented |
+| Accidental permanent deletion of custom trackers/workspaces (`R-18`) | Default UI to reversible **Archive**, explicit confirmation modal w/ entry count on `DELETE /trackers/{id}`, `409 WORKSPACE_NOT_EMPTY` on non-empty workspace delete, preserve `tracker_score_snapshots` |
 | Rebuild latency on large multi-year histories | Cap single-request rebuild window to `400` days; batch-load entries/marks/flags (zero N+1) |
 
-### 7.3 Open Questions for User Approval Before M2 Start
-1. **Q1 — Approve Proposed Amendments `ARD-09`–`ARD-12`?** Confirm approval of `range_tiers` independent rating engine, `calendar_status_presets` & `calendar_day_marks`, `visibility='private'` trackers, and M2/M3 split + nav cleanup + Settings redesign.
-2. **Q2 — Yearly Heatmap & Weekly Matrix Timing:** Keep 52–53w **Yearly GitHub Heatmap** and **Weekly 7-Day Matrix** in **M3** (while shipping Monthly Calendar + Daily Inspector + Manual Marks + Per-Tracker Calendar in M2), or pull Yearly Heatmap into M2? *(Recommended: keep Yearly Heatmap & Weekly Matrix in M3 to keep M2 shippable.)*
-3. **Q3 — Optional Secondary Lock for Ordinary Private Trackers:** Should ordinary private trackers rely on standard login session + `hide_private_mode` + isolation in M2, or add a separate in-app passcode gate later? *(Recommended: session + `hide_private_mode` + isolation in M2; full cryptographic passcode belongs in gated Private Vault `ARD-07`.)*
-4. **Q4 — `single_daily` Duplicate `POST` Semantics:** Upsert (`200 OK`) or `409 Conflict` when posting a second entry on the same date for a `single_daily` tracker? *(Recommended: upsert for `<10s` daily check-in UX.)*
-5. **Q5 — `gocryptfs` Evaluation Timing (`ARD-07`):** Schedule immediately after M1 readiness sign-off or decoupled in parallel before opening the gated Vault track? *(Recommended: decoupled so M2 isn't delayed, while keeping Vault strictly blocked until approved.)*
+### 7.3 Resolved Decisions (`Q1`–`Q9`, Approved 2026-12-21)
+
+| ID | Topic | Approved Decision |
+| :---: | :--- | :--- |
+| **Q1** | `ARD-09`–`ARD-14` approvals | Recorded individually as **Approved (2026-12-21)** with rationale & consequences in [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) and [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md). |
+| **Q2** | Resend REST transport | Promote **`httpx`** from dev-only to runtime dependency (`backend/pyproject.toml`). Zero new third-party SDK. |
+| **Q3** | Password-reset token TTL | **`30` minutes** default (configurable `10..60` via `PASSWORD_RESET_TOKEN_EXPIRE_MINUTES`). |
+| **Q4** | Standalone trackers | Allow **`trackers.workspace_id = NULL`** (`ON DELETE SET NULL`). `tracker_categories.workspace_id` stays `NOT NULL CASCADE`. |
+| **Q5** | Non-empty workspace deletion | Keep **`409 WORKSPACE_NOT_EMPTY`**. **No force deletion.** |
+| **Q6** | Yearly Heatmap & Weekly Matrix | Keep 52–53w **Yearly GitHub Heatmap** and **Weekly 7-Day Matrix** in **M3**. |
+| **Q7** | Ordinary private trackers (`ARD-11`) | Use **session authentication, `hide_private_mode`, and strict backend authorization**. Do **not** describe as encryption or a separate security boundary. |
+| **Q8** | `single_daily` duplicate `POST` | Perform **upsert** returning **`200 OK`**. |
+| **Q9** | `gocryptfs` evaluation timing (`ARD-07`) | Evaluate **independently** without blocking M1 sign-off or M2 planning (Private Vault remains gated until approved). |
+
+### 7.4 M2 Implementation-Readiness Checklist
+
+- [x] `ARD-01`–`ARD-14` individually approved and recorded across all 10 root docs.
+- [x] `Q1`–`Q9` resolved and propagated with zero contradictory wording.
+- [x] 22/23/24/25 table-count matrix reconciled (`25` active approved canonical tables; `11` M2 tables across `0002a` + `0002b`).
+- [x] Migration ordering unambiguous (`0001` → `0002a` → `0002b` → `0003` → `0004` → `0005` + independent gated `000x_private_vault`).
+- [x] `DATABASE.md` FK integrity verified (`tracker_categories.workspace_id` is `NOT NULL CASCADE`; `trackers.workspace_id` is nullable `SET NULL`).
+- [x] Password recovery optional & disabled by default (`EMAIL_RECOVERY_ENABLED=false`), preserving offline M1 CLI (`recover_account.py`).
+- [x] Archive is default lifecycle operation; permanent deletion requires explicit confirmation; no workspace force deletion.
+- [x] Historical score snapshots remain immutable (`ON DELETE SET NULL` + `tracker_name_snapshot`).
+- [x] `ARD-11` ordinary private trackers accurately documented (session auth + `hide_private_mode` + backend authz — not encryption or separate security boundary).
+- [ ] **Pending User Action:** Review & approve committing documentation updates on `docs/m2-architecture-planning`.
+- [ ] **Pending `ARD-08` Gate:** Complete M1 manual browser verification, resolve any issues, verify working tree/branch history, and sign off M1 readiness report before merging M1 or starting M2 code.
+- [ ] **Decoupled Gate (`ARD-07` / `Q9`):** Conduct independent `gocryptfs` evaluation before starting Private Vault (`000x_private_vault`).

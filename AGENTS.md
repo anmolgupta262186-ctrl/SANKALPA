@@ -1,7 +1,7 @@
 # AGENTS.md — SANKALPA Engineering & Collaboration Rules
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Current Milestone:** M1 — Project Foundation and Core Application (Implemented on `milestone/m1-foundation` at `8f21e00` — **NOT yet merged or tagged `m1-complete` per modified `ARD-08`**; pending manual browser verification, issue resolution, git verification, and final M1 readiness report). Platform Architecture Revision v2.0 (`ARD-01`–`ARD-08`) approved `2026-12-21`.  
+> **Current Milestone:** M1 — Project Foundation and Core Application (Implemented on `milestone/m1-foundation`, including ancestor `3f9f262` local-only recovery CLI — **NOT yet merged or tagged `m1-complete` per modified `ARD-08`**; pending manual browser verification, issue resolution, git verification, and final M1 readiness report). Platform Architecture Revision v2.0 (`ARD-01`–`ARD-14` & `Q1`–`Q9`) **approved `2026-12-21`** (implementation NOT yet started).  
 > **Last Updated:** 2026-12-21
 
 This file governs how human developers and AI coding agents (including OpenAI Codex and Antigravity) collaborate on SANKALPA. Read this file before planning, writing, reviewing, or committing any change.
@@ -25,16 +25,16 @@ All root documents below are the single source of truth and must remain mutually
 | File | Primary Ownership |
 | :--- | :--- |
 | [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) | Engineering rules, tooling, security, testing, Git workflow |
-| [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) | Approved ARD record (`ARD-01`–`ARD-08`), platform pivot rationale, compliance matrix |
-| [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) | Platform v2.0 product requirements (`P01`–`P10`), competitor research, NFRs |
-| [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) | Technical feasibility, system diagrams, APIs, validation/rebuild pipelines, sync, security |
-| [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) | Normalized 22-table hybrid schema (`ARD-01`), ER diagram, vault isolation, migration sequence |
-| [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) | Configurable Scoring `v2.0.0` (`ARD-05` 8 conditions) + historically preserved `v1.0.0` baseline |
-| [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) | Obsidian dark-only tokens (`OD-09`), Core System vs Workspaces nav, calendars, WCAG 2.1 AA |
-| [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) | Milestone roadmap (`M0`–`M8`), `ARD-08` M1 gate, acceptance criteria, risk register |
-| [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md) | Active milestone status, ARD & OD decision logs, verification status, next steps |
+| [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) | Approved ARD record (`ARD-01`–`ARD-14`, with rationale & consequences), table-count reconciliation, M1 UX gap audit |
+| [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) | Platform v2.0 product requirements (`P01`–`P12`), competitor research, NFRs |
+| [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) | Technical feasibility, system diagrams, APIs, validation/rebuild/recovery pipelines, sync, security |
+| [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) | Approved `25`-table hybrid schema (`22` `ARD-01`–`08` base + `2` `ARD-10` + `1` `ARD-13`), ER diagram, vault isolation, linear migration sequence |
+| [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) | Configurable Scoring `v2.0.0` (`ARD-05` 8 conditions, `ARD-09` `range_tiers`) + historically preserved `v1.0.0` baseline |
+| [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) | Obsidian dark-only tokens (`OD-09`), Core System vs Workspaces nav, calendars, auth recovery, WCAG 2.1 AA |
+| [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) | Milestone roadmap (`M0`–`M8`), `ARD-08` M1 gate, acceptance criteria, risk register (`R-01`–`R-18`) |
+| [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md) | Active milestone status, approved ARD (`ARD-01`–`ARD-14`), `Q1`–`Q9`, & OD logs, next steps |
 | [M1_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M1_PLAN.md) | Executed M1 foundation plan (preserved checkpoint record) |
-| [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | Detailed M2 Core Platform Engine plan (design-only; awaiting review) |
+| [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | Approved 8-stage M2 Core Platform Engine plan (pre-implementation; awaiting `ARD-08` M1 gate & start approval) |
 
 **Documentation Sync Rule:** Whenever a change alters a route, table/column, API endpoint, scoring rule, milestone scope, or dependency, update the owning document(s) and `PROGRESS.md` in the same reviewable diff.
 
@@ -57,10 +57,12 @@ SANKALPA/
 ├── backend/                     # FastAPI modular monolith (Python 3.12 pinned)
 │   ├── pyproject.toml
 │   ├── alembic.ini
-│   ├── alembic/                 # Migrations with render_as_batch=True for SQLite (0001..0005 + gated vault)
+│   ├── alembic/                 # Migrations with render_as_batch=True (0001 -> 0002a -> 0002b -> 0003..0005 + gated vault)
 │   ├── app/
 │   │   ├── main.py              # App factory, middleware, router mounting
-│   │   ├── core/                # Config, DB session/pragmas, security, crypto, timezones
+│   │   ├── cli/
+│   │   │   └── recover_account.py # Local-only emergency account recovery CLI (M1)
+│   │   ├── core/                # Config, DB session/pragmas, security, crypto, email [optional Resend via httpx, ARD-13], timezones
 │   │   ├── modules/             # Core Platform domain slices (ARD-01..ARD-07)
 │   │   │   ├── auth/            # M1: identity, Argon2id, JWT, auth_sessions
 │   │   │   ├── settings/        # M1+: user_settings, configurable scoring coverage & privacy
@@ -140,7 +142,7 @@ SANKALPA/
 
 **Module Boundary Rules:**
 - Cross-module reads go through the target module's public `service.py` interface, **never** by importing another module's internal `repository.py` or `models.py` directly (except the Scoring Engine reading typed daily summary DTOs).
-- **Core System vs. User-Created Workspaces:** User-created modules live strictly inside `/w/:slug` (`workspaces`). Enforce a reserved core-slug blocklist (`calendar`, `daily`, `analytics`, `trackers`, `settings`, `vault`, `telemetry`, `login`, `setup`, `w`, `api`, `health`, `new`) so user workspaces can never shadow Core System routes.
+- **Core System vs. User-Created Workspaces:** User-created modules live strictly inside `/w/:slug` (`workspaces`). Enforce a reserved core-slug blocklist (`calendar`, `daily`, `analytics`, `trackers`, `settings`, `vault`, `telemetry`, `login`, `setup`, `forgot-password`, `reset-password`, `w`, `api`, `health`, `new`) so user workspaces can never shadow Core System routes.
 - **`vault` Isolation (`ARD-07` / `R-06`):** `private_vault_entries` remains gated pending encrypted-storage evaluation (`gocryptfs` or equivalent). **No** tracker, workspace, template, calendar heatmap, dashboard widget, analytics, export, or scoring service may decrypt or read `private_vault_entries` unless the user explicitly unlocks the vault and opts into the anonymized boolean signal (OFF by default; explicit opt-in per [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) `SC-03` / `OD-07`).
 
 ---
@@ -148,8 +150,8 @@ SANKALPA/
 ## 6. Security & Privacy Engineering Rules
 
 1. **Passwords & Vault Passcode:** Hash with **Argon2id** (`argon2-cffi`) at or above OWASP baseline (`memory_cost=19456` KiB, `time_cost=2`, `parallelism=1`). Never use MD5, SHA-1, SHA-256 without KDF, or plain `bcrypt` for new code.
-2. **Private Vault Encryption & At-Rest Posture (`OD-02` / `R-06` M1 Amendment):** The current Ubuntu host root partition (`/dev/nvme0n1p7`) is unencrypted `ext4`; preserve the existing installation (no in-place LUKS conversion). Apply owner-only filesystem permissions (`0o700` on `backend/data/`, `0o600` on SQLite files) while clearly distinguishing OS permissions from actual encryption at rest. Evaluate `gocryptfs` or equivalent user-space encrypted storage **before** implementing the Private Vault (kept out of M1). Do not store sensitive personal records in plaintext. When implemented in M2, Private Vault payloads use application-layer **AES-256-GCM** (`cryptography.hazmat.primitives.ciphers.aead.AESGCM`) with a fresh 12-byte random nonce (`os.urandom(12)`) per write and Associated Authenticated Data (`user_id` + `entry_id`). Never reuse a nonce with the same key.
-3. **Zero Secrets in Repo or Logs:** Never commit `.env` files, private keys, JWT secrets, device tokens, SQLite databases, backups, or decrypted vault samples. Redact sensitive fields and `Authorization` headers in all structured logs.
+2. **Private Vault Encryption & At-Rest Posture (`OD-02` / `R-06` M1 Amendment / `Q9`):** The current Ubuntu host root partition (`/dev/nvme0n1p7`) is unencrypted `ext4`; preserve the existing installation (no in-place LUKS conversion). Apply owner-only filesystem permissions (`0o700` on `backend/data/`, `0o600` on SQLite files) while clearly distinguishing OS permissions from actual encryption at rest. Evaluate `gocryptfs` or equivalent user-space encrypted storage **independently** without blocking M1 sign-off or M2 planning (`Q9`), and keep the Private Vault out of M1/M2 until approved. Do not store sensitive personal records in plaintext. When implemented after the `ARD-07` / `R-06` encrypted-storage gate, Private Vault payloads use application-layer **AES-256-GCM** (`cryptography.hazmat.primitives.ciphers.aead.AESGCM`) with a fresh 12-byte random nonce (`os.urandom(12)`) per write and Associated Authenticated Data (`user_id` + `entry_id`). Never reuse a nonce with the same key.
+3. **Zero Secrets in Repo or Logs:** Never commit `.env` files, private keys, JWT secrets, `RESEND_API_KEY` (or any email-provider credentials), raw password-reset tokens, device tokens, SQLite databases, backups, or decrypted vault samples. Redact sensitive fields, reset tokens, API keys, and `Authorization` headers in all structured logs. Build password-reset URLs strictly from configured `APP_PUBLIC_BASE_URL` — never from request `Host`/`Origin`/`X-Forwarded-Host` headers.
 4. **Tenant & Cross-FK Ownership Isolation:** Every tenant table (except `users`, `scoring_formula_versions`, and global `system_starter` rows in `tracker_templates`) carries a non-null `user_id` FK (`ON DELETE CASCADE`). Every repository query MUST include `.where(Model.user_id == current_user_id)`, **and** services MUST verify ownership of every referenced FK (`workspace_id`, `category_id`, `parent_category_id`, `tracker_id`, widget target IDs) to prevent IDOR.
 5. **Parameterized Queries Only:** Use SQLAlchemy bound parameters exclusively; never interpolate user input into SQL strings.
 6. **Safe SQLite Backups:** Never copy a live WAL-mode `.db` file using `cp` or `shutil.copy`. Always use Python `sqlite3.Connection.backup()` followed by `PRAGMA quick_check;`.
@@ -162,8 +164,8 @@ SANKALPA/
 
 | Layer | Tooling | Mandatory Requirements |
 | :--- | :--- | :--- |
-| Backend unit & API | `pytest` + `httpx` | Test service logic, repository `user_id` isolation, validation errors, auth/vault locking, and migrations on a temp SQLite DB |
-| Scoring engine | `pytest` golden tests | Deterministic fixtures for all 10 categories, missing data states, rest exemptions, boundary clamping (`0`–`10`), and formula version immutability |
+| Backend unit & API | `pytest` + `httpx` | Test service logic, repository `user_id` & cross-FK isolation, validation errors, auth/password-reset security (anti-enumeration, single-use, session revocation, log redaction), vault locking, and migrations on a temp SQLite DB |
+| Scoring & rating engine | `pytest` golden tests | Deterministic fixtures for custom trackers & 8 approved declarative rules (incl. `range_tiers`), `v1.0.0` preservation, missing data neutrality, rest exemptions, boundary clamping, and formula version immutability |
 | Frontend unit/component | `Vitest` + React Testing Library | Forms, quick-log flows, score ring/coverage rendering, vault locked-state masking, offline queue enqueue/replay |
 | End-to-end | `Playwright` (M8 / key flows) | Setup wizard, login, quick-log study/expense/habit, score recalculation, vault unlock/lock |
 | Android companion | JUnit + Robolectric / WorkManager test lib (M6–M7) | Midnight event splitting, `ACTIVITY_RESUMED`/`ACTIVITY_PAUSED` pairing, Room outbox idempotency, retry backoff |
