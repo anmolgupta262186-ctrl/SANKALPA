@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SANKALPA">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0b0d10" stroke="#252d3a" stroke-width="2" />
+  <rect x="7" y="7" width="50" height="50" rx="10" fill="#12161c" />
+  <line x1="16" y1="19" x2="48" y2="19" stroke="#6366f1" stroke-width="4" stroke-linecap="round" />
+  <path
+    d="M23 19v10c0 4.5-3.2 7-7 7m6.5-4.5L31 46M29 31h12M41 19v27"
+    fill="none"
+    stroke="#f3f5f8"
+    stroke-width="4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="48" cy="45" r="3.5" fill="#818cf8" />
+</svg>
