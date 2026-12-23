@@ -8,6 +8,7 @@ RESERVED_CORE_SLUGS: frozenset[str] = frozenset(
         "daily",
         "analytics",
         "trackers",
+        "scoring",
         "settings",
         "vault",
         "telemetry",
