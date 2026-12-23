@@ -1,11 +1,17 @@
 import logging
+import secrets
+import threading
+import time
 import uuid
+from collections import defaultdict, deque
 from datetime import timedelta
+from urllib.parse import urlencode
 
 from fastapi import status
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.email import EmailDeliveryError, EmailMessage, EmailProvider
 from app.core.errors import AppError
 from app.core.security import (
     create_access_token,
@@ -18,13 +24,58 @@ from app.core.security import (
 )
 from app.core.timezones import utc_now
 from app.modules.auth import repository
-from app.modules.auth.models import AuthSession, User
-from app.modules.auth.schemas import AuthTokenResponse, LoginRequest, SetupRequest, UserPublic
+from app.modules.auth.models import AuthSession, PasswordResetToken, User
+from app.modules.auth.schemas import (
+    AuthTokenResponse,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
+    LoginRequest,
+    ResetPasswordRequest,
+    ResetPasswordResponse,
+    SetupRequest,
+    UserPublic,
+)
 from app.modules.settings import repository as settings_repository
 from app.modules.settings.defaults import build_default_targets
 from app.modules.settings.models import UserSettings
 
 logger = logging.getLogger(__name__)
+
+_UNIFORM_RESET_MESSAGE = (
+    "If an active account matches that email, a password reset link has been sent."
+)
+_CLI_RECOVERY_HINT = (
+    "Optional email password recovery is disabled. "
+    "Use the local CLI: python -m app.cli.recover_account --email <email>"
+)
+_MAX_RESET_EMAILS_PER_USER_15M = 3
+_RESET_RATE_WINDOW_SECONDS = 900
+
+
+class SlidingWindowRateLimiter:
+    """Lightweight in-process per-key sliding-window rate limiter (zero Redis)."""
+
+    def __init__(self, *, max_requests: int, window_seconds: int) -> None:
+        self._max_requests = max_requests
+        self._window_seconds = window_seconds
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def allow(self, key: str) -> bool:
+        now = time.monotonic()
+        cutoff = now - self._window_seconds
+        with self._lock:
+            bucket = self._hits[key]
+            while bucket and bucket[0] <= cutoff:
+                bucket.popleft()
+            if len(bucket) >= self._max_requests:
+                return False
+            bucket.append(now)
+            return True
+
+    def reset(self) -> None:
+        with self._lock:
+            self._hits.clear()
 
 
 def to_user_public(user: User) -> UserPublic:
@@ -331,3 +382,171 @@ def logout(db: Session, raw_refresh_token: str | None) -> None:
         db.commit()
     else:
         db.rollback()
+
+
+def request_password_reset(
+    db: Session,
+    payload: ForgotPasswordRequest,
+    settings: Settings,
+    email_provider: EmailProvider | None,
+    rate_limiter: SlidingWindowRateLimiter,
+    *,
+    ip_address: str | None,
+    user_agent: str | None,
+) -> ForgotPasswordResponse:
+    """Issue a hashed single-use password reset token and dispatch email (ARD-13).
+
+    - When EMAIL_RECOVERY_ENABLED=false, raises 503 BEFORE any DB lookup (zero enumeration).
+    - When enabled, always returns a uniform 202 response for unknown, inactive, rate-limited,
+      and transient provider-failure cases.
+    """
+    if not settings.email_recovery_enabled:
+        raise AppError(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            code="EMAIL_RECOVERY_UNAVAILABLE",
+            message=_CLI_RECOVERY_HINT,
+        )
+
+    rate_key = ip_address or "unknown"
+    if not rate_limiter.allow(rate_key):
+        raise AppError(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            code="RATE_LIMITED",
+            message="Too many password reset requests. Please try again later.",
+        )
+
+    user = repository.get_user_by_email(db, payload.email)
+    if user is None or not user.is_active:
+        return ForgotPasswordResponse(message=_UNIFORM_RESET_MESSAGE)
+
+    now = utc_now()
+    window_start = now - timedelta(seconds=_RESET_RATE_WINDOW_SECONDS)
+    if (
+        repository.count_recent_reset_tokens_for_user(db, user.id, since_utc=window_start)
+        >= _MAX_RESET_EMAILS_PER_USER_15M
+    ):
+        logger.warning("Password reset per-account rate limit reached user_id=%s", user.id)
+        return ForgotPasswordResponse(message=_UNIFORM_RESET_MESSAGE)
+
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hash_refresh_token(raw_token)
+    repository.supersede_active_reset_tokens(db, user.id, revoked_at_utc=now)
+    token_row = PasswordResetToken(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        token_hash=token_hash,
+        created_at_utc=now,
+        expires_at_utc=now + timedelta(minutes=settings.password_reset_token_expire_minutes),
+        requested_ip=ip_address[:64] if ip_address else None,
+        requested_user_agent=user_agent[:255] if user_agent else None,
+    )
+    repository.create_password_reset_token(db, token_row)
+    db.commit()
+
+    # Build reset URL strictly from APP_PUBLIC_BASE_URL — never request Host/Origin headers.
+    reset_url = f"{settings.app_public_base_url}/reset-password?{urlencode({'token': raw_token})}"
+    expire_min = settings.password_reset_token_expire_minutes
+    email_msg = EmailMessage(
+        to=user.email,
+        subject="Reset your SANKALPA password",
+        text=(
+            f"A password reset was requested for your SANKALPA account.\n\n"
+            f"Reset link (expires in {expire_min} minutes):\n{reset_url}\n\n"
+            "If you did not request this, you can safely ignore this email.\n"
+            "Note: This does not reset or unlock any separate Private Vault passcode."
+        ),
+        html=(
+            f"<p>A password reset was requested for your SANKALPA account.</p>"
+            f'<p><a href="{reset_url}">Reset your password</a> '
+            f"(expires in {expire_min} minutes).</p>"
+            "<p>If you did not request this, you can safely ignore this email.</p>"
+            "<p><em>Note: This does not reset or unlock any separate Private Vault "
+            "passcode.</em></p>"
+        ),
+    )
+
+    if email_provider is None:
+        repository.revoke_reset_token_by_id(
+            db,
+            token_row.id,
+            revoked_at_utc=utc_now(),
+            reason="delivery_failed",
+        )
+        db.commit()
+        logger.warning("Password reset provider missing; revoked token user_id=%s", user.id)
+        return ForgotPasswordResponse(message=_UNIFORM_RESET_MESSAGE)
+
+    try:
+        email_provider.send(email_msg)
+    except EmailDeliveryError as exc:
+        repository.revoke_reset_token_by_id(
+            db,
+            token_row.id,
+            revoked_at_utc=utc_now(),
+            reason="delivery_failed",
+        )
+        db.commit()
+        logger.warning(
+            "Password reset email delivery failed user_id=%s reason=%s",
+            user.id,
+            exc,
+        )
+    return ForgotPasswordResponse(message=_UNIFORM_RESET_MESSAGE)
+
+
+def confirm_password_reset(
+    db: Session,
+    payload: ResetPasswordRequest,
+) -> ResetPasswordResponse:
+    """Atomically consume a single-use reset token, update password, and revoke all sessions."""
+    now = utc_now()
+    token_hash = hash_refresh_token(payload.token)
+    claimed = repository.claim_reset_token_for_use(
+        db,
+        token_hash=token_hash,
+        used_at_utc=now,
+    )
+    if not claimed:
+        db.rollback()
+        raise AppError(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code="INVALID_OR_EXPIRED_RESET_TOKEN",
+            message="Password reset link is invalid, expired, or has already been used.",
+        )
+
+    token_row = repository.get_reset_token_by_hash(db, token_hash)
+    if token_row is None:
+        db.rollback()
+        raise AppError(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code="INVALID_OR_EXPIRED_RESET_TOKEN",
+            message="Password reset link is invalid, expired, or has already been used.",
+        )
+
+    user = repository.get_user_by_id(db, token_row.user_id)
+    if user is None or not user.is_active:
+        db.rollback()
+        raise AppError(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code="INVALID_OR_EXPIRED_RESET_TOKEN",
+            message="Password reset link is invalid, expired, or has already been used.",
+        )
+
+    user.password_hash = hash_password(payload.new_password)
+    user.updated_at_utc = now
+    repository.revoke_all_user_reset_tokens(
+        db,
+        user.id,
+        revoked_at_utc=now,
+        reason="password_changed",
+    )
+    repository.revoke_all_user_sessions(
+        db,
+        user.id,
+        revoked_at_utc=now,
+        reason="password_changed",
+    )
+    db.commit()
+    return ResetPasswordResponse(
+        message="Password updated successfully. All prior sessions have been signed out."
+    )

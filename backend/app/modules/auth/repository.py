@@ -4,7 +4,7 @@ from datetime import datetime
 from sqlalchemy import and_, exists, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
-from app.modules.auth.models import AuthSession, User
+from app.modules.auth.models import AuthSession, PasswordResetToken, User
 
 
 def count_users(db: Session) -> int:
@@ -214,5 +214,120 @@ def revoke_all_user_sessions(
             revoked_reason=reason,
             last_used_at_utc=revoked_at_utc,
         )
+    )
+    return int(result.rowcount or 0)  # type: ignore[attr-defined]
+
+
+def create_password_reset_token(db: Session, token_row: PasswordResetToken) -> PasswordResetToken:
+    db.add(token_row)
+    return token_row
+
+
+def get_reset_token_by_hash(db: Session, token_hash: str) -> PasswordResetToken | None:
+    return db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash))
+
+
+def supersede_active_reset_tokens(
+    db: Session,
+    user_id: uuid.UUID,
+    *,
+    revoked_at_utc: datetime,
+) -> int:
+    result = db.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.user_id == user_id,
+            PasswordResetToken.used_at_utc.is_(None),
+            PasswordResetToken.revoked_at_utc.is_(None),
+        )
+        .values(
+            revoked_at_utc=revoked_at_utc,
+            revoked_reason="superseded",
+        )
+        .execution_options(synchronize_session=False)
+    )
+    return int(result.rowcount or 0)  # type: ignore[attr-defined]
+
+
+def count_recent_reset_tokens_for_user(
+    db: Session,
+    user_id: uuid.UUID,
+    *,
+    since_utc: datetime,
+) -> int:
+    count = db.scalar(
+        select(func.count())
+        .select_from(PasswordResetToken)
+        .where(
+            PasswordResetToken.user_id == user_id,
+            PasswordResetToken.created_at_utc >= since_utc,
+        )
+    )
+    return int(count or 0)
+
+
+def revoke_reset_token_by_id(
+    db: Session,
+    token_id: uuid.UUID,
+    *,
+    revoked_at_utc: datetime,
+    reason: str,
+) -> bool:
+    result = db.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.id == token_id,
+            PasswordResetToken.used_at_utc.is_(None),
+            PasswordResetToken.revoked_at_utc.is_(None),
+        )
+        .values(
+            revoked_at_utc=revoked_at_utc,
+            revoked_reason=reason,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    return int(result.rowcount or 0) == 1  # type: ignore[attr-defined]
+
+
+def claim_reset_token_for_use(
+    db: Session,
+    *,
+    token_hash: str,
+    used_at_utc: datetime,
+) -> bool:
+    """Atomically claim a valid, unused, unrevoked, unexpired reset token."""
+    result = db.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.token_hash == token_hash,
+            PasswordResetToken.used_at_utc.is_(None),
+            PasswordResetToken.revoked_at_utc.is_(None),
+            PasswordResetToken.expires_at_utc > used_at_utc,
+        )
+        .values(used_at_utc=used_at_utc)
+        .execution_options(synchronize_session=False)
+    )
+    return int(result.rowcount or 0) == 1  # type: ignore[attr-defined]
+
+
+def revoke_all_user_reset_tokens(
+    db: Session,
+    user_id: uuid.UUID,
+    *,
+    revoked_at_utc: datetime,
+    reason: str,
+) -> int:
+    result = db.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.user_id == user_id,
+            PasswordResetToken.used_at_utc.is_(None),
+            PasswordResetToken.revoked_at_utc.is_(None),
+        )
+        .values(
+            revoked_at_utc=revoked_at_utc,
+            revoked_reason=reason,
+        )
+        .execution_options(synchronize_session=False)
     )
     return int(result.rowcount or 0)  # type: ignore[attr-defined]

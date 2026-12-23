@@ -6,12 +6,18 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.core.database import get_db
 from app.core.deps import get_app_settings, get_current_user, require_csrf_header
+from app.core.email import EmailProvider
 from app.core.errors import AppError
 from app.modules.auth import service
 from app.modules.auth.models import User
 from app.modules.auth.schemas import (
     AuthTokenResponse,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
     LoginRequest,
+    RecoveryStatusResponse,
+    ResetPasswordRequest,
+    ResetPasswordResponse,
     SetupRequest,
     SetupStatusResponse,
     UserPublic,
@@ -150,3 +156,53 @@ def logout(
 def me(current_user: Annotated[User, Depends(get_current_user)]) -> UserPublic:
     """Return currently authenticated user profile."""
     return service.to_user_public(current_user)
+
+
+@router.get("/auth/recovery-status", response_model=RecoveryStatusResponse)
+def recovery_status(
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> RecoveryStatusResponse:
+    """Report whether optional email password recovery is enabled (zero user data)."""
+    return RecoveryStatusResponse(email_recovery_enabled=settings.email_recovery_enabled)
+
+
+@router.post(
+    "/auth/forgot-password",
+    response_model=ForgotPasswordResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    response: Response,
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> ForgotPasswordResponse:
+    """Request an optional password reset email (503 when disabled, uniform 202 when enabled)."""
+    response.headers["Referrer-Policy"] = "no-referrer"
+    user_agent, ip_address = _client_meta(request)
+    email_provider: EmailProvider | None = getattr(request.app.state, "email_provider", None)
+    rate_limiter: service.SlidingWindowRateLimiter = request.app.state.reset_ip_rate_limiter
+    return service.request_password_reset(
+        db,
+        payload,
+        settings,
+        email_provider,
+        rate_limiter,
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+
+
+@router.post("/auth/reset-password", response_model=ResetPasswordResponse)
+def reset_password(
+    payload: ResetPasswordRequest,
+    response: Response,
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> ResetPasswordResponse:
+    """Consume a single-use reset token, update password, and revoke all active sessions."""
+    response.headers["Referrer-Policy"] = "no-referrer"
+    result = service.confirm_password_reset(db, payload)
+    _clear_refresh_cookie(response, settings)
+    return result

@@ -14,12 +14,12 @@ dependencies = [
     "argon2-cffi>=25.1.0,<26.0.0",
     "PyJWT>=2.15.0,<3.0.0",
     "tzdata>=2025.1",
+    "httpx>=0.29.0,<0.30.0",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=9.2.0,<10.0.0",
-    "httpx>=0.29.0,<0.30.0",
     "ruff>=0.17.0,<0.18.0",
     "mypy>=2.5.0,<3.0.0",
 ]

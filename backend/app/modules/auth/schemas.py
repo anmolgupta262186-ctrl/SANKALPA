@@ -71,3 +71,30 @@ class AuthTokenResponse(BaseModel):
     token_type: str = "bearer"
     expires_in: int
     user: UserPublic
+
+
+class RecoveryStatusResponse(BaseModel):
+    """Global non-sensitive status indicating whether optional email recovery is enabled."""
+
+    email_recovery_enabled: bool
+
+
+class ForgotPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+
+
+class ForgotPasswordResponse(BaseModel):
+    message: str
+
+
+class ResetPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(..., min_length=16, max_length=256)
+    new_password: str = Field(..., min_length=10, max_length=128)
+
+
+class ResetPasswordResponse(BaseModel):
+    message: str
