@@ -416,6 +416,7 @@ def test_no_http_recovery_endpoint_or_new_migration_introduced(
         "0002a_password_reset_tokens.py",
         "0002b_configurable_platform_core.py",
         "0003_scoring_v2_and_reflections.py",
+        "0004_gamification_events.py",
     ]
 
 

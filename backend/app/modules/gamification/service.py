@@ -269,14 +269,30 @@ def on_valid_score_persisted(
     _evaluate_catalog_unlocks(db, user_id, record_date)
 
 
+def _has_reflection_content(row: Any) -> bool:
+    """Return True only when a reflection contains real user input (blocks empty-save XP)."""
+    if row.mood_rating is not None or row.energy_rating is not None:
+        return True
+    if bool(row.honesty_check_completed):
+        return True
+    for attr in ("wins_text", "friction_text", "next_focus_text", "freeform_markdown"):
+        val = getattr(row, attr, None)
+        if isinstance(val, str) and val.strip():
+            return True
+    return False
+
+
 def on_reflection_saved(
     db: Session,
     user_id: uuid.UUID,
     period_type: str,
     period_key: str,
+    reflection: Any | None = None,
 ) -> None:
     """Transactional hook called after a core reflection upsert (caller owns tx)."""
     if not repository.get_gamification_enabled(db, user_id):
+        return
+    if reflection is not None and not _has_reflection_content(reflection):
         return
     _tz, _ws, today = get_user_calendar_context(db, user_id)
     ev_date = _parse_period_date(period_type, period_key, today)
@@ -355,6 +371,8 @@ def sync_rewards(db: Session, user_id: uuid.UUID) -> GamificationSyncResponse:
                     granted.append(ev_p)
 
         for r in repository.list_reflections(db, user_id):
+            if not _has_reflection_content(r):
+                continue
             ev_date = _parse_period_date(r.period_type, r.period_key, today)
             if r.period_type == "daily":
                 code, xp, title = (

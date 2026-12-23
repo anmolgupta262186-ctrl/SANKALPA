@@ -1,4 +1,4 @@
-"""Create gamification_events table, gamification_enabled setting, analytics_trend widget, and index.
+"""Create gamification_events, gamification_enabled setting, analytics_trend widget, and index.
 
 Revision ID: 0004_gamification_events
 Revises: 0003_scoring_v2_and_reflections

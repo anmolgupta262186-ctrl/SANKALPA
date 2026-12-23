@@ -22,7 +22,7 @@ import type {
   GamificationProfileRead,
 } from '../../lib/platformTypes';
 import { AnalyticsBreakdownTab } from './AnalyticsBreakdownTab';
-import { AnalyticsCompareTab } from './AnalyticsCompareTab';
+import { AnalyticsCompareTab, type CustomCompareDates } from './AnalyticsCompareTab';
 import { AnalyticsCorrelationsTab } from './AnalyticsCorrelationsTab';
 import { AnalyticsOverviewTab } from './AnalyticsOverviewTab';
 import { AnalyticsTrendsTab } from './AnalyticsTrendsTab';
@@ -69,6 +69,12 @@ export function AnalyticsPage() {
   const [granularity, setGranularity] = useState<AnalyticsGranularity>('daily');
   const [scopeValue, setScopeValue] = useState('overall');
   const [comparePreset, setComparePreset] = useState('wow');
+  const [customCompare, setCustomCompare] = useState<CustomCompareDates>(() => ({
+    periodAFrom: shiftIsoDate(todayIso, -13),
+    periodATo: shiftIsoDate(todayIso, -7),
+    periodBFrom: shiftIsoDate(todayIso, -6),
+    periodBTo: todayIso,
+  }));
   const [seriesX, setSeriesX] = useState('');
   const [seriesY, setSeriesY] = useState('overall:daily_score');
   const [historyFilter, setHistoryFilter] = useState<GamificationEventType | 'all'>('all');
@@ -139,10 +145,20 @@ export function AnalyticsPage() {
         );
       } else if (tab === 'compare') {
         setComparison(
-          await apiClient.getAnalyticsCompare({
-            preset: comparePreset,
-            includeArchived,
-          }),
+          await apiClient.getAnalyticsCompare(
+            comparePreset === 'custom'
+              ? {
+                  periodAFrom: customCompare.periodAFrom,
+                  periodATo: customCompare.periodATo,
+                  periodBFrom: customCompare.periodBFrom,
+                  periodBTo: customCompare.periodBTo,
+                  includeArchived,
+                }
+              : {
+                  preset: comparePreset,
+                  includeArchived,
+                },
+          ),
         );
       } else if (tab === 'correlations') {
         const res = await apiClient.getAnalyticsCorrelations({
@@ -179,6 +195,7 @@ export function AnalyticsPage() {
     granularity,
     scopeValue,
     comparePreset,
+    customCompare,
     seriesX,
     seriesY,
     historyFilter,
@@ -217,10 +234,20 @@ export function AnalyticsPage() {
           });
           if (active) setBreakdown(res);
         } else if (tab === 'compare') {
-          const res = await apiClient.getAnalyticsCompare({
-            preset: comparePreset,
-            includeArchived,
-          });
+          const res = await apiClient.getAnalyticsCompare(
+            comparePreset === 'custom'
+              ? {
+                  periodAFrom: customCompare.periodAFrom,
+                  periodATo: customCompare.periodATo,
+                  periodBFrom: customCompare.periodBFrom,
+                  periodBTo: customCompare.periodBTo,
+                  includeArchived,
+                }
+              : {
+                  preset: comparePreset,
+                  includeArchived,
+                },
+          );
           if (active) setComparison(res);
         } else if (tab === 'correlations') {
           const res = await apiClient.getAnalyticsCorrelations({
@@ -265,6 +292,7 @@ export function AnalyticsPage() {
     granularity,
     scopeValue,
     comparePreset,
+    customCompare,
     seriesX,
     seriesY,
     historyFilter,
@@ -435,7 +463,9 @@ export function AnalyticsPage() {
             <AnalyticsCompareTab
               data={comparison}
               preset={comparePreset}
+              customDates={customCompare}
               onPresetChange={setComparePreset}
+              onCustomDatesChange={setCustomCompare}
             />
           )}
           {tab === 'correlations' && (
