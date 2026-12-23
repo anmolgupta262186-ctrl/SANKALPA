@@ -1,3 +1,5 @@
+import uuid
+from dataclasses import dataclass
 from typing import Annotated
 
 import jwt
@@ -18,6 +20,15 @@ CSRF_HEADER_VALUE = "sankalpa-web"
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 
+@dataclass(frozen=True)
+class AuthenticatedSession:
+    """Authenticated user paired with the access token's session and family IDs."""
+
+    user: User
+    session_id: uuid.UUID
+    family_id: uuid.UUID
+
+
 def get_app_settings(request: Request) -> Settings:
     settings: Settings = request.app.state.settings
     return settings
@@ -33,12 +44,12 @@ def require_csrf_header(request: Request) -> None:
         )
 
 
-def get_current_user(
+def get_current_auth(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_app_settings)],
-) -> User:
-    """Authenticate request via Bearer access JWT and return active User."""
+) -> AuthenticatedSession:
+    """Authenticate request via Bearer access JWT and return active user + session metadata."""
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise AppError(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -56,22 +67,34 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
-    user = auth_service.resolve_active_user_for_session(
+    resolved = auth_service.resolve_active_session_and_user(
         db,
         user_id=claims.user_id,
         session_id=claims.session_id,
     )
-    if user is None:
+    if resolved is None:
         raise AppError(
             status_code=status.HTTP_401_UNAUTHORIZED,
             code="INVALID_ACCESS_TOKEN",
             message="Access token session is invalid, expired, or revoked.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    session_row, user = resolved
     if not user.is_active:
         raise AppError(
             status_code=status.HTTP_403_FORBIDDEN,
             code="ACCOUNT_INACTIVE",
             message="Account is disabled.",
         )
-    return user
+    return AuthenticatedSession(
+        user=user,
+        session_id=session_row.id,
+        family_id=session_row.family_id,
+    )
+
+
+def get_current_user(
+    auth: Annotated[AuthenticatedSession, Depends(get_current_auth)],
+) -> User:
+    """Authenticate request via Bearer access JWT and return active User."""
+    return auth.user

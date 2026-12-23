@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
@@ -5,19 +6,30 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.database import get_db
-from app.core.deps import get_app_settings, get_current_user, require_csrf_header
+from app.core.deps import (
+    AuthenticatedSession,
+    get_app_settings,
+    get_current_auth,
+    get_current_user,
+    require_csrf_header,
+)
 from app.core.email import EmailProvider
 from app.core.errors import AppError
 from app.modules.auth import service
 from app.modules.auth.models import User
 from app.modules.auth.schemas import (
     AuthTokenResponse,
+    ChangePasswordRequest,
+    ChangePasswordResponse,
+    DeleteAccountRequest,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     LoginRequest,
     RecoveryStatusResponse,
     ResetPasswordRequest,
     ResetPasswordResponse,
+    RevokeOtherSessionsResponse,
+    SessionPublic,
     SetupRequest,
     SetupStatusResponse,
     UserPublic,
@@ -206,3 +218,108 @@ def reset_password(
     result = service.confirm_password_reset(db, payload)
     _clear_refresh_cookie(response, settings)
     return result
+
+
+@router.post(
+    "/auth/change-password",
+    response_model=ChangePasswordResponse,
+    dependencies=[Depends(require_csrf_header)],
+)
+def change_password(
+    payload: ChangePasswordRequest,
+    request: Request,
+    response: Response,
+    auth: Annotated[AuthenticatedSession, Depends(get_current_auth)],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> ChangePasswordResponse:
+    """Update password, revoke other sessions & reset tokens, and rotate current session."""
+    user_agent, ip_address = _client_meta(request)
+    result, new_raw_refresh = service.change_password(
+        db,
+        auth.user,
+        current_family_id=auth.family_id,
+        payload=payload,
+        settings=settings,
+        user_agent=user_agent,
+        ip_address=ip_address,
+    )
+    _set_refresh_cookie(response, new_raw_refresh, settings)
+    return result
+
+
+@router.get("/auth/sessions", response_model=list[SessionPublic])
+def list_sessions(
+    auth: Annotated[AuthenticatedSession, Depends(get_current_auth)],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[SessionPublic]:
+    """List active sessions for the authenticated user (never exposes token_hash)."""
+    return service.list_active_sessions(
+        db,
+        auth.user.id,
+        current_session_id=auth.session_id,
+        current_family_id=auth.family_id,
+    )
+
+
+@router.post(
+    "/auth/sessions/revoke-others",
+    response_model=RevokeOtherSessionsResponse,
+    dependencies=[Depends(require_csrf_header)],
+)
+def revoke_other_sessions(
+    auth: Annotated[AuthenticatedSession, Depends(get_current_auth)],
+    db: Annotated[Session, Depends(get_db)],
+) -> RevokeOtherSessionsResponse:
+    """Revoke all active sessions except the current session family."""
+    count = service.revoke_other_sessions(
+        db,
+        auth.user.id,
+        current_family_id=auth.family_id,
+    )
+    return RevokeOtherSessionsResponse(revoked_count=count)
+
+
+@router.delete(
+    "/auth/sessions/{session_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_csrf_header)],
+)
+def revoke_session(
+    session_id: uuid.UUID,
+    response: Response,
+    auth: Annotated[AuthenticatedSession, Depends(get_current_auth)],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> Response:
+    """Revoke a single active session owned by the authenticated user."""
+    was_current = service.revoke_single_session(
+        db,
+        auth.user.id,
+        target_session_id=session_id,
+        current_session_id=auth.session_id,
+        current_family_id=auth.family_id,
+    )
+    if was_current:
+        _clear_refresh_cookie(response, settings)
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response
+
+
+@router.delete(
+    "/account",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_csrf_header)],
+)
+def delete_account(
+    payload: DeleteAccountRequest,
+    response: Response,
+    auth: Annotated[AuthenticatedSession, Depends(get_current_auth)],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> Response:
+    """Permanently delete the authenticated user account and all owned data."""
+    service.delete_account(db, auth.user, payload, settings)
+    _clear_refresh_cookie(response, settings)
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response

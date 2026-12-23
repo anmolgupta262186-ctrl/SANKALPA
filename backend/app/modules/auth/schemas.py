@@ -98,3 +98,38 @@ class ResetPasswordRequest(BaseModel):
 
 class ResetPasswordResponse(BaseModel):
     message: str
+
+
+class ChangePasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=10, max_length=128)
+
+
+class ChangePasswordResponse(AuthTokenResponse):
+    revoked_other_sessions: int
+
+
+class SessionPublic(BaseModel):
+    """Active session DTO — explicitly excludes token_hash."""
+
+    id: uuid.UUID
+    is_current: bool
+    user_agent: str | None
+    ip_address: str | None
+    created_at_utc: datetime
+    last_used_at_utc: datetime
+    expires_at_utc: datetime
+
+
+class RevokeOtherSessionsResponse(BaseModel):
+    revoked_count: int
+
+
+class DeleteAccountRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(..., min_length=1, max_length=128)
+    confirm_email: str = Field(..., min_length=1, max_length=255)
+    confirm_phrase: str = Field(..., min_length=1, max_length=64)

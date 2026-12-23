@@ -1,5 +1,6 @@
 import logging
 import secrets
+import sqlite3
 import threading
 import time
 import uuid
@@ -12,6 +13,7 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.database import ensure_sqlite_permissions, resolve_sqlite_file_path
 from app.core.email import EmailDeliveryError, EmailMessage, EmailProvider
 from app.core.errors import AppError
 from app.core.security import (
@@ -28,11 +30,15 @@ from app.modules.auth import repository
 from app.modules.auth.models import AuthSession, PasswordResetToken, User
 from app.modules.auth.schemas import (
     AuthTokenResponse,
+    ChangePasswordRequest,
+    ChangePasswordResponse,
+    DeleteAccountRequest,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     LoginRequest,
     ResetPasswordRequest,
     ResetPasswordResponse,
+    SessionPublic,
     SetupRequest,
     UserPublic,
 )
@@ -129,6 +135,21 @@ def is_initialized(db: Session) -> bool:
     return repository.count_users(db) > 0
 
 
+def resolve_active_session_and_user(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    session_id: uuid.UUID,
+) -> tuple[AuthSession, User] | None:
+    """Resolve (session, user) only if session (or rotated family) is still active."""
+    return repository.get_active_session_and_user(
+        db,
+        user_id=user_id,
+        session_id=session_id,
+        now_utc=utc_now(),
+    )
+
+
 def resolve_active_user_for_session(
     db: Session,
     *,
@@ -136,11 +157,10 @@ def resolve_active_user_for_session(
     session_id: uuid.UUID,
 ) -> User | None:
     """Resolve user only if the access token's session (or rotated family) is still active."""
-    result = repository.get_active_session_and_user(
+    result = resolve_active_session_and_user(
         db,
         user_id=user_id,
         session_id=session_id,
-        now_utc=utc_now(),
     )
     if result is None:
         return None
@@ -552,3 +572,201 @@ def confirm_password_reset(
     return ResetPasswordResponse(
         message="Password updated successfully. All prior sessions have been signed out."
     )
+
+
+ACCOUNT_DELETE_PHRASE = "DELETE MY ACCOUNT"
+
+
+def change_password(
+    db: Session,
+    user: User,
+    *,
+    current_family_id: uuid.UUID,
+    payload: ChangePasswordRequest,
+    settings: Settings,
+    user_agent: str | None,
+    ip_address: str | None,
+) -> tuple[ChangePasswordResponse, str]:
+    """Verify current password, update Argon2id hash, revoke other sessions & rotate current."""
+    if not verify_password(user.password_hash, payload.current_password):
+        raise AppError(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            code="INVALID_CURRENT_PASSWORD",
+            message="Current password is incorrect.",
+        )
+    if payload.new_password == payload.current_password:
+        raise AppError(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="SAME_PASSWORD",
+            message="New password must be different from your current password.",
+        )
+
+    now = utc_now()
+    user.password_hash = hash_password(payload.new_password)
+    user.updated_at_utc = now
+
+    revoked_others = repository.revoke_other_user_sessions(
+        db,
+        user.id,
+        exclude_family_id=current_family_id,
+        revoked_at_utc=now,
+        reason="password_changed",
+    )
+    repository.revoke_all_user_reset_tokens(
+        db,
+        user.id,
+        revoked_at_utc=now,
+        reason="password_changed",
+    )
+
+    # Issue fresh session in a NEW family_id so prior access tokens are immediately rejected.
+    token_response, new_session, new_raw_refresh = _issue_session_tokens(
+        db,
+        user,
+        settings,
+        user_agent=user_agent,
+        ip_address=ip_address,
+        family_id=uuid.uuid4(),
+    )
+    repository.revoke_family_sessions_as_rotated(
+        db,
+        user.id,
+        current_family_id,
+        revoked_at_utc=now,
+        replaced_by_session_id=new_session.id,
+    )
+    db.commit()
+
+    return (
+        ChangePasswordResponse(
+            access_token=token_response.access_token,
+            token_type=token_response.token_type,
+            expires_in=token_response.expires_in,
+            user=token_response.user,
+            revoked_other_sessions=revoked_others,
+        ),
+        new_raw_refresh,
+    )
+
+
+def list_active_sessions(
+    db: Session,
+    user_id: uuid.UUID,
+    *,
+    current_session_id: uuid.UUID,
+    current_family_id: uuid.UUID,
+) -> list[SessionPublic]:
+    """List active sessions scoped to user_id without exposing token hashes."""
+    rows = repository.list_active_user_sessions(db, user_id, now_utc=utc_now())
+    return [
+        SessionPublic(
+            id=row.id,
+            is_current=(row.id == current_session_id or row.family_id == current_family_id),
+            user_agent=row.user_agent,
+            ip_address=row.ip_address,
+            created_at_utc=row.created_at_utc,
+            last_used_at_utc=row.last_used_at_utc,
+            expires_at_utc=row.expires_at_utc,
+        )
+        for row in rows
+    ]
+
+
+def revoke_single_session(
+    db: Session,
+    user_id: uuid.UUID,
+    *,
+    target_session_id: uuid.UUID,
+    current_session_id: uuid.UUID,
+    current_family_id: uuid.UUID,
+) -> bool:
+    """Revoke one active session owned by user_id. Returns True if it was the current family."""
+    now = utc_now()
+    row = repository.get_active_user_session_by_id(
+        db,
+        user_id,
+        target_session_id,
+        now_utc=now,
+    )
+    if row is None:
+        raise AppError(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code="SESSION_NOT_FOUND",
+            message="Active session not found.",
+        )
+    is_current = row.id == current_session_id or row.family_id == current_family_id
+    repository.revoke_session(db, row, revoked_at_utc=now, reason="logout")
+    db.commit()
+    return is_current
+
+
+def revoke_other_sessions(
+    db: Session,
+    user_id: uuid.UUID,
+    *,
+    current_family_id: uuid.UUID,
+) -> int:
+    """Revoke all active sessions for user_id outside current_family_id."""
+    revoked_count = repository.revoke_other_user_sessions(
+        db,
+        user_id,
+        exclude_family_id=current_family_id,
+        revoked_at_utc=utc_now(),
+        reason="logout",
+    )
+    db.commit()
+    return revoked_count
+
+
+def _compact_sqlite_after_delete(settings: Settings) -> None:
+    """Best-effort WAL checkpoint + VACUUM after account deletion (never rolls back delete)."""
+    db_path = resolve_sqlite_file_path(settings.database_url)
+    if db_path is None or not db_path.is_file():
+        return
+    try:
+        conn = sqlite3.connect(str(db_path), timeout=5.0, isolation_level=None)
+        try:
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+            conn.execute("VACUUM;")
+        finally:
+            conn.close()
+        ensure_sqlite_permissions(settings.database_url)
+    except sqlite3.Error as exc:
+        logger.warning(
+            "Post-deletion SQLite checkpoint/VACUUM skipped reason=%s",
+            exc.__class__.__name__,
+        )
+
+
+def delete_account(
+    db: Session,
+    user: User,
+    payload: DeleteAccountRequest,
+    settings: Settings,
+) -> None:
+    """Verify email, phrase, and Argon2id password, hard-delete user, and compact SQLite."""
+    if (
+        payload.confirm_email.strip().lower() != user.email.lower()
+        or payload.confirm_phrase != ACCOUNT_DELETE_PHRASE
+    ):
+        raise AppError(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="ACCOUNT_DELETE_CONFIRMATION_MISMATCH",
+            message=(
+                f"Confirmation email must match your account email and confirmation phrase "
+                f"must be exactly '{ACCOUNT_DELETE_PHRASE}'."
+            ),
+        )
+    if not verify_password(user.password_hash, payload.current_password):
+        raise AppError(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            code="INVALID_CURRENT_PASSWORD",
+            message="Current password is incorrect.",
+        )
+
+    user_id = user.id
+    repository.delete_user(db, user)
+    db.commit()
+    logger.info("Account hard-deleted user_id=%s", user_id)
+
+    _compact_sqlite_after_delete(settings)

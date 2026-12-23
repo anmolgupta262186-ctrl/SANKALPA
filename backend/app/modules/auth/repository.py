@@ -218,6 +218,105 @@ def revoke_all_user_sessions(
     return int(result.rowcount or 0)  # type: ignore[attr-defined]
 
 
+def list_active_user_sessions(
+    db: Session,
+    user_id: uuid.UUID,
+    *,
+    now_utc: datetime,
+) -> list[AuthSession]:
+    """Return unrevoked, unexpired sessions for user_id ordered by most recent activity."""
+    return list(
+        db.scalars(
+            select(AuthSession)
+            .where(
+                AuthSession.user_id == user_id,
+                AuthSession.revoked_at_utc.is_(None),
+                AuthSession.expires_at_utc > now_utc,
+            )
+            .order_by(AuthSession.last_used_at_utc.desc(), AuthSession.created_at_utc.desc())
+        )
+    )
+
+
+def get_active_user_session_by_id(
+    db: Session,
+    user_id: uuid.UUID,
+    session_id: uuid.UUID,
+    *,
+    now_utc: datetime,
+) -> AuthSession | None:
+    return db.scalar(
+        select(AuthSession).where(
+            AuthSession.id == session_id,
+            AuthSession.user_id == user_id,
+            AuthSession.revoked_at_utc.is_(None),
+            AuthSession.expires_at_utc > now_utc,
+        )
+    )
+
+
+def revoke_other_user_sessions(
+    db: Session,
+    user_id: uuid.UUID,
+    *,
+    exclude_family_id: uuid.UUID,
+    revoked_at_utc: datetime,
+    reason: str,
+) -> int:
+    """Revoke all active sessions for user_id outside exclude_family_id."""
+    result = db.execute(
+        update(AuthSession)
+        .where(
+            AuthSession.user_id == user_id,
+            AuthSession.family_id != exclude_family_id,
+            AuthSession.revoked_at_utc.is_(None),
+        )
+        .values(
+            revoked_at_utc=revoked_at_utc,
+            revoked_reason=reason,
+            last_used_at_utc=revoked_at_utc,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    return int(result.rowcount or 0)  # type: ignore[attr-defined]
+
+
+def revoke_family_sessions_as_rotated(
+    db: Session,
+    user_id: uuid.UUID,
+    family_id: uuid.UUID,
+    *,
+    revoked_at_utc: datetime,
+    replaced_by_session_id: uuid.UUID,
+) -> int:
+    """Mark active sessions in an old family as rotated pointing to a new family session.
+
+    Because the new session uses a fresh family_id, old access tokens in the previous
+    family immediately lose access while keeping audit lineage intact.
+    """
+    result = db.execute(
+        update(AuthSession)
+        .where(
+            AuthSession.user_id == user_id,
+            AuthSession.family_id == family_id,
+            AuthSession.revoked_at_utc.is_(None),
+        )
+        .values(
+            revoked_at_utc=revoked_at_utc,
+            revoked_reason="rotated",
+            replaced_by_session_id=replaced_by_session_id,
+            last_used_at_utc=revoked_at_utc,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    return int(result.rowcount or 0)  # type: ignore[attr-defined]
+
+
+def delete_user(db: Session, user: User) -> None:
+    """Delete user row (ON DELETE CASCADE removes all owned tenant records)."""
+    db.delete(user)
+
+
 def create_password_reset_token(db: Session, token_row: PasswordResetToken) -> PasswordResetToken:
     db.add(token_row)
     return token_row
