@@ -138,15 +138,18 @@ describe('SettingsPage', () => {
     const limitInput = screen.getByLabelText('Limit (m)');
     await user.clear(limitInput);
     await user.type(limitInput, '200');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     expect(
       await screen.findByText(/hard cap must be greater than daily limit/i),
     ).toBeInTheDocument();
 
-    // Restore valid limit and verify 409 conflict banner
+    // Restore valid limit (change display name slightly so form stays dirty) and verify 409 conflict
     await user.clear(limitInput);
     await user.type(limitInput, '60');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const nameInput = screen.getByLabelText('Display name');
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Owner Updated');
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     expect(await screen.findByText('Version conflict detected')).toBeInTheDocument();
     expect(screen.getByText('Request ID: req_conflict_409')).toBeInTheDocument();
   });
