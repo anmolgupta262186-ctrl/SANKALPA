@@ -1,20 +1,24 @@
+import uuid
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi.routing import APIRoute
+from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from alembic import command
 from app.cli.recover_account import build_parser, main
 from app.core.config import Settings
+from app.core.database import build_engine, build_session_factory
+from app.core.security import hash_password, hash_refresh_token, verify_password
 from app.core.timezones import utc_now
 from app.models.daily_record import DailyRecord
 from app.modules.auth import repository as auth_repository
-from app.modules.auth.models import AuthSession, User
+from app.modules.auth.models import AuthSession, PasswordResetToken, User
 from app.modules.settings.models import UserSettings
 
 CSRF_HEADERS = {"X-Requested-With": "sankalpa-web"}
@@ -375,19 +379,33 @@ def test_recover_account_rolls_back_transaction_when_session_revocation_fails(
 def test_no_http_recovery_endpoint_or_new_migration_introduced(
     migrated_client: TestClient,
 ) -> None:
-    api_paths = [
-        route.path
-        for route in migrated_client.app.routes  # type: ignore[attr-defined]
-        if isinstance(route, APIRoute)
-    ]
-    for forbidden in ("recover", "reset", "forgot"):
-        assert not any(forbidden in path.lower() for path in api_paths)
+    openapi_paths = set(migrated_client.app.openapi()["paths"].keys())  # type: ignore[attr-defined]
+    assert "/api/v1/auth/recover" not in openapi_paths
 
     resp = migrated_client.post(
         "/api/v1/auth/recover",
         json={"email": "owner@example.com", "password": NEW_PASSWORD},
     )
     assert resp.status_code == 404
+
+    # Verify M2 ARD-13 optional email recovery endpoints coexist and default to disabled.
+    for path in (
+        "/api/v1/auth/recovery-status",
+        "/api/v1/auth/forgot-password",
+        "/api/v1/auth/reset-password",
+    ):
+        assert path in openapi_paths
+
+    status_resp = migrated_client.get("/api/v1/auth/recovery-status")
+    assert status_resp.status_code == 200
+    assert status_resp.json() == {"email_recovery_enabled": False}
+
+    forgot_resp = migrated_client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": "owner@example.com"},
+    )
+    assert forgot_resp.status_code == 503
+    assert forgot_resp.json()["error"]["code"] == "EMAIL_RECOVERY_UNAVAILABLE"
 
     versions_dir = Path(__file__).resolve().parent.parent / "alembic" / "versions"
     migration_files = sorted(
@@ -398,3 +416,124 @@ def test_no_http_recovery_endpoint_or_new_migration_introduced(
         "0002a_password_reset_tokens.py",
         "0002b_configurable_platform_core.py",
     ]
+
+
+def test_recover_account_revokes_active_password_reset_tokens(
+    migrated_client: TestClient,
+    test_settings: Settings,
+) -> None:
+    _setup_owner(migrated_client)
+    sf: sessionmaker[Session] = migrated_client.app.state.session_factory  # type: ignore[attr-defined]
+    raw_reset_token = "active-pre-recovery-reset-token-0123456789abcdef"
+    now = utc_now()
+
+    with sf() as db:
+        user = db.scalar(select(User))
+        assert user is not None
+        token_row = PasswordResetToken(
+            id=uuid.uuid4(),
+            user_id=user.id,
+            token_hash=hash_refresh_token(raw_reset_token),
+            created_at_utc=now,
+            expires_at_utc=now + timedelta(minutes=30),
+        )
+        db.add(token_row)
+        db.commit()
+        token_id = token_row.id
+
+    exit_code = main(
+        ["--email", "owner@example.com"],
+        settings=test_settings,
+        prompt_fn=_prompt_sequence(NEW_PASSWORD, NEW_PASSWORD),
+    )
+    assert exit_code == 0
+
+    with sf() as db:
+        updated_token = db.scalar(
+            select(PasswordResetToken).where(PasswordResetToken.id == token_id)
+        )
+        assert updated_token is not None
+        assert updated_token.revoked_at_utc is not None
+        assert updated_token.revoked_reason == "password_changed"
+
+    reset_resp = migrated_client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": raw_reset_token, "new_password": "AttackerOverride!9999"},
+    )
+    assert reset_resp.status_code == 400
+    assert reset_resp.json()["error"]["code"] == "INVALID_OR_EXPIRED_RESET_TOKEN"
+
+
+def test_recover_account_works_on_m1_0001_only_schema(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "m1_only" / "sankalpa.db"
+    db_url = f"sqlite:///{db_path}"
+    backend_dir = Path(__file__).resolve().parent.parent
+    cfg = Config(str(backend_dir / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend_dir / "alembic"))
+    cfg.attributes["database_url"] = db_url
+    cfg.attributes["skip_logging_config"] = True
+    command.upgrade(cfg, "0001_initial_core_tables")
+
+    engine = build_engine(db_url)
+    sf = build_session_factory(engine)
+    now = utc_now()
+    user_id = uuid.uuid4()
+    session_id = uuid.uuid4()
+    try:
+        with sf() as db:
+            db.add(
+                User(
+                    id=user_id,
+                    email="m1only@example.com",
+                    display_name="M1 Owner",
+                    password_hash=hash_password(OLD_PASSWORD),
+                    is_active=True,
+                    role="user",
+                    created_at_utc=now,
+                    updated_at_utc=now,
+                )
+            )
+            db.flush()
+            db.add(
+                AuthSession(
+                    id=session_id,
+                    user_id=user_id,
+                    family_id=uuid.uuid4(),
+                    token_hash=hash_refresh_token("m1-only-refresh-token-value"),
+                    created_at_utc=now,
+                    last_used_at_utc=now,
+                    expires_at_utc=now + timedelta(days=14),
+                )
+            )
+            db.commit()
+    finally:
+        engine.dispose()
+
+    settings = Settings(
+        app_env="test",
+        database_url=db_url,
+        jwt_secret_key="test-only-secret-key-with-at-least-32-chars-0123456789",
+        log_level="WARNING",
+    )
+    exit_code = main(
+        ["--email", "m1only@example.com"],
+        settings=settings,
+        prompt_fn=_prompt_sequence(NEW_PASSWORD, NEW_PASSWORD),
+    )
+    assert exit_code == 0
+
+    verify_engine = build_engine(db_url)
+    verify_sf = build_session_factory(verify_engine)
+    try:
+        with verify_sf() as db:
+            user = db.scalar(select(User).where(User.id == user_id))
+            assert user is not None
+            assert verify_password(user.password_hash, NEW_PASSWORD)
+            sess = db.scalar(select(AuthSession).where(AuthSession.id == session_id))
+            assert sess is not None
+            assert sess.revoked_at_utc is not None
+            assert sess.revoked_reason == "password_changed"
+    finally:
+        verify_engine.dispose()

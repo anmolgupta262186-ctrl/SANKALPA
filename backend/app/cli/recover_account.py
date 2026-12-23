@@ -21,6 +21,7 @@ import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from sqlalchemy import inspect
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -95,6 +96,14 @@ def recover_account_password(
             revoked_at_utc=now,
             reason="password_changed",
         )
+        bind = db.get_bind()
+        if inspect(bind).has_table("password_reset_tokens"):
+            auth_repository.revoke_all_user_reset_tokens(
+                db,
+                user.id,
+                revoked_at_utc=now,
+                reason="password_changed",
+            )
         db.commit()
     except Exception:
         db.rollback()
