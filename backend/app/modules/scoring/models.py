@@ -192,6 +192,7 @@ class TrackerScoreSnapshot(Base):
             name="data_status",
         ),
         Index("idx_tss_user_tracker", "user_id", "tracker_id", "daily_score_id"),
+        Index("idx_tss_user_daily_score", "user_id", "daily_score_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)

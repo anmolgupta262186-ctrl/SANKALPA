@@ -1081,6 +1081,10 @@ def create_entry(
     db.flush()
     summary_service.recompute_daily_summary(db, user_id, tracker_id, rec_date, commit=False)
     scoring_service.on_tracker_activity_changed(db, user_id, tracker_id, rec_date)
+    if tracker.visibility == "standard":
+        from app.modules.gamification import service as gamification_service
+
+        gamification_service.on_standard_entry_logged(db, user_id, rec_date)
     logger.info(
         "Tracker entry saved",
         extra=safe_tracker_log_context(

@@ -157,8 +157,27 @@ export function TrackerScoringConfigEditor({ tracker, onSaved }: TrackerScoringC
   const [preview, setPreview] = useState<ValidateScoringRuleResponse | null>(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
-  const [savedOk, setSavedOk] = useState(false);
+  const [savedVersion, setSavedVersion] = useState<number | null>(null);
+  const [syncedVersion, setSyncedVersion] = useState<number>(tracker.version);
   const [error, setError] = useState<{ message: string; requestId: string | null } | null>(null);
+
+  if (syncedVersion !== tracker.version) {
+    const nextRule = defaultRuleForTracker(tracker);
+    const nextCfg = tracker.scoring_config_json ?? initialConfigForRule(tracker, nextRule);
+    setSyncedVersion(tracker.version);
+    setEnabled(tracker.scoring_enabled);
+    setWeight(tracker.scoring_weight);
+    setRuleType(nextRule);
+    setCfg(nextCfg);
+    setRangeTiersText(JSON.stringify(nextCfg, null, 2));
+    setOutputQuality(Boolean(nextCfg.output_quality));
+  }
+
+  const savedOk = savedVersion !== null && savedVersion === tracker.version;
+
+  const setSavedOk = (ok: boolean) => {
+    if (!ok) setSavedVersion(null);
+  };
 
   const allowedRules =
     tracker.tracking_mode === 'yes_no'
@@ -266,7 +285,7 @@ export function TrackerScoringConfigEditor({ tracker, onSaved }: TrackerScoringC
         scoring_config_json: built,
         confirm_private_scoring: confirmPrivate,
       });
-      setSavedOk(true);
+      setSavedVersion(updated.version);
       onSaved(updated);
     } catch (err) {
       setError(extractErrorMessage(err));

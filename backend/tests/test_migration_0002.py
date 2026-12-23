@@ -146,12 +146,14 @@ def _make_tracker(
 def test_linear_alembic_revision_chain(tmp_path: Path) -> None:
     cfg = _make_alembic_config(f"sqlite:///{tmp_path / 'chain.db'}")
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0003_scoring_v2_and_reflections"]
+    assert script.get_heads() == ["0004_gamification_events"]
 
+    rev_4 = script.get_revision("0004_gamification_events")
     rev_3 = script.get_revision("0003_scoring_v2_and_reflections")
     rev_2b = script.get_revision("0002b_configurable_platform_core")
     rev_2a = script.get_revision("0002a_password_reset_tokens")
     rev_1 = script.get_revision("0001_initial_core_tables")
+    assert rev_4 is not None and rev_4.down_revision == "0003_scoring_v2_and_reflections"
     assert rev_3 is not None and rev_3.down_revision == "0002b_configurable_platform_core"
     assert rev_2b is not None and rev_2b.down_revision == "0002a_password_reset_tokens"
     assert rev_2a is not None and rev_2a.down_revision == "0001_initial_core_tables"

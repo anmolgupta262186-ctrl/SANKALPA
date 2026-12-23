@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.calendar.schemas import CalendarHeatmapDay, DayFlagsRead, DayMarkRead
+from app.modules.gamification.schemas import GamificationDashboardSummary
 from app.modules.reflections.schemas import ReflectionSummaryRead
 from app.modules.scoring.schemas import DailyScoreRead
 
@@ -18,6 +19,7 @@ WidgetType = Literal[
     "workspace_summary",
     "streak_xp",
     "daily_notes",
+    "analytics_trend",
 ]
 WidgetSize = Literal["sm", "md", "lg"]
 
@@ -120,6 +122,16 @@ class DashboardRecentNote(BaseModel):
     notes: str
 
 
+class DashboardTrendPoint(BaseModel):
+    record_date: date
+    total_score: str | None = None
+    coverage_pct: str | None = None
+    is_valid_day: bool = False
+    logged_count: int = 0
+    scheduled_count: int = 0
+    is_exempt: bool = False
+
+
 class DashboardTodayRead(BaseModel):
     today: date
     timezone: str
@@ -134,3 +146,5 @@ class DashboardTodayRead(BaseModel):
     recent_notes: list[DashboardRecentNote]
     today_score: DailyScoreRead | None = None
     today_reflection: ReflectionSummaryRead | None = None
+    gamification: GamificationDashboardSummary | None = None
+    analytics_trend_30d: list[DashboardTrendPoint] = Field(default_factory=list)

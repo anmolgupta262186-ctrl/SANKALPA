@@ -389,7 +389,7 @@ export function TrackerDetailPage() {
 
       {tab === 'scoring' && (
         <TrackerScoringConfigEditor
-          key={`${tracker.id}-${tracker.version}`}
+          key={tracker.id}
           tracker={tracker}
           onSaved={() => void loadAll()}
         />

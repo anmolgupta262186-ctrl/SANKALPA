@@ -11,9 +11,11 @@ interface ScoringTargetsSectionProps {
   formulaVersion: string;
   missingPolicy: MissingPolicy;
   minCoveragePct: string;
+  gamificationEnabled: boolean;
   targets: ScoringTargets;
   onPolicyChange: (policy: MissingPolicy) => void;
   onMinCoverageChange: (value: string) => void;
+  onGamificationEnabledChange: (enabled: boolean) => void;
   onTargetsChange: (next: ScoringTargets) => void;
 }
 
@@ -21,9 +23,11 @@ export function ScoringTargetsSection({
   formulaVersion,
   missingPolicy,
   minCoveragePct,
+  gamificationEnabled,
   targets,
   onPolicyChange,
   onMinCoverageChange,
+  onGamificationEnabledChange,
   onTargetsChange,
 }: ScoringTargetsSectionProps) {
   const [legacyOpen, setLegacyOpen] = useState(false);
@@ -66,6 +70,23 @@ export function ScoringTargetsSection({
           hint="0.00–100.00% (default 50.00% per ARD-05)"
         />
       </div>
+
+      <label className="bg-surface-elevated border-border-subtle flex max-w-2xl cursor-pointer items-center justify-between gap-4 rounded-[var(--radius-sm)] border px-4 py-3 text-xs">
+        <div>
+          <p className="text-text-primary font-medium">Enable XP, Levels & Achievements</p>
+          <p className="text-text-muted mt-0.5 text-[11px]">
+            Decoupled from Daily Performance Score. Turning this off pauses new rewards while
+            preserving your historical XP ledger.
+          </p>
+        </div>
+        <input
+          type="checkbox"
+          aria-label="Enable XP, Levels & Achievements"
+          checked={gamificationEnabled}
+          onChange={(e) => onGamificationEnabledChange(e.target.checked)}
+          className="accent-accent h-4 w-4 shrink-0"
+        />
+      </label>
 
       <div className="border-border-subtle overflow-hidden rounded-[var(--radius-sm)] border">
         <button

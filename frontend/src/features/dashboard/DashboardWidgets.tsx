@@ -1,8 +1,10 @@
+import { lazy, Suspense } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ArrowRight, Plus } from 'lucide-react';
+import { ArrowRight, Plus, ShieldCheck } from 'lucide-react';
 import { ScoreRing } from '../../components/ScoreRing';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { Skeleton } from '../../components/ui/Skeleton';
 import {
   resolveColorHex,
   type DashboardTodayRead,
@@ -10,6 +12,8 @@ import {
   type TrackerRead,
 } from '../../lib/platformTypes';
 import { HeatmapGrid } from '../calendar/HeatmapGrid';
+
+const DashboardTrendChart = lazy(() => import('./DashboardTrendChart'));
 
 export function getWidgetTitle(widget: DashboardWidgetRead, data: DashboardTodayRead): string {
   if (widget.title_override && widget.title_override.trim()) {
@@ -37,9 +41,11 @@ export function getWidgetTitle(widget: DashboardWidgetRead, data: DashboardToday
         ? data.workspace_snapshots[wid].name
         : 'Workspaces';
     case 'streak_xp':
-      return 'Consistency & Streak';
+      return 'Level, XP & Streak';
     case 'daily_notes':
       return 'Recent Calendar Notes';
+    case 'analytics_trend':
+      return widget.config_json.window === '7d' ? 'Score Trend (7d)' : 'Score Trend (30d)';
   }
 }
 
@@ -320,6 +326,7 @@ function WidgetBodyInner({
 
   if (widget.widget_type === 'streak_xp') {
     const st = data.overall_streak;
+    const g = data.gamification ?? null;
     return (
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-3 gap-2 text-xs">
@@ -342,9 +349,93 @@ function WidgetBodyInner({
             </p>
           </div>
         </div>
-        <p className="text-text-muted text-[11px]">
-          XP, levels, and achievements arrive in Milestone M5.
-        </p>
+        {g ? (
+          <div className="bg-surface-elevated border-border-subtle flex flex-col gap-2 rounded-[var(--radius-sm)] border p-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="metric-value text-accent-hover font-semibold">Lv {g.level}</span>
+                <span className="metric-value text-text-secondary text-[11px]">
+                  {g.total_xp.toLocaleString()} XP
+                </span>
+                {!g.gamification_enabled && <Badge tone="neutral">Paused</Badge>}
+              </div>
+              <span className="text-text-muted metric-value text-[11px]">
+                {g.unlocked_achievements}/{g.total_achievements} badges
+              </span>
+            </div>
+            <div
+              className="bg-border-subtle h-1.5 w-full overflow-hidden rounded-full"
+              role="progressbar"
+              aria-label={`Level ${g.level} XP progress`}
+              aria-valuenow={Math.round(Number(g.progress_pct))}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div
+                className="bg-accent h-full rounded-full transition-all duration-300"
+                style={{ width: `${Math.min(100, Math.max(0, Number(g.progress_pct)))}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-text-muted inline-flex items-center gap-1">
+                <ShieldCheck className="text-status-complete h-3 w-3" aria-hidden="true" />
+                {g.grace_tokens_available} grace token ready
+              </span>
+              <Link
+                to="/analytics?tab=progression"
+                className="text-accent-hover hover:text-text-primary inline-flex items-center gap-1 font-medium"
+              >
+                Progression
+                <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <Link
+            to="/analytics?tab=progression"
+            className="text-accent-hover hover:text-text-primary inline-flex items-center gap-1 text-[11px] font-medium"
+          >
+            Open Progression & XP
+            <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          </Link>
+        )}
+      </div>
+    );
+  }
+
+  if (widget.widget_type === 'analytics_trend') {
+    const win = widget.config_json.window === '7d' ? 7 : 30;
+    const raw = (data.analytics_trend_30d ?? []).slice(-win);
+    const chartData = raw.map((pt) => ({
+      date: pt.record_date.slice(5),
+      score: pt.total_score !== null ? Number(pt.total_score) : null,
+      logged: pt.logged_count,
+    }));
+    const validCount = chartData.filter((p) => p.score !== null).length;
+    return (
+      <div className="flex flex-col gap-2">
+        {validCount === 0 ? (
+          <div className="bg-surface-elevated border-border-subtle flex h-36 flex-col items-center justify-center rounded-[var(--radius-sm)] border p-4 text-center text-xs">
+            <p className="text-text-primary font-medium">No valid scored days in window</p>
+            <p className="text-text-muted mt-1 text-[11px]">
+              Unlogged days stay blank rather than defaulting to zero.
+            </p>
+          </div>
+        ) : (
+          <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+            <DashboardTrendChart data={chartData} />
+          </Suspense>
+        )}
+        <div className="flex items-center justify-between text-[11px]">
+          <span className="text-text-muted metric-value">{validCount} valid days</span>
+          <Link
+            to="/analytics?tab=trends"
+            className="text-accent-hover hover:text-text-primary inline-flex items-center gap-1 font-medium"
+          >
+            Open Analytics
+            <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     );
   }

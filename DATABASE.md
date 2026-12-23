@@ -4,7 +4,7 @@
 > **Schema Version:** 2.2.0 (**Approved `ARD-01`–`ARD-15`, 2026-12-21**)  
 > **Total Tables:** **`25` Approved Canonical Tables** (`22` `ARD-01`–`ARD-08` baseline + `2` `ARD-10` + `1` `ARD-13`) — see §1.1 matrix  
 > **Databases:** SQLite 3 (WAL mode, initial) → PostgreSQL 16+ (future multi-user)  
-> **Last Updated:** 2026-12-23 *(M4 migration `0003_scoring_v2_and_reflections` integrated on `master` @ `619528f`: `19` active tables, `25` canonical target)*  
+> **Last Updated:** 2026-12-23 *(M5 migration `0004_gamification_events` verified on `milestone/m5-analytics-gamification`: `20` active tables, `25` canonical target)*  
 > **Note on Superseded M0 Baseline:** M0 bespoke domain tables (`study_sessions`, `study_tasks`, `meals`, `hydration_logs`, `workouts`, `sleep_records`, `body_metrics`, `expenses`, `budgets`, `habits`, `habit_logs`, `goals`, `goal_logs`, `category_scores`) were **never migrated in M1** and are cleanly superseded by the approved `ARD-01` hybrid platform schema below. The 5 tables created in M1 migration `0001_initial_core_tables` are preserved untouched.
 
 ---
@@ -139,6 +139,7 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | `active_formula_version` | `String(20)` | `NN DEFAULT 'v1.0.0'` | Updated to `'v2.0.0'` opt-in in M4 |
 | `scoring_missing_policy` | `String(30)` | `NN DEFAULT 'normalize_active'`, `CK IN ('normalize_active','neutral_baseline','zero_unlogged')` | Default `'normalize_active'` (`OD-05`) |
 | `scoring_min_coverage_pct` *(added in `0003`)* | `Numeric(5, 2)` | `NN DEFAULT 50.00`, `CK (0..100)` | Configurable valid-day threshold (`ARD-05`) |
+| `gamification_enabled` *(added in `0004`)* | `Boolean` | `NN DEFAULT true` | Optional toggle to pause new XP/achievement grants without altering historical ledger |
 | `hide_private_mode` | `Boolean` | `NN DEFAULT false` | Hides `/vault` from nav |
 | `vault_enabled` | `Boolean` | `NN DEFAULT false` | Vault passcode status |
 | `vault_passcode_hash` | `String(255)` | nullable | Separate Argon2id verifier |
@@ -357,7 +358,7 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | :--- | :--- | :--- | :--- |
 | `id` | `Uuid` | `PK` | UUIDv4 |
 | `user_id` | `Uuid` | `FK → users.id CASCADE`, `NN` | Tenant |
-| `widget_type` | `String(30)` | `NN`, `CK IN ('score_ring','calendar_heatmap','tracker_kpi','tracker_quick_log','workspace_summary','streak_xp','daily_notes')` | Registry allowlist |
+| `widget_type` | `String(30)` | `NN`, `CK IN ('score_ring','calendar_heatmap','tracker_kpi','tracker_quick_log','workspace_summary','streak_xp','daily_notes','analytics_trend')` | Registry allowlist (`'analytics_trend'` added in `0004`) |
 | `title_override` | `String(80)` | nullable | Optional custom title |
 | `config_json` | `JSON` | `NN` | Target `tracker_id`/`workspace_id`/window (verified same `user_id`) |
 | `is_pinned` | `Boolean` | `NN DEFAULT false` | Pinned widgets render first |
@@ -442,7 +443,7 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | `score` | `Numeric(5, 2)` | nullable, `CK (0..10)` | Null when `missing`/`rest_exempt`/`not_scheduled` |
 | `data_status` | `String(20)` | `NN`, `CK IN ('logged','partial','rest_exempt','missing','not_scheduled')` | Exact 5 `v2.0.0` states |
 | `inputs_snapshot_json` | `JSON` | `NN` | Exact frozen inputs used |
-- **Index:** `idx_tss_user_tracker (user_id, tracker_id, daily_score_id)`
+- **Indexes:** `idx_tss_user_tracker (user_id, tracker_id, daily_score_id)`, `idx_tss_user_daily_score (user_id, daily_score_id)` *(added in `0004`)*
 
 #### 18. `reflections` *(Core System Daily/Weekly/Monthly Reflections — `ARD-04`)*
 | Column | Type | Constraints | Notes |
@@ -470,12 +471,12 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | `id` | `Uuid` | `PK` | UUIDv4 |
 | `user_id` | `Uuid` | `FK → users.id CASCADE`, `NN` | Tenant |
 | `record_date` | `Date` | `NN` | Event date |
-| `event_type` | `String(25)` | `NN`, `CK IN ('daily_xp','streak_bonus','achievement','manual_adjust')` | Kind |
+| `event_type` | `String(25)` | `NN`, `CK IN ('daily_xp','streak_bonus','milestone_bonus','achievement','manual_adjust')` | Kind |
 | `code` | `String(60)` | `NN` | Idempotent reward code |
-| `xp_delta` | `Integer` | `NN` | Positive XP earned |
-| `metadata_json` | `JSON` | nullable | Display context |
+| `xp_delta` | `Integer` | `NN`, `CK >= 0` | Non-negative XP earned |
+| `metadata_json` | `JSON` | nullable | Display context (zero private tracker metadata) |
 | `created_at_utc` | `UTCDateTime` | `NN` | UTC |
-- **Index:** `idx_gamification_user_date (user_id, record_date)`
+- **Unique:** `uq_gamification_user_code (user_id, code)` · **Indexes:** `idx_gamification_user_date (user_id, record_date)`, `idx_gamification_user_type_created (user_id, event_type, created_at_utc)`
 
 ---
 
@@ -584,7 +585,7 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 | `0002a_password_reset_tokens` | `0001_initial_core_tables` | M2 *(Approved `ARD-13`)* | `1` | `render_as_batch=True`: creates `password_reset_tokens` with unique `token_hash` and active-token index. |
 | `0002b_configurable_platform_core` | `0002a_password_reset_tokens` | M2 *(Approved `ARD-01`–`15`)* | `10` | `render_as_batch=True`: creates `workspaces`, `tracker_categories`, `trackers` (nullable `workspace_id`, `visibility`, `tracking_mode`, `target_config_json`, `rating_enabled`, `rating_config_json`, `'range_tiers'`), `tracker_fields`, `tracker_entries` *(chronological index includes `occurred_at_utc`; `target_snapshot_json`)*, `tracker_daily_summaries` (`status_label_snapshot`, `status_source`, `computed_rating`, `rating_scale_max`, `rating_explanation_json`, `field_aggregates_json`), `tracker_templates`, `dashboard_widgets`, `calendar_status_presets`, `calendar_day_marks`, SQLite/PG partial unique indexes, and seeds `10` `system_starter` templates (incl. `starter.goal_completion` and enriched manual `starter.nutrition`). |
 | `0003_scoring_v2_and_reflections` | `0002b_configurable_platform_core` | M4 | `3` | Batch-adds `user_settings.scoring_min_coverage_pct` (`DEFAULT 50.00`), seeds `scoring_formula_versions` row `'v2.0.0'` (`'v1.0.0'` untouched), creates `daily_scores`, `tracker_score_snapshots`, `reflections`. |
-| `0004_gamification_events` | `0003_scoring_v2_and_reflections` | M5 | `1` | Creates `gamification_events`. |
+| `0004_gamification_events` | `0003_scoring_v2_and_reflections` | M5 | `1` | Creates `gamification_events` (`uq_gamification_user_code`, `milestone_bonus`, `xp_delta >= 0`), batch-adds `user_settings.gamification_enabled` (`DEFAULT true`), adds `'analytics_trend'` to `dashboard_widgets.widget_type` CHECK, and adds `idx_tss_user_daily_score`. |
 | `0005_telemetry_and_sync` | `0004_gamification_events` | M6–M7 | `4` | Creates `sync_devices`, `sync_batches`, `tracked_apps`, `app_usage`. |
 | `000x_private_vault` | Active head at approval | Gated *(Independent `Q9`)* | `1` | Added **only after** independent `gocryptfs`/encrypted-storage evaluation (`ARD-07` / `R-06`) is approved; creates `private_vault_entries`. |
 

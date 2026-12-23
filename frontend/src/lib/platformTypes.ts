@@ -34,7 +34,8 @@ export type WidgetType =
   | 'tracker_quick_log'
   | 'workspace_summary'
   | 'streak_xp'
-  | 'daily_notes';
+  | 'daily_notes'
+  | 'analytics_trend';
 
 export const ALLOWED_ICONS = [
   'activity',
@@ -788,6 +789,8 @@ export interface DashboardTodayRead {
   recent_notes: DashboardRecentNote[];
   today_score?: DailyScoreRead | null;
   today_reflection?: ReflectionSummaryRead | null;
+  gamification?: GamificationDashboardSummary | null;
+  analytics_trend_30d?: DashboardTrendPoint[];
 }
 
 // ---------- M4: Scoring v2.0.0 & Formula Versioning ----------
@@ -948,4 +951,389 @@ export interface ReflectionSummaryRead {
   has_wins: boolean;
   has_friction: boolean;
   updated_at_utc: string | null;
+}
+
+// ---------- M5: Analytics, Trends, Correlations & Gamification ----------
+
+export type AnalyticsGranularity = 'daily' | 'weekly' | 'monthly' | 'yearly';
+export type CorrelationStatus = 'computed' | 'insufficient_data' | 'zero_variance';
+export type CorrelationStrength =
+  'strong' | 'moderate' | 'weak' | 'negligible' | 'none' | 'insufficient';
+export type CorrelationDirection = 'positive' | 'negative' | 'none';
+export type ComparisonDirection = 'up' | 'down' | 'flat' | 'unavailable';
+
+export interface DashboardTrendPoint {
+  record_date: string;
+  total_score: string | null;
+  coverage_pct: string | null;
+  is_valid_day: boolean;
+  logged_count: number;
+  scheduled_count: number;
+  is_exempt: boolean;
+}
+
+export interface DayStateDistribution {
+  total_days: number;
+  logged_days: number;
+  complete_days: number;
+  partial_days: number;
+  missed_days: number;
+  exempt_days: number;
+  unlogged_days: number;
+  not_scheduled_days: number;
+  valid_score_days: number;
+  insufficient_coverage_days: number;
+}
+
+export interface WeekdayConsistencyItem {
+  weekday: number;
+  label: string;
+  scheduled_days: number;
+  logged_days: number;
+  complete_days: number;
+  exempt_days: number;
+  coverage_pct: string | null;
+  completion_rate_pct: string | null;
+  avg_score: string | null;
+}
+
+export interface AnalyticsScorePoint {
+  record_date: string;
+  total_score: string | null;
+  coverage_pct: string | null;
+  is_valid_day: boolean;
+  is_exempt: boolean;
+  logged_count: number;
+  scheduled_count: number;
+  formula_version: string | null;
+}
+
+export interface AnalyticsReflectionSummary {
+  daily_count: number;
+  weekly_count: number;
+  monthly_count: number;
+  honesty_checks_completed: number;
+  avg_mood: string | null;
+  avg_energy: string | null;
+}
+
+export interface AnalyticsOverviewRead {
+  from_date: string;
+  to_date: string;
+  timezone: string;
+  week_start_day: number;
+  include_archived: boolean;
+  standard_tracker_count: number;
+  avg_score: string | null;
+  score_stddev: string | null;
+  best_score: string | null;
+  best_score_date: string | null;
+  coverage_pct: string | null;
+  completion_rate_pct: string | null;
+  consistency_index_14d: string | null;
+  avg_output_quality_index: string | null;
+  current_streak_days: number;
+  longest_streak_days: number;
+  total_entries: number;
+  day_states: DayStateDistribution;
+  weekday_consistency: WeekdayConsistencyItem[];
+  reflections: AnalyticsReflectionSummary;
+  daily_scores: AnalyticsScorePoint[];
+}
+
+export interface TrendBucketPoint {
+  bucket_key: string;
+  start_date: string;
+  end_date: string;
+  total_days: number;
+  scheduled_days: number;
+  logged_days: number;
+  complete_days: number;
+  partial_days: number;
+  missed_days: number;
+  exempt_days: number;
+  unlogged_days: number;
+  not_scheduled_days: number;
+  valid_score_days: number;
+  insufficient_coverage_days: number;
+  entry_count: number;
+  avg_score: string | null;
+  coverage_pct: string | null;
+  completion_rate_pct: string | null;
+  metric_value: string | null;
+  metric_unit: string | null;
+  metric_aggregation_mode: string | null;
+  has_data: boolean;
+  is_explicit_zero: boolean;
+  avg_rating: string | null;
+  formula_version: string | null;
+}
+
+export interface AnalyticsTrendsRead {
+  from_date: string;
+  to_date: string;
+  granularity: AnalyticsGranularity;
+  week_start_day: number;
+  timezone: string;
+  scope: 'overall' | 'tracker' | 'workspace' | 'category';
+  scope_id: string | null;
+  scope_name: string | null;
+  metric_unit: string | null;
+  metric_aggregation_mode: string | null;
+  include_archived: boolean;
+  buckets: TrendBucketPoint[];
+}
+
+export interface TrackerPerformanceItem {
+  tracker_id: string;
+  name: string;
+  icon: string;
+  color_token: string;
+  workspace_id: string | null;
+  workspace_name: string | null;
+  category_id: string | null;
+  category_name: string | null;
+  tracking_mode: string;
+  entry_mode: string;
+  is_archived: boolean;
+  scoring_enabled: boolean;
+  primary_field_key: string | null;
+  primary_field_type: string | null;
+  primary_unit: string | null;
+  aggregation_mode: string | null;
+  scheduled_days: number;
+  logged_days: number;
+  complete_days: number;
+  partial_days: number;
+  missed_days: number;
+  exempt_days: number;
+  unlogged_days: number;
+  not_scheduled_days: number;
+  total_entries: number;
+  coverage_pct: string | null;
+  completion_rate_pct: string | null;
+  metric_value: string | null;
+  is_explicit_zero: boolean;
+  avg_rating: string | null;
+  avg_score: string | null;
+  current_streak_days: number;
+  longest_streak_days: number;
+}
+
+export interface GroupBreakdownItem {
+  group_id: string | null;
+  name: string;
+  color_token: string;
+  tracker_count: number;
+  scheduled_tracker_days: number;
+  logged_tracker_days: number;
+  complete_tracker_days: number;
+  partial_tracker_days: number;
+  missed_tracker_days: number;
+  exempt_tracker_days: number;
+  total_entries: number;
+  coverage_pct: string | null;
+  completion_rate_pct: string | null;
+  avg_score: string | null;
+}
+
+export interface AnalyticsBreakdownRead {
+  from_date: string;
+  to_date: string;
+  timezone: string;
+  include_archived: boolean;
+  workspaces: GroupBreakdownItem[];
+  categories: GroupBreakdownItem[];
+  trackers: TrackerPerformanceItem[];
+}
+
+export interface PeriodWindowSummary {
+  from_date: string;
+  to_date: string;
+  total_days: number;
+  logged_days: number;
+  complete_days: number;
+  exempt_days: number;
+  valid_score_days: number;
+  total_entries: number;
+  avg_score: string | null;
+  coverage_pct: string | null;
+  completion_rate_pct: string | null;
+  metric_value: string | null;
+  metric_unit: string | null;
+  avg_rating: string | null;
+  avg_mood: string | null;
+  avg_energy: string | null;
+}
+
+export interface ComparisonDeltaItem {
+  metric_key: string;
+  label: string;
+  unit: string | null;
+  period_a: string | null;
+  period_b: string | null;
+  delta: string | null;
+  pct_change: string | null;
+  direction: ComparisonDirection;
+}
+
+export interface TrackerDeltaItem {
+  tracker_id: string;
+  name: string;
+  color_token: string;
+  primary_unit: string | null;
+  period_a_coverage_pct: string | null;
+  period_b_coverage_pct: string | null;
+  coverage_delta: string | null;
+  period_a_completion_pct: string | null;
+  period_b_completion_pct: string | null;
+  completion_delta: string | null;
+  period_a_metric: string | null;
+  period_b_metric: string | null;
+  metric_delta: string | null;
+}
+
+export interface AnalyticsCompareRead {
+  scope: 'overall' | 'tracker' | 'workspace' | 'category';
+  scope_id: string | null;
+  scope_name: string | null;
+  timezone: string;
+  period_a: PeriodWindowSummary;
+  period_b: PeriodWindowSummary;
+  deltas: ComparisonDeltaItem[];
+  tracker_deltas: TrackerDeltaItem[];
+}
+
+export interface CorrelationSeriesOption {
+  key: string;
+  label: string;
+  kind: 'overall' | 'reflection' | 'tracker_metric' | 'tracker_rating';
+  unit: string | null;
+  tracker_id: string | null;
+}
+
+export interface CorrelationPoint {
+  record_date: string;
+  x: string;
+  y: string;
+}
+
+export interface CorrelationEvaluationRead {
+  series_x_key: string;
+  series_x_label: string;
+  series_x_unit: string | null;
+  series_y_key: string;
+  series_y_label: string;
+  series_y_unit: string | null;
+  status: CorrelationStatus;
+  sample_size: number;
+  min_required: number;
+  date_from: string | null;
+  date_to: string | null;
+  pearson_r: string | null;
+  strength: CorrelationStrength;
+  direction: CorrelationDirection;
+  message: string;
+  causation_disclaimer: string;
+  points: CorrelationPoint[];
+}
+
+export interface AnalyticsCorrelationsRead {
+  from_date: string;
+  to_date: string;
+  timezone: string;
+  min_required_samples: number;
+  causation_disclaimer: string;
+  available_series: CorrelationSeriesOption[];
+  selected: CorrelationEvaluationRead | null;
+  discovered: CorrelationEvaluationRead[];
+}
+
+export type GamificationEventType =
+  'daily_xp' | 'streak_bonus' | 'milestone_bonus' | 'achievement' | 'manual_adjust';
+
+export type AchievementCategory = 'streak_bonus' | 'milestone_bonus' | 'achievement';
+
+export interface GamificationEventRead {
+  id: string;
+  record_date: string;
+  event_type: GamificationEventType;
+  code: string;
+  title: string | null;
+  xp_delta: number;
+  metadata_json: Record<string, unknown> | null;
+  created_at_utc: string;
+}
+
+export interface GamificationHistoryRead {
+  total_count: number;
+  limit: number;
+  offset: number;
+  items: GamificationEventRead[];
+}
+
+export interface AchievementItemRead {
+  code: string;
+  category: AchievementCategory;
+  title: string;
+  description: string;
+  xp_reward: number;
+  unlocked: boolean;
+  unlocked_at_date: string | null;
+  unlocked_at_utc: string | null;
+  progress_current: number;
+  progress_target: number;
+  progress_pct: string;
+}
+
+export interface AchievementsCatalogRead {
+  unlocked_count: number;
+  total_count: number;
+  items: AchievementItemRead[];
+}
+
+export interface DailyXpPoint {
+  record_date: string;
+  xp: number;
+}
+
+export interface GamificationProfileRead {
+  gamification_enabled: boolean;
+  total_xp: number;
+  level: number;
+  current_level_xp: number;
+  xp_for_next_level: number;
+  progress_pct: string;
+  current_streak_days: number;
+  longest_streak_days: number;
+  grace_tokens_available: number;
+  grace_days_used_last_7d: number;
+  active_days_total: number;
+  valid_score_days_total: number;
+  reflections_total: number;
+  unlocked_achievements: number;
+  total_achievements: number;
+  daily_xp_30d: DailyXpPoint[];
+  recent_events: GamificationEventRead[];
+}
+
+export interface GamificationSyncResponse {
+  gamification_enabled: boolean;
+  newly_granted_count: number;
+  newly_granted_xp: number;
+  newly_granted_codes: string[];
+  profile: GamificationProfileRead;
+}
+
+export interface GamificationDashboardSummary {
+  gamification_enabled: boolean;
+  level: number;
+  total_xp: number;
+  current_level_xp: number;
+  xp_for_next_level: number;
+  progress_pct: string;
+  unlocked_achievements: number;
+  total_achievements: number;
+  grace_tokens_available: number;
+  longest_streak_days: number;
 }

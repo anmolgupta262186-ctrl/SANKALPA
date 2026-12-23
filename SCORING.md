@@ -119,11 +119,13 @@ $$\text{CoveragePct} = \frac{\sum_{t \in S} \text{weight}_t}{\sum_{t \in \text{S
 4. Trackers **cannot** reference another tracker's score (preventing circular inflation).
 5. Private Vault restraint signal remains **OFF by default**, explicitly opt-in (`OD-07`), and gated pending `ARD-07` / `R-06`.
 
-### 2.6 Subtle Decoupled Gamification (M5 — `gamification_events`)
-Gamification rewards consistency and honesty — never mutating `TotalScore`:
-- Valid day: `+25 XP` · Performance bonus: `round(total_score * 0.75)` XP (max `+75`) · Daily reflection: `+15 XP` · Weekly review: `+40 XP` · Monthly review: `+100 XP`.
-- Gentle level curve: `XP_for_Level(L) = 100 * L^1.5`.
-- Non-punishing streaks grant `1` grace/rest token per rolling 7 days.
+### 2.6 Subtle Decoupled Gamification (M5 Live — `gamification_events`)
+Gamification rewards consistency and honesty — never mutating `TotalScore` or determining target achievement:
+- Daily XP (capped once per logical date, zero on empty reflections or unlogged days): `daily_log` `+10 XP` · `daily_valid` `+15 XP` · `daily_perf` `round(total_score * 0.75)` XP (clamped `0..75`) · `daily_reflect` `+15 XP` · `weekly_reflect` `+40 XP` · `monthly_reflect` `+100 XP`.
+- One-time catalog (`22` rewards): `10` Achievements (`ach:*`), `6` Milestones (`ms:*`), and `6` Streak Bonus tiers (`streak_bonus:3..100`).
+- Level curve: `XP_for_Level(L) = round(100 * L^1.5)` to advance `L → L + 1`.
+- Non-punishing streaks: exempt days (`is_rest_day` / `is_sick_or_travel_day`) bridge cleanly without consuming grace tokens; `1` rolling 7-day grace token bridges a single unlogged non-exempt day.
+- Optional pause toggle: `user_settings.gamification_enabled` (`DEFAULT true`); pausing preserves historical ledger intact. Idempotency enforced via `uq_gamification_user_code (user_id, code)` and savepoint-guarded inserts.
 
 ---
 

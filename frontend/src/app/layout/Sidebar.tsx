@@ -190,9 +190,9 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
         {collapsed ? (
           <div
             className="bg-surface-elevated border-border-default text-text-muted metric-value mx-auto flex h-8 w-8 items-center justify-center rounded-full border text-[10px]"
-            title="Obsidian Dark"
+            title="Obsidian Dark · M5"
           >
-            M2
+            M5
           </div>
         ) : (
           <div className="bg-surface-elevated border-border-subtle flex items-center justify-between rounded-[var(--radius-sm)] border px-2.5 py-2">
@@ -201,7 +201,7 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
               <p className="text-text-muted text-[11px]">Local-first SQLite</p>
             </div>
             <span className="bg-accent-soft text-accent-hover rounded-full px-2 py-0.5 text-[10px] font-medium">
-              M2
+              M5
             </span>
           </div>
         )}

@@ -80,6 +80,7 @@ export function SettingsPage() {
   const [targets, setTargets] = useState<ScoringTargets | null>(null);
   const [missingPolicy, setMissingPolicy] = useState<MissingPolicy>('normalize_active');
   const [minCoveragePct, setMinCoveragePct] = useState('50.00');
+  const [gamificationEnabled, setGamificationEnabled] = useState(true);
   const [privacy, setPrivacy] = useState<PrivacyDraft | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -103,6 +104,7 @@ export function SettingsPage() {
     setTargets(data.targets_json);
     setMissingPolicy(data.scoring_missing_policy);
     setMinCoveragePct(data.scoring_min_coverage_pct ?? '50.00');
+    setGamificationEnabled(data.gamification_enabled ?? true);
     setPrivacy({
       hide_private_mode: data.hide_private_mode,
       vault_autolock_seconds: data.vault_autolock_seconds,
@@ -163,9 +165,10 @@ export function SettingsPage() {
       JSON.stringify(targets) !== JSON.stringify(loaded.targets_json) ||
       missingPolicy !== loaded.scoring_missing_policy ||
       minCoveragePct !== (loaded.scoring_min_coverage_pct ?? '50.00') ||
+      gamificationEnabled !== (loaded.gamification_enabled ?? true) ||
       JSON.stringify(privacy) !== JSON.stringify(loadedPrivacy)
     );
-  }, [loaded, profile, targets, missingPolicy, minCoveragePct, privacy]);
+  }, [loaded, profile, targets, missingPolicy, minCoveragePct, gamificationEnabled, privacy]);
 
   const handleDiscard = () => {
     if (!loaded) return;
@@ -199,6 +202,7 @@ export function SettingsPage() {
         targets_json: targets,
         scoring_missing_policy: missingPolicy,
         scoring_min_coverage_pct: minCoveragePct.trim(),
+        gamification_enabled: gamificationEnabled,
         hide_private_mode: privacy.hide_private_mode,
         vault_autolock_seconds: privacy.vault_autolock_seconds,
         vault_include_restraint_signal: privacy.vault_include_restraint_signal,
@@ -295,6 +299,7 @@ export function SettingsPage() {
         formulaVersion={loaded.active_formula_version}
         missingPolicy={missingPolicy}
         minCoveragePct={minCoveragePct}
+        gamificationEnabled={gamificationEnabled}
         targets={targets}
         onPolicyChange={(policy) => {
           setMissingPolicy(policy);
@@ -303,6 +308,11 @@ export function SettingsPage() {
         }}
         onMinCoverageChange={(val) => {
           setMinCoveragePct(val);
+          setSaveSuccess(false);
+          setValidationError(null);
+        }}
+        onGamificationEnabledChange={(en) => {
+          setGamificationEnabled(en);
           setSaveSuccess(false);
           setValidationError(null);
         }}

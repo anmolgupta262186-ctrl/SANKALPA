@@ -29,6 +29,7 @@ def _to_read_dto(user: User, row: UserSettings) -> SettingsRead:
         active_formula_version=row.active_formula_version,
         scoring_missing_policy=cast(MissingPolicy, row.scoring_missing_policy),
         scoring_min_coverage_pct=row.scoring_min_coverage_pct,
+        gamification_enabled=row.gamification_enabled,
         hide_private_mode=row.hide_private_mode,
         vault_enabled=row.vault_enabled,
         vault_autolock_seconds=row.vault_autolock_seconds,
@@ -92,6 +93,8 @@ def update_settings(db: Session, user: User, payload: SettingsUpdate) -> Setting
         row.scoring_missing_policy = payload.scoring_missing_policy
     if payload.scoring_min_coverage_pct is not None:
         row.scoring_min_coverage_pct = payload.scoring_min_coverage_pct
+    if payload.gamification_enabled is not None:
+        row.gamification_enabled = payload.gamification_enabled
     if payload.hide_private_mode is not None:
         row.hide_private_mode = payload.hide_private_mode
     if payload.vault_autolock_seconds is not None:

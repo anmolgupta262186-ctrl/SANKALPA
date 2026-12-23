@@ -302,7 +302,7 @@ export function ScoringPage() {
               </div>
               {selectedTracker && (
                 <TrackerScoringConfigEditor
-                  key={`${selectedTracker.id}-${selectedTracker.version}`}
+                  key={selectedTracker.id}
                   tracker={selectedTracker}
                   onSaved={() => {
                     void refreshPlatform();
