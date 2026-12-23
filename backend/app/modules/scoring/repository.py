@@ -45,7 +45,7 @@ def list_daily_score_history(
         db.scalars(
             select(DailyScore)
             .where(DailyScore.user_id == user_id, DailyScore.record_date == record_date)
-            .order_by(DailyScore.computed_at_utc.desc())
+            .order_by(DailyScore.is_current.desc(), DailyScore.computed_at_utc.desc())
         ).all()
     )
 

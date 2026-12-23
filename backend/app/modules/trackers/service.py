@@ -365,6 +365,21 @@ def create_tracker(
 
     scoring_rule_type = payload.scoring_rule_type
     scoring_cfg: dict[str, Any] | None = payload.scoring_config_json
+    if scoring_rule_type is not None and scoring_cfg is None:
+        if payload.tracking_mode == "yes_no" and scoring_rule_type == "binary":
+            scoring_cfg = {"field_key": "achieved", "target_value": True}
+        else:
+            raise AppError(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                code="VALIDATION_ERROR",
+                message="scoring_config_json is required when scoring_rule_type is set.",
+            )
+    elif scoring_rule_type is None and scoring_cfg is not None:
+        raise AppError(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="VALIDATION_ERROR",
+            message="scoring_rule_type is required when scoring_config_json is provided.",
+        )
     if scoring_rule_type is not None and scoring_cfg is not None:
         scoring_cfg = validate_scoring_rule(
             scoring_rule_type,
@@ -598,6 +613,21 @@ def update_tracker(
         "scoring_rule_type" in payload.model_fields_set
         or "scoring_config_json" in payload.model_fields_set
     ):
+        if next_rule is not None and next_cfg is None:
+            if tracker.tracking_mode == "yes_no" and next_rule == "binary":
+                next_cfg = {"field_key": "achieved", "target_value": True}
+            else:
+                raise AppError(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    code="VALIDATION_ERROR",
+                    message="scoring_config_json is required when scoring_rule_type is set.",
+                )
+        elif next_rule is None and next_cfg is not None:
+            raise AppError(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                code="VALIDATION_ERROR",
+                message="scoring_rule_type is required when scoring_config_json is provided.",
+            )
         if next_rule is not None and next_cfg is not None:
             next_cfg = validate_scoring_rule(
                 next_rule,

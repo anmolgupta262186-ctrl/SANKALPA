@@ -271,7 +271,10 @@ export function ScoringPage() {
           {loading || !dailyScore ? (
             <Skeleton className="h-64 w-full" />
           ) : (
-            <ScoreBreakdownCard score={dailyScore} />
+            <ScoreBreakdownCard
+              key={`${dailyScore.record_date}-${dailyScore.id ?? 'live'}`}
+              score={dailyScore}
+            />
           )}
         </div>
       )}

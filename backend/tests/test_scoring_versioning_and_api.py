@@ -268,3 +268,74 @@ def test_private_tracker_masking_timezone_and_dashboard_live_score(
     )
     assert rng.status_code == 200
     assert len(rng.json()) == 1
+
+
+def test_historical_snapshot_masked_after_flip_to_private_and_half_configured_rule_rejected(
+    migrated_app: FastAPI, migrated_client: TestClient
+) -> None:
+    headers, _ = _create_user_and_login(
+        migrated_app, migrated_client, "flip_mask@example.com", use_setup=True
+    )
+
+    # Half-configured manual_input rule without scoring_config_json rejected 422
+    half_cfg = migrated_client.post(
+        "/api/v1/trackers",
+        headers=headers,
+        json={
+            "name": "HalfCfg",
+            "entry_mode": "single_daily",
+            "scoring_enabled": True,
+            "scoring_rule_type": "threshold_linear",
+            "fields": [
+                {
+                    "field_key": "minutes",
+                    "label": "Minutes",
+                    "field_type": "duration",
+                    "unit": "min",
+                    "is_required": True,
+                    "is_primary_metric": True,
+                    "aggregation_mode": "sum",
+                }
+            ],
+        },
+    )
+    assert half_cfg.status_code == 422
+
+    # Create standard opted-in tracker and persist a daily score snapshot
+    std = migrated_client.post(
+        "/api/v1/trackers",
+        headers=headers,
+        json={
+            "name": "LaterTurnedPrivateName",
+            "visibility": "standard",
+            "tracking_mode": "yes_no",
+            "scoring_enabled": True,
+        },
+    ).json()
+    migrated_client.post(
+        f"/api/v1/trackers/{std['id']}/entries",
+        headers=headers,
+        json={"record_date": "2026-12-18", "values_json": {"achieved": True}},
+    )
+
+    # Flip tracker to private & enable hide_private_mode
+    upd = migrated_client.patch(
+        f"/api/v1/trackers/{std['id']}",
+        headers=headers,
+        json={"version": std["version"], "visibility": "private"},
+    )
+    assert upd.status_code == 200
+    s_cur = migrated_client.get("/api/v1/settings", headers=headers).json()
+    migrated_client.patch(
+        "/api/v1/settings",
+        headers=headers,
+        json={"version": s_cur["version"], "hide_private_mode": True},
+    )
+
+    # Historical snapshot taken while standard must now be masked!
+    hist = migrated_client.get("/api/v1/scoring/daily/2026-12-18", headers=headers).json()
+    assert hist["persisted"] is True
+    assert "LaterTurnedPrivateName" not in str(hist)
+    snap = hist["tracker_snapshots"][0]
+    assert snap["tracker_name_snapshot"] == "Private Tracker (opted in)"
+    assert snap["tracker_id"] is None

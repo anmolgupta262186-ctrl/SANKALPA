@@ -192,7 +192,13 @@ export function DailyInspectorPage() {
       ) : data ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="flex flex-col gap-4 lg:col-span-8">
-            {dailyScore && <ScoreBreakdownCard score={dailyScore} compact={true} />}
+            {dailyScore && (
+              <ScoreBreakdownCard
+                key={`${dailyScore.record_date}-${dailyScore.id ?? 'live'}`}
+                score={dailyScore}
+                compact={true}
+              />
+            )}
             <Card className="flex flex-col gap-3 p-4">
               <h3 className="text-text-primary text-sm font-semibold">Day Context Flags</h3>
               <div className="flex flex-wrap gap-2">
@@ -322,6 +328,7 @@ export function DailyInspectorPage() {
             </Card>
 
             <DailyReflectionCard
+              key={dateStr}
               dateStr={dateStr}
               onSaved={() => setReflectionRefreshKey((k) => k + 1)}
             />

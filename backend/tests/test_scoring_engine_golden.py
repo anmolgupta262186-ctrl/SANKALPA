@@ -526,3 +526,115 @@ def test_anti_double_counting_and_declarative_validation() -> None:
             tracking_mode="yes_no",
         )
     assert exc.value.code == "INCOMPATIBLE_SCORING_RULE"
+
+
+def test_neutral_baseline_partial_excluded_unknown_field_wrap_band_and_int_bands() -> None:
+    # 1. include_partial=False under neutral_baseline treats excluded partial as neutral 5.00
+    full = _inp(
+        name="Study",
+        rule_type="threshold_linear",
+        cfg={"field_key": "minutes", "target": "100"},
+        weight=Decimal("10.00"),
+        fields=[_spec("minutes", "duration", agg="sum")],
+        entries=[EntryData({"minutes": "100"}, None, "2026-12-23T10:00:00Z")],
+        ws_name="Core",
+        cat_name="Focus",
+    )
+    partial_tracker = _inp(
+        name="Checkins",
+        rule_type="binary",
+        cfg={"field_key": "achieved", "target_value": True},
+        weight=Decimal("10.00"),
+        tracking_mode="yes_no",
+        fields=[_spec("achieved", "boolean", agg="count")],
+        entries=[
+            EntryData({"achieved": True}, True, "2026-12-23T09:00:00Z"),
+            EntryData({"achieved": False}, False, "2026-12-23T18:00:00Z"),
+        ],
+        ws_name="Core",
+        cat_name="Focus",
+    )
+    comp = compute_daily_score(
+        record_date=date(2026, 12, 23),
+        formula_version="v2.0.0",
+        missing_policy="neutral_baseline",
+        min_coverage_pct=Decimal("50.00"),
+        include_partial=False,
+        tracker_inputs=[full, partial_tracker],
+    )
+    assert comp.coverage_pct == Decimal("50.00")
+    assert comp.is_valid_day is True
+    # (10 * 10 + 5 * 10) / (10 * 20) * 100 = 75.00 (NOT 50.00!)
+    assert comp.total_score == Decimal("75.00")
+    assert comp.workspace_summaries[0].score == Decimal("75.00")
+    assert comp.category_summaries[0].score == Decimal("75.00")
+
+    # 2. Unknown field_key rejected when fields are supplied (single rule & range_tiers)
+    known_fields = [_spec("minutes", "duration", agg="sum")]
+    with pytest.raises(AppError) as exc_nf:
+        validate_scoring_rule(
+            "threshold_linear",
+            {"field_key": "nonexistent", "target": "60"},
+            fields=known_fields,
+        )
+    assert exc_nf.value.code == "VALIDATION_ERROR"
+
+    with pytest.raises(AppError) as exc_rt:
+        validate_scoring_rule(
+            "range_tiers",
+            {
+                "field_key": "nonexistent",
+                "scale_min": "0",
+                "scale_max": "10",
+                "tiers": [
+                    {
+                        "min": "0",
+                        "min_inclusive": True,
+                        "max": None,
+                        "max_inclusive": True,
+                        "rating": "10",
+                        "label": "All",
+                    }
+                ],
+            },
+            fields=known_fields,
+        )
+    assert exc_rt.value.code == "VALIDATION_ERROR"
+
+    # 3. Midnight-wrapping time_of_day target_band without max_deviation
+    tod_fields = [_spec("bedtime", "time_of_day", agg="latest")]
+    wrap_cfg = validate_scoring_rule(
+        "target_band",
+        {"field_key": "bedtime", "min_target": "22:45", "max_target": "00:15"},
+        fields=tod_fields,
+    )
+    in_band = evaluate_tracker_day(
+        _inp(
+            name="Bedtime",
+            rule_type="target_band",
+            cfg=wrap_cfg,
+            fields=tod_fields,
+            entries=[EntryData({"bedtime": "23:30"}, None, "2026-12-23T23:30:00Z")],
+        )
+    )
+    assert in_band.score == Decimal("10.00")
+    # 01:00 is 45m outside 00:15 with circular band width 90m -> (1 - 45/90) * 10 = 5.00
+    outside = evaluate_tracker_day(
+        _inp(
+            name="Bedtime",
+            rule_type="target_band",
+            cfg=wrap_cfg,
+            fields=tod_fields,
+            entries=[EntryData({"bedtime": "01:00"}, None, "2026-12-24T01:00:00Z")],
+        )
+    )
+    assert outside.score == Decimal("5.00")
+
+    # 4. Custom formula rubric score_bands use exact ints, never floats
+    rubric = validate_custom_formula_rubric(
+        {"score_bands": {"steady": "50", "strong": "70", "elite": "85"}}
+    )
+    bands = rubric["score_bands"]
+    assert type(bands["steady"]) is int and bands["steady"] == 50
+    assert type(bands["strong"]) is int and bands["strong"] == 70
+    assert type(bands["elite"]) is int and bands["elite"] == 85

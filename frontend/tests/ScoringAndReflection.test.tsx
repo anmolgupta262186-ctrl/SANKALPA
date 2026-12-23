@@ -4,8 +4,14 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { ScoreRing } from '../src/components/ScoreRing';
 import { DailyInspectorPage } from '../src/features/calendar/DailyInspectorPage';
 import { ScoringPage } from '../src/features/scoring/ScoringPage';
+import { TrackerScoringConfigEditor } from '../src/features/scoring/TrackerScoringConfigEditor';
 import { apiClient } from '../src/lib/apiClient';
-import type { DailyScoreRead, FormulaVersionRead, ReflectionRead } from '../src/lib/platformTypes';
+import type {
+  DailyScoreRead,
+  FormulaVersionRead,
+  ReflectionRead,
+  TrackerRead,
+} from '../src/lib/platformTypes';
 
 const MOCK_SCORE: DailyScoreRead = {
   id: 'ds-1',
@@ -222,5 +228,90 @@ describe('ScoringPage & DailyReflection', () => {
 
     await user.click(screen.getByRole('button', { name: 'View Reflection History' }));
     expect(await screen.findByText(/Completed scoring verification/i)).toBeInTheDocument();
+  });
+
+  it('allows free-form editing in range_tiers JSON editor and reports invalid JSON', async () => {
+    const user = userEvent.setup();
+    const tracker: TrackerRead = {
+      id: 'trk-rt',
+      user_id: 'u-1',
+      workspace_id: null,
+      category_id: null,
+      template_key: null,
+      name: 'Screen Time',
+      description: null,
+      icon: 'clock',
+      color_token: 'indigo',
+      entry_mode: 'single_daily',
+      tracking_mode: 'manual_input',
+      target_config_json: null,
+      schedule_json: { type: 'daily' },
+      status_config_json: {},
+      show_in_calendar: true,
+      visibility: 'standard',
+      rating_enabled: false,
+      rating_config_json: null,
+      scoring_enabled: true,
+      scoring_weight: '10.00',
+      scoring_rule_type: 'range_tiers',
+      scoring_config_json: {
+        field_key: 'minutes',
+        scale_min: '0',
+        scale_max: '10',
+        tiers: [
+          {
+            min: '0',
+            min_inclusive: true,
+            max: null,
+            max_inclusive: true,
+            rating: '10',
+            label: 'Optimal',
+          },
+        ],
+      },
+      connector_key: null,
+      sort_order: 0,
+      is_archived: false,
+      archived_at_utc: null,
+      entry_count: 0,
+      created_at_utc: '2026-12-23T00:00:00Z',
+      updated_at_utc: '2026-12-23T00:00:00Z',
+      version: 1,
+      fields: [
+        {
+          id: 'f-1',
+          user_id: 'u-1',
+          tracker_id: 'trk-rt',
+          field_key: 'minutes',
+          label: 'Minutes',
+          field_type: 'duration',
+          unit: 'min',
+          is_required: true,
+          is_primary_metric: true,
+          aggregation_mode: 'sum',
+          default_value_json: null,
+          validation_json: {},
+          sort_order: 0,
+          is_archived: false,
+          created_at_utc: '2026-12-23T00:00:00Z',
+          updated_at_utc: '2026-12-23T00:00:00Z',
+          version: 1,
+        },
+      ],
+    };
+    const validateSpy = vi.spyOn(apiClient, 'validateScoringRule');
+
+    render(<TrackerScoringConfigEditor tracker={tracker} onSaved={() => {}} />);
+
+    const textarea = screen.getByLabelText('Range tiers JSON') as HTMLTextAreaElement;
+    await user.clear(textarea);
+    await user.type(textarea, '{{invalid');
+    expect(textarea.value).toBe('{invalid');
+
+    await user.click(screen.getByRole('button', { name: 'Validate & Preview' }));
+    expect(
+      await screen.findByText('Range tiers configuration must be valid JSON.'),
+    ).toBeInTheDocument();
+    expect(validateSpy).not.toHaveBeenCalled();
   });
 });

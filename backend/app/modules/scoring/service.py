@@ -405,10 +405,17 @@ def validate_rule_preview(
 
 
 def _mask_snapshot_read(
-    snap: TrackerScoreSnapshot, *, hide_private: bool
+    snap: TrackerScoreSnapshot,
+    *,
+    hide_private: bool,
+    live_private_ids: set[uuid.UUID] | None = None,
 ) -> TrackerScoreSnapshotRead:
     inputs = dict(snap.inputs_snapshot_json or {})
-    is_priv = bool(inputs.get("is_private", False))
+    is_priv = bool(inputs.get("is_private", False)) or (
+        snap.tracker_id is not None
+        and live_private_ids is not None
+        and snap.tracker_id in live_private_ids
+    )
     name = MASKED_PRIVATE_NAME if (hide_private and is_priv) else snap.tracker_name_snapshot
     if hide_private and is_priv:
         # Redact private field inputs / explanations when hide_private_mode is enabled
@@ -436,6 +443,19 @@ def _persisted_to_read(
     hide_private: bool,
 ) -> DailyScoreRead:
     snaps = repository.list_snapshots_for_daily_score(db, user_id, row.id)
+    live_private_ids: set[uuid.UUID] = set()
+    if hide_private:
+        snap_tids = {s.tracker_id for s in snaps if s.tracker_id is not None}
+        if snap_tids:
+            live_private_ids = set(
+                db.scalars(
+                    select(Tracker.id).where(
+                        Tracker.user_id == user_id,
+                        Tracker.id.in_(snap_tids),
+                        Tracker.visibility == "private",
+                    )
+                ).all()
+            )
     cfg_snap = dict(row.config_snapshot_json or {})
     ws_sums = [GroupScoreSummaryRead(**g) for g in cfg_snap.get("workspace_summaries", [])]
     cat_sums = [GroupScoreSummaryRead(**g) for g in cfg_snap.get("category_summaries", [])]
@@ -459,7 +479,10 @@ def _persisted_to_read(
         config_snapshot_json=cfg_snap,
         workspace_summaries=ws_sums,
         category_summaries=cat_sums,
-        tracker_snapshots=[_mask_snapshot_read(s, hide_private=hide_private) for s in snaps],
+        tracker_snapshots=[
+            _mask_snapshot_read(s, hide_private=hide_private, live_private_ids=live_private_ids)
+            for s in snaps
+        ],
         is_current=row.is_current,
         computed_at_utc=row.computed_at_utc,
     )

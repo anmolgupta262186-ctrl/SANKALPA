@@ -116,6 +116,7 @@ export function TrackerScoringConfigEditor({ tracker, onSaved }: TrackerScoringC
   const [weight, setWeight] = useState(tracker.scoring_weight);
   const [ruleType, setRuleType] = useState<ScoringRuleType>(initRule);
   const [cfg, setCfg] = useState<Record<string, unknown>>(initCfg);
+  const [rangeTiersText, setRangeTiersText] = useState(() => JSON.stringify(initCfg, null, 2));
   const [outputQuality, setOutputQuality] = useState(Boolean(initCfg.output_quality));
   const [confirmPrivate, setConfirmPrivate] = useState(false);
 
@@ -165,40 +166,57 @@ export function TrackerScoringConfigEditor({ tracker, onSaved }: TrackerScoringC
       : RULE_OPTIONS;
 
   const buildPayloadConfig = (): Record<string, unknown> => {
-    const base: Record<string, unknown> =
-      ruleType === 'composite_weighted'
-        ? {
-            components: compositeRows.map((row) => {
-              const obj: Record<string, unknown> = {
-                field_key: row.field_key,
-                rule_type: row.rule_type,
-                weight_pct: row.weight_pct,
-              };
-              if (row.rule_type === 'threshold_linear') obj.target = row.param_a;
-              else if (row.rule_type === 'cap_decay') {
-                obj.limit = row.param_a;
-                obj.hard_cap = row.param_b;
-              } else if (row.rule_type === 'target_band') {
-                obj.min_target = row.param_a;
-                obj.max_target = row.param_b;
-              } else if (row.rule_type === 'scale_linear') {
-                obj.min = row.param_a;
-                obj.max = row.param_b;
-              } else if (row.rule_type === 'binary') {
-                obj.target_value = true;
-              }
-              return obj;
-            }),
+    let base: Record<string, unknown>;
+    if (ruleType === 'composite_weighted') {
+      base = {
+        components: compositeRows.map((row) => {
+          const obj: Record<string, unknown> = {
+            field_key: row.field_key,
+            rule_type: row.rule_type,
+            weight_pct: row.weight_pct,
+          };
+          if (row.rule_type === 'threshold_linear') obj.target = row.param_a;
+          else if (row.rule_type === 'cap_decay') {
+            obj.limit = row.param_a;
+            obj.hard_cap = row.param_b;
+          } else if (row.rule_type === 'target_band') {
+            obj.min_target = row.param_a;
+            obj.max_target = row.param_b;
+          } else if (row.rule_type === 'scale_linear') {
+            obj.min = row.param_a;
+            obj.max = row.param_b;
+          } else if (row.rule_type === 'binary') {
+            obj.target_value = true;
           }
-        : { ...cfg };
+          return obj;
+        }),
+      };
+    } else if (ruleType === 'range_tiers') {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rangeTiersText);
+      } catch {
+        throw new Error('Range tiers configuration must be valid JSON.');
+      }
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Range tiers configuration must be valid JSON.');
+      }
+      base = { ...(parsed as Record<string, unknown>) };
+    } else {
+      base = { ...cfg };
+    }
     if (outputQuality) base.output_quality = true;
     else delete base.output_quality;
     return base;
   };
 
   const handleRuleChange = (nextRule: ScoringRuleType) => {
+    const nextCfg = initialConfigForRule(tracker, nextRule);
     setRuleType(nextRule);
-    setCfg(initialConfigForRule(tracker, nextRule));
+    setCfg(nextCfg);
+    if (nextRule === 'range_tiers') {
+      setRangeTiersText(JSON.stringify(nextCfg, null, 2));
+    }
     setPreview(null);
     setSavedOk(false);
   };
@@ -445,22 +463,25 @@ export function TrackerScoringConfigEditor({ tracker, onSaved }: TrackerScoringC
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => setCfg(tracker.rating_config_json ?? cfg)}
+                onClick={() => {
+                  const copied = tracker.rating_config_json ?? cfg;
+                  setCfg(copied);
+                  setRangeTiersText(JSON.stringify(copied, null, 2));
+                  setSavedOk(false);
+                }}
               >
                 Copy from Rating Rule
               </Button>
             )}
           </div>
           <textarea
+            aria-label="Range tiers JSON"
             rows={6}
             className="font-mono border-border-default bg-surface text-text-primary rounded-[var(--radius-sm)] border p-2 text-[11px]"
-            value={JSON.stringify(cfg, null, 2)}
+            value={rangeTiersText}
             onChange={(e) => {
-              try {
-                setCfg(JSON.parse(e.target.value) as Record<string, unknown>);
-              } catch {
-                // ignore partial JSON while typing
-              }
+              setRangeTiersText(e.target.value);
+              setSavedOk(false);
             }}
           />
         </div>

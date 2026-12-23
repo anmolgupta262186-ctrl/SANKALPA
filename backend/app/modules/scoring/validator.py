@@ -66,6 +66,12 @@ def _validate_single_rule(
                 code="VALIDATION_ERROR",
                 message="range_tiers scoring rule requires field_key.",
             )
+        if field_map and fk not in field_map:
+            raise AppError(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                code="VALIDATION_ERROR",
+                message=f"Field '{fk}' does not exist on this tracker.",
+            )
         rt_payload = dict(cfg)
         rt_payload["rule_type"] = "range_tiers"
         return validate_rating_config(
@@ -85,6 +91,12 @@ def _validate_single_rule(
         )
     field_key = field_key.strip()
     matched = field_map.get(field_key)
+    if field_map and matched is None:
+        raise AppError(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="VALIDATION_ERROR",
+            message=f"Field '{field_key}' does not exist on this tracker.",
+        )
     field_type = matched.field_type if matched is not None else None
 
     if matched is not None:
@@ -189,7 +201,7 @@ def _validate_single_rule(
                 code="VALIDATION_ERROR",
                 message="target_band requires either min_target/max_target or target/tolerance.",
             )
-        if min_t > max_t:
+        if min_t > max_t and field_type != "time_of_day":
             raise AppError(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 code="VALIDATION_ERROR",
@@ -479,9 +491,9 @@ def validate_custom_formula_rubric(rubric_json: Mapping[str, Any]) -> dict[str, 
         "consistency_min_valid_days": raw_min_days,
         "supported_rules": sorted(SUPPORTED_SCORING_RULES),
         "score_bands": {
-            "elite": float(elite) if elite == int(elite) else str(elite),
-            "strong": float(strong) if strong == int(strong) else str(strong),
-            "steady": float(steady) if steady == int(steady) else str(steady),
+            "elite": int(elite) if elite == int(elite) else str(elite),
+            "strong": int(strong) if strong == int(strong) else str(strong),
+            "steady": int(steady) if steady == int(steady) else str(steady),
         },
         "tracker_weight_overrides": normalized_overrides,
     }

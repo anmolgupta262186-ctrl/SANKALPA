@@ -76,7 +76,35 @@ def test_migration_0003_chain_round_trip_and_orm_parity(tmp_path: Path) -> None:
     finally:
         eng.dispose()
 
-    # Downgrade to 0002b keeps v1.0.0 and removes v2.0.0 + M4 tables
+    # Downgrade to 0002b resets active_formula_version v2.0.0 -> v1.0.0,
+    # keeps v1.0.0, and removes v2.0.0 + M4 tables
+    eng = build_engine(db_url)
+    try:
+        with Session(eng) as session:
+            now = datetime(2026, 12, 23, 12, 0, 0, tzinfo=UTC)
+            u = User(
+                id=uuid.uuid4(),
+                email="downgrade@example.com",
+                display_name="DG",
+                password_hash="argon2id-hash",
+                created_at_utc=now,
+                updated_at_utc=now,
+            )
+            session.add(u)
+            session.flush()
+            session.add(
+                UserSettings(
+                    user_id=u.id,
+                    targets_json=build_default_targets().model_dump(mode="json"),
+                    active_formula_version="v2.0.0",
+                    updated_at_utc=now,
+                )
+            )
+            session.commit()
+            dg_user_id = u.id
+    finally:
+        eng.dispose()
+
     command.downgrade(cfg, "0002b_configurable_platform_core")
     eng = build_engine(db_url)
     try:
@@ -86,6 +114,11 @@ def test_migration_0003_chain_round_trip_and_orm_parity(tmp_path: Path) -> None:
         with Session(eng) as session:
             assert session.get(ScoringFormulaVersion, "v1.0.0") is not None
             assert session.get(ScoringFormulaVersion, "v2.0.0") is None
+            active_ver = session.execute(
+                text("SELECT active_formula_version FROM user_settings WHERE user_id = :uid"),
+                {"uid": dg_user_id.hex},
+            ).scalar()
+            assert active_ver == "v1.0.0"
     finally:
         eng.dispose()
 

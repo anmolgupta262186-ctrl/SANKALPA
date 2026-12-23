@@ -273,6 +273,12 @@ def downgrade() -> None:
     op.drop_index("uq_daily_scores_user_date_current", table_name="daily_scores")
     op.drop_table("daily_scores")
 
+    op.execute(
+        sa.text(
+            "UPDATE user_settings SET active_formula_version = 'v1.0.0' "
+            "WHERE active_formula_version = 'v2.0.0'"
+        )
+    )
     op.execute(sa.text("DELETE FROM scoring_formula_versions WHERE version = 'v2.0.0'"))
 
     with op.batch_alter_table("user_settings", schema=None) as batch_op:

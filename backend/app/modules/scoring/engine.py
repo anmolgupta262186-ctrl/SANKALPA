@@ -56,21 +56,28 @@ def _to_minutes_if_hhmm(raw: Any) -> Decimal | None:
         return None
 
 
+def _mod1440(x: Decimal) -> Decimal:
+    """Euclidean modulo 1440 for Decimal (Decimal.__mod__ preserves dividend sign)."""
+    day = Decimal("1440")
+    r = x % day
+    return r + day if r < Decimal("0") else r
+
+
 def _circular_minute_distance(val: Decimal, min_t: Decimal, max_t: Decimal) -> Decimal:
     """Shortest distance from val to [min_t, max_t] around a 1440-minute clock."""
-    v = val % Decimal("1440")
-    lo = min_t % Decimal("1440")
-    hi = max_t % Decimal("1440")
+    v = _mod1440(val)
+    lo = _mod1440(min_t)
+    hi = _mod1440(max_t)
     if lo <= hi:
         if lo <= v <= hi:
             return Decimal("0")
-        d_lo = min((lo - v) % Decimal("1440"), (v - lo) % Decimal("1440"))
-        d_hi = min((v - hi) % Decimal("1440"), (hi - v) % Decimal("1440"))
+        d_lo = min(_mod1440(lo - v), _mod1440(v - lo))
+        d_hi = min(_mod1440(v - hi), _mod1440(hi - v))
         return min(d_lo, d_hi)
     # Wrapping band e.g. 22:45..00:15
     if v >= lo or v <= hi:
         return Decimal("0")
-    return min((lo - v) % Decimal("1440"), (v - hi) % Decimal("1440"))
+    return min(_mod1440(lo - v), _mod1440(v - hi))
 
 
 @dataclass(frozen=True)
@@ -451,10 +458,11 @@ def _eval_single_rule(
         if dist == Decimal("0"):
             score = TEN
         else:
+            default_span = _mod1440(max_t - min_t) if is_tod else (max_t - min_t)
             max_dev = (
                 Decimal(str(cfg["max_deviation"]))
                 if cfg.get("max_deviation") is not None
-                else max(Decimal("1"), max_t - min_t)
+                else max(Decimal("1"), default_span)
             )
             score = q2(clamp((Decimal("1") - (dist / max_dev)) * TEN, ZERO, TEN))
         u_str = f" {unit}" if unit else ""
@@ -661,6 +669,7 @@ def _compute_group_summaries(
     fallback_name: str,
     min_coverage_pct: Decimal,
     missing_policy: str,
+    include_partial: bool,
 ) -> list[GroupScoreSummary]:
     buckets: dict[tuple[str | None, str], list[TrackerScoreResult]] = defaultdict(list)
     for r in results:
@@ -671,12 +680,11 @@ def _compute_group_summaries(
         gname = str(r.inputs_snapshot_json.get(name_key) or fallback_name)
         buckets[(gid, gname)].append(r)
 
+    eligible_statuses = ("logged", "partial") if include_partial else ("logged",)
     summaries: list[GroupScoreSummary] = []
     for (gid, gname), items in sorted(buckets.items(), key=lambda x: x[0][1].lower()):
         sched = [r for r in items if r.data_status in ("logged", "partial", "missing")]
-        active = [
-            r for r in sched if r.data_status in ("logged", "partial") and r.score is not None
-        ]
+        active = [r for r in sched if r.data_status in eligible_statuses and r.score is not None]
         sched_w = sum((r.weight for r in sched), ZERO)
         active_w = sum((r.weight for r in active), ZERO)
         if sched_w == ZERO or active_w == ZERO:
@@ -698,7 +706,12 @@ def _compute_group_summaries(
             g_score: Decimal | None = None
         elif missing_policy == "neutral_baseline":
             num = sum((r.score * r.weight for r in active if r.score is not None), ZERO) + sum(
-                (Decimal("5.00") * r.weight for r in sched if r.data_status == "missing"), ZERO
+                (
+                    Decimal("5.00") * r.weight
+                    for r in sched
+                    if r.data_status not in eligible_statuses or r.score is None
+                ),
+                ZERO,
             )
             g_score = q2(clamp((num / (TEN * sched_w)) * HUNDRED, ZERO, HUNDRED))
         elif missing_policy == "zero_unlogged":
@@ -808,7 +821,7 @@ def compute_daily_score(
                 (
                     Decimal("5.00") * r.weight
                     for r in scheduled_scored
-                    if r.data_status == "missing"
+                    if r.data_status not in eligible_statuses or r.score is None
                 ),
                 ZERO,
             )
@@ -844,10 +857,22 @@ def compute_daily_score(
         output_quality_index = None
 
     ws_summaries = _compute_group_summaries(
-        results, "workspace_id", "workspace_name", "Standalone", min_coverage_pct, missing_policy
+        results,
+        "workspace_id",
+        "workspace_name",
+        "Standalone",
+        min_coverage_pct,
+        missing_policy,
+        include_partial,
     )
     cat_summaries = _compute_group_summaries(
-        results, "category_id", "category_name", "Uncategorized", min_coverage_pct, missing_policy
+        results,
+        "category_id",
+        "category_name",
+        "Uncategorized",
+        min_coverage_pct,
+        missing_policy,
+        include_partial,
     )
 
     config_snapshot: dict[str, Any] = {
