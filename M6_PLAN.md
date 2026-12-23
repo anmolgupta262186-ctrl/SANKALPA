@@ -3,7 +3,7 @@
 > **Milestone:** M6 (`milestone/m6-desktop-sovereignty-pwa`, branched from `master` @ `9609a3df4d21dcac2a7e2b8596423759a76ada47`)  
 > **Schema Target:** **Zero new database migrations** (`0004_gamification_events` remains single head; `20` active tables of `25` canonical target)  
 > **Architecture Baseline:** Modular monolith, local-first SQLite 3 WAL, strict `127.0.0.1` loopback binding, zero microservices/Redis/Celery/Docker/Electron/Tauri  
-> **Status:** Planning finalized — **awaiting explicit user approval before implementation begins**  
+> **Status:** **Implemented & Verified on `milestone/m6-desktop-sovereignty-pwa` — awaiting explicit user approval for integration (NO merge/tag/push yet)**  
 > **Related Docs:** [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) · [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) · [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md)
 
 ---
@@ -401,14 +401,24 @@ Refactor `SettingsPage.tsx` so the preferences `<form>` wraps **only** settings 
 7. **Settings Compatibility:** All new sections render without nested `<form>` tags, preserve the Obsidian dark theme and sticky bottom Save/Discard bar, and remain 100% backward-compatible with `GET/PATCH /api/v1/settings`.
 8. **Zero Regressions / Zero Schema Churn:** Alembic head remains `0004_gamification_events` (`20` tables); all existing `119+` pytest and `43+` Vitest tests remain green; real `backend/data/sankalpa.db` untouched.
 
-### 9.4 Final Verification Checklist (Before M6 Merge)
-- [ ] `cd backend && uv run pytest` (all existing + new M6 tests pass)
-- [ ] `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests`
-- [ ] `cd frontend && npm test && npm run lint && npm run format:check && npm run typecheck && npm run build`
-- [ ] Verify zero `fonts.googleapis.com` / `fonts.gstatic.com` references in `frontend/dist/`
-- [ ] Verify single head `0004_gamification_events` (`20` tables, zero new migrations)
-- [ ] Isolated temp-DB CLI backup → tamper-detection failure → valid CLI restore → `PRAGMA quick_check` (`ok`) drill
-- [ ] Verify `scripts/sankalpa-desktop.sh`, `install_desktop.sh` (`--dry-run` or isolated `XDG_*` dirs), and `uninstall_desktop.sh` syntax (`bash -n`) and behavior
-- [ ] Real Chrome CDP desktop (`1440×900`) & mobile (`390×844`) smoke check against FastAPI `SERVE_FRONTEND_DIST=true` on isolated temp DB/port: zero console/page/HTTP errors, zero external font requests, zero horizontal overflow, offline read-only banner verified, cache purged on logout
-- [ ] Confirm `backend/data/sankalpa.db` untouched (checksum/mtime verified)
-- [ ] Update `PROGRESS.md` and canonical docs with exact verification counts before requesting merge approval
+### 9.4 Final Verification Checklist (Completed on `milestone/m6-desktop-sovereignty-pwa`)
+- [x] `cd backend && uv run pytest` (`133/133` passed, `1` Starlette httpx deprecation warning)
+- [x] `cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests` (`All checks passed!`, `149` files formatted, `mypy --strict` `143` source files clean)
+- [x] `cd frontend && npm test && npm run lint && npm run format:check && npm run typecheck && npm run build` (`47/47` Vitest across `17` files, `eslint` `0` errors/`0` warnings, `prettier` clean, `tsc` clean, `vite build` `456ms`, `PWA v2.0.0` `145` precache entries)
+- [x] Verify zero `fonts.googleapis.com` / `fonts.gstatic.com` references in `frontend/dist/` (`0` matches; `40` self-hosted `.woff2` files; `manifest.webmanifest`, `sw.js`, `workbox-38cc13e3.js`, `pwa-192.png`, `pwa-512.png`, `apple-touch-icon.png`)
+- [x] Verify single head `0004_gamification_events` (`20` active domain tables + `alembic_version`, zero new migrations, `upgrade -> downgrade -> upgrade` round-trip OK, `quick_check: ok`, `foreign_key_check: []`)
+- [x] Isolated temp-DB CLI backup → manifest SHA-256 tamper rejection → SQLite header corruption rejection → valid CLI restore → `pre_restore_*.db` safety copy → `PRAGMA quick_check` (`ok`) drill
+- [x] Verify `scripts/sankalpa-desktop.sh`, `install_desktop.sh`, and `uninstall_desktop.sh` syntax (`bash -n`), non-loopback `APP_HOST` rejection, isolated XDG install/render, fallback launch (`google-chrome` & `xdg-open` dry-run), foreign-port rejection, clean `--stop` shutdown (zero orphan uvicorn process), and isolated uninstall preserving DB/backups/`.env`
+- [x] Real Chrome `159.0.8154.58` CDP desktop (`1440×900`) & mobile (`390×844`) smoke check against FastAPI `SERVE_FRONTEND_DIST=true` on isolated temp DB/port (`25/25` passed: `0` console/page/HTTP errors, `0` external font requests, `0` nested forms, SW active, `6` non-private read-only cache keys, `0` private/sensitive URLs or body leaks, offline read-only banner + disabled buttons, logout cache purge, `390/390` overflow-free across `/`, `/calendar`, `/analytics`, `/settings`)
+- [x] Performance & resource usage: single-worker Uvicorn RSS `85.4 MiB`, `/` `46.6ms`, `/api/v1/health` `2.1ms`, `/api/v1/backups` `3.7ms`, `/api/v1/export?format=json` `15.3ms`, `/api/v1/export?format=csv` `8.7ms`
+- [x] Confirm `backend/data/sankalpa.db` untouched (SHA-256 `c08eddebf1333bc1d9fc95f0a956a00b18797fd2cc0a6b862dcd60084d7f60c9`, `98304` bytes)
+- [x] Update `M6_PLAN.md`, `PROGRESS.md`, `AGENTS.md`, and `ARCHITECTURE.md` with actual verification results
+
+### 9.5 Known Limitations & Explicit Deferrals
+- **SQLite data erasure:** Account deletion executes `DELETE` + `ON DELETE CASCADE` + `PRAGMA wal_checkpoint(TRUNCATE)` + `VACUUM` on active SQLite pages, which does not guarantee forensic/cryptographic erasure on SSD/NVMe wear-leveling blocks or unencrypted `ext4` journals (`R-06`). Local backups and downloaded exports are not auto-deleted.
+- **No offline mutations or sync:** M6 PWA is strictly read-only offline; offline entry mutations, IndexedDB outbox, and background sync are deferred to M8 (`v1.1.0`).
+- **Private Vault gated:** `000x_private_vault` remains gated on separate `gocryptfs`/encrypted-storage evaluation (`ARD-07` / `Q9`).
+- **Live host desktop install not mutated during verification:** `install_desktop.sh` and `sankalpa-desktop.sh` were verified against isolated temp XDG dirs and ephemeral ports; user can install to `~/.config/systemd/user/` and `~/.local/share/` when ready.
+- **Single-origin `/trackers/:id*` excluded from SW cache:** Individual tracker detail responses are conservatively kept `NetworkOnly` so private trackers can never land in Cache Storage.
+- **Minor upstream warning:** Starlette emits a deprecation warning about `httpx` vs `httpx2` in `TestClient` (pre-existing, harmless).
+- **npm audit note:** Frontend dependency audit reports transitive warnings introduced upstream; no unapproved packages added.

@@ -387,13 +387,13 @@ Full table-by-table design lives in [DATABASE.md](file:///home/anmol-gupta/Proje
 
 ## 10. Data Ownership, Backup, Export & Future Deployment
 
-### 10.1 Backups & CLI-First Restore (M6 Planned)
+### 10.1 Backups & CLI-First Restore (M6 Implemented)
 - Automated daily local backup (via `app.cli.backup` + optional `systemd --user` timer `sankalpa-backup.timer`) or manual in-app trigger (`POST /api/v1/backups`) using Python `sqlite3.Connection.backup()` into `backend/data/backups/` (`0o700` dir / `0o600` files; default retention: 14 daily + 6 monthly).
 - Every backup runs `PRAGMA quick_check;` and `PRAGMA foreign_key_check;`, computes a SHA-256 digest, and updates `manifest.json` atomically.
 - **Restore is intentionally CLI-only (`python -m app.cli.restore --backup <file> --confirm`)** while the backend service is stopped — never via an HTTP database-replacement endpoint — and creates an automatic `pre_restore_*.db` safety backup first.
 - Optional user-managed encrypted backup copy (e.g., `age` / GPG / Syncthing folder).
 
-### 10.2 Export & Hard Deletion (M6 Planned)
+### 10.2 Export & Hard Deletion (M6 Implemented)
 - **Standard Export:** `GET /api/v1/export?format=json|csv` exports user-owned non-vault tables with exact `Decimal` strings and CSV formula-injection protection; ordinary `visibility = 'private'` trackers are excluded by default (`ARD-11`) unless `include_private=true&confirm_private=true` is explicitly supplied. Auth credentials/tokens are always excluded.
 - **Vault Export:** Separate gated endpoint (`ARD-07`) requiring active `X-Vault-Token`; exports encrypted or explicitly decrypted JSON on user confirmation only.
 - **Account Deletion (`DELETE /api/v1/account`):** Requires Argon2id password re-verification, matching email, and exact confirmation phrase. Deletes `users` row (`ON DELETE CASCADE` removes owned child rows), then runs `PRAGMA wal_checkpoint(TRUNCATE);` + `VACUUM;` on SQLite.
@@ -407,7 +407,7 @@ When evolving from personal tool to public SaaS (no rewrite required):
 4. Enable strict registration, rate limiting, email verification, and client-side E2EE for Private Vault.
 5. Only split components or introduce Redis if measured concurrency/latency bottlenecks actually emerge.
 
-### 10.4 Ubuntu Desktop Local App Packaging (M6 Planned)
+### 10.4 Ubuntu Desktop Local App Packaging (M6 Implemented)
 - **Single-Origin Serving:** FastAPI optionally serves the built `frontend/dist/` SPA alongside `/api/v1/*` (`SERVE_FRONTEND_DIST=true`, strict path-traversal guard, JSON `404` boundary on `/api/*`), bound strictly to `127.0.0.1:8000` (zero Electron/Tauri overhead).
 - **Managed Lifecycle:** `systemd --user` service (`sankalpa.service`) manages startup (`ExecStartPre` Alembic upgrade), restarts, and `journald` logging; optional `sankalpa-backup.timer` runs daily backups.
 - **GNOME Launcher:** `sankalpa.desktop` invokes `scripts/sankalpa-desktop.sh`, ensures the backend passes `/api/v1/health`, and launches Chrome `--app=http://127.0.0.1:8000` with dedicated `StartupWMClass=sankalpa-app` (fallback chain: `chromium` → `xdg-open`), plus right-click `Stop SANKALPA Backend` action. Uninstall removes units/icon/`.desktop` while preserving `backend/data/` and `.env`.
