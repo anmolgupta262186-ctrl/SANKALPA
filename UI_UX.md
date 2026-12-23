@@ -2,7 +2,7 @@
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
 > **Design Language:** Obsidian Minimal Platform UI/UX v2.0 — **Dark-Only v1.0 (`OD-09`)**, Notion-Like Calm Precision (`ARD-01`–`ARD-15` approved, 2026-12-21)  
-> **Last Updated:** 2026-12-21  
+> **Last Updated:** 2026-12-23  
 > **Related Docs:** [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md)
 
 ---
@@ -75,7 +75,7 @@ flowchart TD
 
 ### 3.1 `/` — Customizable Dashboard (`ARD-06`, `ARD-12`)
 - **M2 Clean Start (Replaces M1 Synthetic `10-Category Snapshot`):** Removes the hardcoded 10-category bar chart and fixed sample KPI tiles. When zero trackers exist, shows calm onboarding cards: **`+ Add Tracker`**, **`+ Create Workspace`**, and **`Browse 10 Starter Templates`** (plus quick link to mark today on `/calendar`).
-- **Bento Grid (`max-width: 1280px`, Interactive UI in M3):** Renders `dashboard_widgets` ordered by `(is_pinned DESC, sort_order ASC)` using clean responsive presets (`sm` = 1 col, `md` = 2 cols, `lg` = full row). Approved widget types: `score_ring`, `calendar_heatmap` (overall or standard per-tracker), `tracker_kpi`, `tracker_quick_log`, `workspace_summary`, `streak_xp`, `daily_notes`. **Never** binds or displays `visibility = 'private'` trackers (`422`).
+- **Bento Grid (`max-width: 1280px`, Live in M3):** Renders `dashboard_widgets` ordered by `(is_pinned DESC, sort_order ASC)` via a single batched `GET /api/v1/dashboard/today` call using clean responsive presets (`sm` = 1 col / 4 of 12, `md` = 2 cols / 6 of 12, `lg` = full row / 12 of 12). Customize mode enables add/remove/pin/unpin/resize/reorder/restore defaults (`POST /api/v1/dashboard/widgets/reset`). Approved widget types: `score_ring`, `calendar_heatmap` (13w overall or standard per-tracker), `tracker_kpi`, `tracker_quick_log`, `workspace_summary`, `streak_xp`, `daily_notes`. **Never** binds or displays `visibility = 'private'` trackers (`422`) or private notes.
 - **M1/M2 Notice:** Until M4 live scoring activates, `score_ring` displays clearly labelled upcoming/in-progress state.
 
 ### 3.2 `/trackers` & `/trackers/:id` — Tracker Studio, Add Tracker Wizard & Private Tab
@@ -97,10 +97,10 @@ flowchart TD
 
 ### 3.4 `/calendar` — Calendar-First Activity Intelligence (`ARD-10`, `Q6`)
 - **Mode Switch:** `Overall Activity` *(standard trackers + overall manual marks; zero private trackers)* vs. specific standard tracker dropdown (`Per-Tracker Calendar`). Private trackers open their calendar strictly from `/trackers/:id?tab=calendar`.
-- **View Switcher:**
-  - `Month` **(M2):** Classic calendar grid showing manual overall mark (`green`/`yellow`/`red`/custom color + label dot/tint), logged tracker count (`X/Y`), optional notes indicator, and day flags (`Rest`, `Travel`). Clicking any date opens the **Daily Inspector** / Quick-Mark popover.
-  - `Year` **(M3):** 52–53 week GitHub-style heatmap respecting `week_start_day`, keyboard-navigable with accessible tooltips (`< 150ms`).
-  - `Week` **(M3):** Tracker × 7-day matrix for rapid one-tap logging/status overrides.
+- **View Switcher (Unified `?view=month|year|week` Tabs, M2–M3 Live):**
+  - `Month` **(M2 + M3 Enhanced):** Classic calendar grid with widened `Calendar view` selector (`min-w-[240px] sm:w-72`), `Today` shortcut, manual mark dot/tint, logged tracker & multi-entry counts, notes indicator, day flags (`Rest`, `Travel`), and responsive `SelectedDayDetailPanel` (inline quick mark, day flags, batched entries, and link to `/daily/:date`).
+  - `Year` **(M3 Live):** 52–53 week GitHub-style heatmap (`365` / `366` leap-year days) respecting `week_start_day` and user timezone, year switcher, summary stat strip, keyboard arrow-key navigation, accessible hover/focus readout, clear legend (`Unlogged`, `Rest / Exempt`, `Missed`, `Partial / Mixed`, `Achieved`, `Manual Mark`), and `SelectedDayDetailPanel` (`< 150ms`). Also available as a `Month | Year` toggle inside `PrivateTrackerCalendarView` with blur shield.
+  - `Week` **(M3 Live):** Monday–Sunday tracker × 7-day matrix with prev/next/Today navigation, workspace filter, `Show archived` toggle (excludes private trackers), clickable cells opening `WeeklyCellModal`, desktop sticky-column table, and mobile stacked cards.
 - **Manual Date Marking Popover / Drawer (Zero Trackers Required):**
   - Pick **Green** (`On Track`), **Yellow** (`Partial`), **Red** (`Missed`), **Neutral** (`Rest / Neutral`), or any user-created **custom preset** (`calendar_status_presets`).
   - Inline **Manage Status Presets** modal to add, edit, reorder, or archive custom status labels & validated `#RRGGBB` colors (max 20 active; past marks keep snapshots).
@@ -118,7 +118,7 @@ flowchart TD
 - **`/vault` (Gated `ARD-07` / `R-06`):** Neutral locked state by default (`Unlock Vault`, zero counts/labels leaked); `document.hidden` privacy blur shield; countdown auto-lock + instant lock (`L`); independent export/wipe; hidden completely when `hide_private_mode = true`.
 - **`/telemetry` (Placeholder in M2 → Live M6+):** Paired Android device health (`Stale >24h` badge), `tracked_apps` classification/limits, manual fallback, `connector_key` mapping.
 - **`/settings` (Redesigned in M2 — `ARD-12`):**
-  - **Sticky Bottom Action Bar:** Appears whenever edits differ from loaded server state — shows **`Unsaved changes`** indicator, **`Discard Changes`** (resets draft to last loaded server snapshot), and **`Save Changes`** (`PATCH /api/v1/settings` with `version`).
+  - **Sticky Bottom Action Bar (Single Authoritative Save Control, M3 Polish):** Duplicate top-bar `Save changes` button removed; only the sticky bottom action bar appears when edits differ from loaded server state — showing **`Unsaved changes`**, **`Discard Changes`**, and **`Save Changes`** (`PATCH /api/v1/settings` with `version`).
   - **Validation & Feedback:** Inline client-side validation (`hard_cap > limit`, `HH:MM`, `Decimal` spend, `sleep_min_full_minutes`/`sleep_max_full_minutes`, ISO currency, IANA timezone), scroll-visible success toast/banner, and `409 VERSION_CONFLICT` recovery with `Reload` action.
   - **Revised Sections:** `Profile & Regional` · `Calendar & Status Presets` (manage custom status labels/colors) · `Scoring Policy` (missing policy, editable `scoring_min_coverage_pct` in M4, formula version viewer `v1.0.0` preserved / `v2.0.0`, plus **collapsible `"Legacy v1.0.0 / Starter Default Targets"` accordion** preserving full `targets_json` API compatibility) · `Privacy & Storage Posture` (ordinary Private Trackers visibility vs gated Private Vault `ARD-07` / `R-06`, removing stale `"deferred until M2"` copy, Vault restraint signal **OFF by default** per `OD-07`) · `Sync & Devices (M6–M7)` · `Backups & Export (M8)`.
 
