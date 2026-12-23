@@ -1,7 +1,7 @@
 # PROGRESS.md — SANKALPA Project Status & Decision Log
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Active State:** **M2 Core Platform Engine — Stage 1 Audit Fixes + Stages 2–8 Implemented & Verified on `milestone/m2-platform-core` (NO merges / NO milestone tags yet)**  
+> **Active State:** **M2 Core Platform Engine — Implemented & Hardened on `milestone/m2-platform-core` (`91` pytest, `25` Vitest, lint/typecheck/build & live API checks green; live Chrome browser verification pending — NO merges / NO milestone tags yet)**  
 > **M0 Checkpoint:** `af0b0e825ce7cf4af3ffb70a5acf8bc62cc6ec4b` (tag `m0-complete` on `master`)  
 > **M1 Branch:** `milestone/m1-foundation` (branch ancestor `3f9f262` adds local-only emergency account recovery CLI) — **NOT yet merged or tagged `m1-complete` per modified `ARD-08`**  
 > **Last Updated:** 2026-12-23
@@ -14,7 +14,7 @@
 | :---: | :--- | :--- | :--- |
 | **M0** | Research & architecture | **Completed (`m0-complete`)** | Committed at `af0b0e8`, tagged `m0-complete` on `master` |
 | **M1** | Project foundation & core app | **Implemented on Branch (`3f9f262` ancestor) — Pending `ARD-08` Gate** | Includes security hardening (`837a846`), Web Locks refresh (`8f21e00`), & local recovery CLI (`3f9f262`). **Pending manual browser verification, issue fixes, git verification & final M1 readiness report. DO NOT merge/tag yet.** |
-| **M2** | Core platform engine (`0002a` [`1`] + `0002b` [`10`] = `11` tables; `25` total) | **Implemented & Hardened on Branch (`milestone/m2-platform-core`)** | Stage 1 (`c941f2c`) + audit fixes + Stages 2–8 + final bug-fix hardening batch (`90` pytest, `25` Vitest, ruff, mypy strict, eslint, prettier, tsc, vite build, `18/18` live API regression checks green). Fixed template reserved-slug bypass (+ starter `"Health"` → `"Health & Wellness"`), `standard -> private` transition (auto-disable scoring while preserving config + transactional dashboard-widget removal + `list_widgets` defense-in-depth), and unified workspace `tracker_count` (active standard only; `delete_workspace` keeps full-count `409` guard). Pending manual live browser review & explicit approval before merge/tag *(Vault gated independently per `Q9`)* |
+| **M2** | Core platform engine (`0002a` [`1`] + `0002b` [`10`] = `11` tables; `25` total) | **Implemented & Hardened on Branch — Pending Live Browser Verification** | Stage 1 (`c941f2c`) + audit fixes + Stages 2–8 + hardening (`b1b8903`: reserved slug bypass, `standard -> private` transition, workspace `tracker_count`) + custom `yes_no` template round-trip fix (`91` pytest, `25` Vitest, ruff, mypy strict, eslint, prettier, tsc, vite build, `12/12` live `./scripts/dev.sh` API checks green). Real Chrome browser verification blocked (`DevToolsActivePort` missing / remote debugging disabled). **Do NOT merge/tag until live browser verification & explicit approval** *(Vault gated independently per `Q9`)* |
 | **M3** | Full calendar suite & dashboard widgets | Not Started | 52–53w Yearly GitHub Heatmap, Weekly Matrix, interactive `sm`/`md`/`lg` widgets, dynamic `Cmd/Ctrl+K` (excludes private/Vault) |
 | **M4** | Scoring `v2.0.0` & reflections (`0003`) | Not Started | `ARD-05` 8 conditions, configurable coverage, `v1.0.0` preserved, core reflections |
 | **M5** | Analytics & intelligence (`0004`) | Not Started | Trends, comparisons, Pearson `r` (`n >= 14`), XP/streaks |
@@ -126,6 +126,6 @@
 ## 6. Next Steps
 
 1. **M1 Gate (`ARD-08`):** Complete pending manual browser verification of M1, fix any issues, reconcile sibling commits (`9aa9e8a`, `26f243e`) on `milestone/m1-foundation`, present final M1 readiness report, and wait for explicit merge/tag approval.
-2. **M2 Manual Browser Verification:** Start Chrome with remote debugging or walk through the 7 critical M2 flows manually against the live stack (login/recovery, dashboard/widgets, workspaces/categories, tracker studio/entries/aggregations, calendar/daily inspector, template gallery, private tracker isolation & Settings `hide_private_mode`).
+2. **M2 Live Chrome Browser Verification:** Enable Chrome remote debugging (`chrome://inspect/#remote-debugging`) or walk through all 10 M2 browser flows manually against `./scripts/dev.sh` (setup/login/logout/persistence, dashboard/nav, workspace/category CRUD, manual_input entry/aggregation, `yes_no` `simple_binary` & `threshold_condition`, multi-entry tracking, calendar manual marking, daily inspector, starter & custom `yes_no` templates, private tracker visibility & Settings `hide_private_mode`).
 3. **Independent Vault Gate (`ARD-07` / `R-06` / `Q9`):** Evaluate `gocryptfs` independently without blocking M1 sign-off or M2 completion before designing `000x_private_vault`.
-4. **Release / Merge Gate:** Do NOT merge branches or create milestone tags until explicit user approval. *(Note: pre-existing edge case — saving a `yes_no` tracker as a custom template copies its reserved `achieved` field and fails re-instantiation with `422 RESERVED_FIELD_KEY`; track for follow-up if needed.)*
+4. **Release / Merge Gate:** Do NOT merge branches or create milestone tags until live browser verification passes and explicit user approval is given.

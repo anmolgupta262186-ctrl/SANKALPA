@@ -249,6 +249,11 @@ def get_tracker(db: Session, user_id: uuid.UUID, tracker_id: uuid.UUID) -> Track
     return _to_tracker_read(tracker, fields, count)
 
 
+def is_system_managed_field(tracking_mode: str, field_key: str) -> bool:
+    """Return True for canonical system-managed fields auto-provisioned by the platform."""
+    return tracking_mode == "yes_no" and field_key == "achieved"
+
+
 def create_tracker(
     db: Session,
     user_id: uuid.UUID,

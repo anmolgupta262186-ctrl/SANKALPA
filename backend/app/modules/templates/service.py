@@ -108,6 +108,7 @@ def save_tracker_as_template(
         }
         for f in tracker.fields
         if not f.is_archived
+        and not trackers_service.is_system_managed_field(tracker.tracking_mode, f.field_key)
     ]
     definition_json: dict[str, Any] = {
         "entry_mode": tracker.entry_mode,

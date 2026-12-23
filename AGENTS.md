@@ -1,7 +1,7 @@
 # AGENTS.md — SANKALPA Engineering & Collaboration Rules
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Current Milestone:** M2 — Core Platform Engine (Stage 1 audit fixes + Stages 2–8 implemented and verified on `milestone/m2-platform-core` — **NOT yet merged or tagged**). M1 remains unmerged/untagged per modified `ARD-08`. Platform Architecture Revision v2.0 (`ARD-01`–`ARD-15` & `Q1`–`Q12`) **approved `2026-12-21`**.  
+> **Current Milestone:** M2 — Core Platform Engine (Stage 1 audit fixes + Stages 2–8 + hardening & custom `yes_no` template round-trip fix implemented and verified via automated/API suites on `milestone/m2-platform-core` — **NOT yet merged or tagged**; live Chrome browser verification remains pending). M1 remains unmerged/untagged per modified `ARD-08`. Platform Architecture Revision v2.0 (`ARD-01`–`ARD-15` & `Q1`–`Q12`) **approved `2026-12-21`**.  
 > **Last Updated:** 2026-12-23
 
 This file governs how human developers and AI coding agents (including OpenAI Codex and Antigravity) collaborate on SANKALPA. Read this file before planning, writing, reviewing, or committing any change.
@@ -34,7 +34,7 @@ All root documents below are the single source of truth and must remain mutually
 | [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) | Milestone roadmap (`M0`–`M8`), `ARD-08` M1 gate, acceptance criteria, risk register (`R-01`–`R-18`) |
 | [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md) | Active milestone status, approved ARD (`ARD-01`–`ARD-15`), `Q1`–`Q12`, & OD logs, next steps |
 | [M1_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M1_PLAN.md) | Executed M1 foundation plan (preserved checkpoint record) |
-| [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | Approved 8-stage M2 Core Platform Engine plan (pre-implementation; awaiting `ARD-08` M1 gate & start approval) |
+| [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | Executed 8-stage M2 Core Platform Engine plan (implemented & hardened on `milestone/m2-platform-core`; awaiting live Chrome browser verification & merge/tag approval) |
 
 **Documentation Sync Rule:** Whenever a change alters a route, table/column, API endpoint, scoring rule, milestone scope, or dependency, update the owning document(s) and `PROGRESS.md` in the same reviewable diff.
 
