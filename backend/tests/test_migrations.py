@@ -78,4 +78,4 @@ def test_health_reports_applied_schema_revision(client: TestClient, sqlite_db_pa
     command.upgrade(cfg, "head")
     response_head = client.get("/api/v1/health")
     assert response_head.status_code == 200
-    assert response_head.json()["schema_revision"] == "0002b_configurable_platform_core"
+    assert response_head.json()["schema_revision"] == "0003_scoring_v2_and_reflections"

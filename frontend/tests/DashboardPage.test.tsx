@@ -131,6 +131,48 @@ describe('DashboardPage', () => {
     });
   });
 
+  it('renders live calculated score, coverage, genuine zero vs insufficient data', async () => {
+    vi.spyOn(apiClient, 'getDashboardToday').mockResolvedValue({
+      ...MOCK_TODAY,
+      today_score: {
+        id: 'ds1',
+        persisted: true,
+        record_date: '2026-12-23',
+        formula_version: 'v2.0.0',
+        total_score: '92.86',
+        coverage_pct: '87.50',
+        min_coverage_pct_snapshot: '50.00',
+        active_trackers_count: 2,
+        scheduled_scored_count: 3,
+        partial_count: 1,
+        opted_in_trackers_count: 3,
+        is_valid_day: true,
+        output_quality_index: null,
+        consistency_index_14d: '88.00',
+        missing_policy_used: 'normalize_active',
+        config_snapshot_json: {},
+        workspace_summaries: [],
+        category_summaries: [],
+        tracker_snapshots: [],
+        is_current: true,
+        computed_at_utc: '2026-12-23T12:00:00Z',
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('92.9')).toBeInTheDocument();
+    expect(screen.getByText('Elite')).toBeInTheDocument();
+    expect(screen.getByText('87.50%')).toBeInTheDocument();
+    expect(screen.getByText('1 partial')).toBeInTheDocument();
+    expect(screen.getByText('v2.0.0')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /View Breakdown & Reflection/i })).toBeInTheDocument();
+  });
+
   it('renders In Progress state cleanly when fewer than 5 categories are logged', () => {
     render(<ScoreRing score={null} loggedCount={3} />);
     expect(screen.getByText('—')).toBeInTheDocument();

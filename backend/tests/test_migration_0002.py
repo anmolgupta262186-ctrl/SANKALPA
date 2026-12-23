@@ -146,11 +146,13 @@ def _make_tracker(
 def test_linear_alembic_revision_chain(tmp_path: Path) -> None:
     cfg = _make_alembic_config(f"sqlite:///{tmp_path / 'chain.db'}")
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0002b_configurable_platform_core"]
+    assert script.get_heads() == ["0003_scoring_v2_and_reflections"]
 
+    rev_3 = script.get_revision("0003_scoring_v2_and_reflections")
     rev_2b = script.get_revision("0002b_configurable_platform_core")
     rev_2a = script.get_revision("0002a_password_reset_tokens")
     rev_1 = script.get_revision("0001_initial_core_tables")
+    assert rev_3 is not None and rev_3.down_revision == "0002b_configurable_platform_core"
     assert rev_2b is not None and rev_2b.down_revision == "0002a_password_reset_tokens"
     assert rev_2a is not None and rev_2a.down_revision == "0001_initial_core_tables"
     assert rev_1 is not None and rev_1.down_revision is None
@@ -177,12 +179,12 @@ def test_step_by_step_migration_round_trip_and_counts(tmp_path: Path) -> None:
     command.upgrade(cfg, "0002a_password_reset_tokens")
     assert _app_tables() == M1_TABLES | M2A_TABLES
 
-    # Step 3: 0002b / head (16 tables: 5 M1 + 11 M2)
+    # Step 3: 0002b (16 tables: 5 M1 + 11 M2)
     command.upgrade(cfg, "0002b_configurable_platform_core")
     assert _app_tables() == ALL_STAGE1_TABLES
     assert len(ALL_STAGE1_TABLES) == 16
     assert len(M2A_TABLES | M2B_TABLES) == 11
-    assert set(Base.metadata.tables.keys()) == ALL_STAGE1_TABLES
+    assert ALL_STAGE1_TABLES.issubset(set(Base.metadata.tables.keys()))
 
     # Step-by-step downgrade back to base
     command.downgrade(cfg, "0002a_password_reset_tokens")
@@ -196,7 +198,7 @@ def test_step_by_step_migration_round_trip_and_counts(tmp_path: Path) -> None:
 
     # Re-upgrade cleanly to head and confirm v1.0.0 formula + 10 seeds survived
     command.upgrade(cfg, "head")
-    assert _app_tables() == ALL_STAGE1_TABLES
+    assert ALL_STAGE1_TABLES.issubset(_app_tables())
     engine = build_engine(db_url)
     try:
         with Session(engine) as session:
