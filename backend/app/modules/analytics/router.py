@@ -19,6 +19,8 @@ from app.modules.analytics.schemas import (
     AnalyticsTrendsRead,
 )
 from app.modules.auth.models import User
+from app.modules.gamification import service as gamification_service
+from app.modules.gamification.schemas import GamificationProfileRead
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -135,3 +137,11 @@ def get_analytics_correlations(
         series_y=series_y,
         include_archived=include_archived,
     )
+
+
+@router.get("/gamification", response_model=GamificationProfileRead)
+def get_analytics_gamification(
+    current_user: CurrentUser,
+    db: DbSession,
+) -> GamificationProfileRead:
+    return gamification_service.get_profile(db, current_user.id)

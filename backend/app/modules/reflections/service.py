@@ -239,6 +239,10 @@ def upsert_reflection(
         )
         db.add(row)
 
+    db.flush()
+    from app.modules.gamification import service as gamification_service
+
+    gamification_service.on_reflection_saved(db, user_id, period_type, period_key)
     db.commit()
     db.refresh(row)
     return _to_read(row)

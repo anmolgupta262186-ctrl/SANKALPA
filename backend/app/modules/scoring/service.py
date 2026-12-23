@@ -771,6 +771,10 @@ def persist_daily_score(
             )
         )
     db.flush()
+    if row.is_valid_day:
+        from app.modules.gamification import service as gamification_service
+
+        gamification_service.on_valid_score_persisted(db, user_id, record_date, row.total_score)
     if commit:
         db.commit()
         db.refresh(row)
