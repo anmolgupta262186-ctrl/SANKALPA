@@ -194,8 +194,8 @@ export function DashboardPage() {
           <h2 className="text-text-primary text-lg font-semibold tracking-tight">Dashboard</h2>
           <p className="text-text-muted text-xs">
             Today is <span className="metric-value text-text-secondary">{todayIso}</span>
-            {dashboard?.timezone ? ` (${dashboard.timezone})` : ''} · Live scoring v2.0.0 arrives in
-            Milestone M4
+            {dashboard?.timezone ? ` (${dashboard.timezone})` : ''} · Scoring v2.0.0, Analytics &
+            Progression live
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

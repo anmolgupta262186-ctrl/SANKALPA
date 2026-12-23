@@ -45,9 +45,14 @@ const WIDGET_OPTIONS: Array<{ value: WidgetType; label: string; description: str
     description: 'Activity overview for one workspace or all active workspaces.',
   },
   {
+    value: 'analytics_trend',
+    label: 'Performance Trend',
+    description: 'Compact 7d or 30d Daily Performance Score chart with honest missing-data gaps.',
+  },
+  {
     value: 'streak_xp',
-    label: 'Consistency & Streak',
-    description: 'Active streak, 30d active days, and entry total (XP lands in M5).',
+    label: 'Level, XP & Streak',
+    description: 'Live level progress, XP total, active streak with grace token, and achievements.',
   },
   {
     value: 'daily_notes',
@@ -57,7 +62,7 @@ const WIDGET_OPTIONS: Array<{ value: WidgetType; label: string; description: str
   {
     value: 'score_ring',
     label: 'Daily Score Ring',
-    description: 'Shows today logged/scheduled progress (live v2.0.0 score arrives in M4).',
+    description: 'Live v2.0.0 Daily Performance Score, coverage %, and partial-data indicator.',
   },
 ];
 
@@ -77,11 +82,13 @@ export function AddWidgetModal({
   const [isPinned, setIsPinned] = useState(false);
   const [trackerId, setTrackerId] = useState('');
   const [workspaceId, setWorkspaceId] = useState('');
+  const [trendWindow, setTrendWindow] = useState<'7d' | '30d'>('30d');
   const [localError, setLocalError] = useState<string | null>(null);
 
   const needsTracker = widgetType === 'tracker_kpi' || widgetType === 'tracker_quick_log';
   const optionalTracker = widgetType === 'calendar_heatmap';
   const optionalWorkspace = widgetType === 'workspace_summary';
+  const isTrend = widgetType === 'analytics_trend';
   const selectedMeta = WIDGET_OPTIONS.find((o) => o.value === widgetType);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -97,6 +104,9 @@ export function AddWidgetModal({
     }
     if (optionalWorkspace && workspaceId) {
       config.workspace_id = workspaceId;
+    }
+    if (isTrend) {
+      config.window = trendWindow;
     }
     onCreate({
       widget_type: widgetType,
@@ -171,6 +181,17 @@ export function AddWidgetModal({
                 {ws.name}
               </option>
             ))}
+          </Select>
+        )}
+
+        {isTrend && (
+          <Select
+            label="Trend window"
+            value={trendWindow}
+            onChange={(e) => setTrendWindow(e.target.value as '7d' | '30d')}
+          >
+            <option value="7d">Last 7 days</option>
+            <option value="30d">Last 30 days</option>
           </Select>
         )}
 

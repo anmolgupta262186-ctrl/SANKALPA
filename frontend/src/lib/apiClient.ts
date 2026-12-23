@@ -1,6 +1,13 @@
 import { ApiError } from './errors';
 import type {
+  AchievementsCatalogRead,
   AggregationPeriod,
+  AnalyticsBreakdownRead,
+  AnalyticsCompareRead,
+  AnalyticsCorrelationsRead,
+  AnalyticsGranularity,
+  AnalyticsOverviewRead,
+  AnalyticsTrendsRead,
   CalendarHeatmapRead,
   CalendarMonthRead,
   CalendarWeekRead,
@@ -17,6 +24,10 @@ import type {
   ForgotPasswordResponse,
   FormulaVersionCreate,
   FormulaVersionRead,
+  GamificationEventType,
+  GamificationHistoryRead,
+  GamificationProfileRead,
+  GamificationSyncResponse,
   PaginatedEntriesRead,
   PresetStatusKind,
   RatingPreviewRequest,
@@ -144,6 +155,7 @@ export interface SettingsRead {
   active_formula_version: string;
   scoring_missing_policy: MissingPolicy;
   scoring_min_coverage_pct?: string;
+  gamification_enabled?: boolean;
   hide_private_mode: boolean;
   vault_enabled: boolean;
   vault_autolock_seconds: number;
@@ -162,6 +174,7 @@ export interface SettingsUpdate {
   active_formula_version?: string;
   scoring_missing_policy?: MissingPolicy;
   scoring_min_coverage_pct?: string;
+  gamification_enabled?: boolean;
   hide_private_mode?: boolean;
   vault_autolock_seconds?: number;
   vault_include_restraint_signal?: boolean;
@@ -686,4 +699,112 @@ export const apiClient = {
     request<void>(`/reflections/${periodType}/${encodeURIComponent(periodKey)}`, {
       method: 'DELETE',
     }),
+
+  // M5: Analytics, Trends, Correlations & Gamification
+  getAnalyticsOverview: (params?: {
+    fromDate?: string;
+    toDate?: string;
+    preset?: string;
+    includeArchived?: boolean;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.fromDate) qs.set('from_date', params.fromDate);
+    if (params?.toDate) qs.set('to_date', params.toDate);
+    if (params?.preset) qs.set('preset', params.preset);
+    if (params?.includeArchived) qs.set('include_archived', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<AnalyticsOverviewRead>(`/analytics/overview${suffix}`);
+  },
+  getAnalyticsTrends: (params?: {
+    fromDate?: string;
+    toDate?: string;
+    granularity?: AnalyticsGranularity;
+    trackerId?: string;
+    workspaceId?: string;
+    categoryId?: string;
+    includeArchived?: boolean;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.fromDate) qs.set('from_date', params.fromDate);
+    if (params?.toDate) qs.set('to_date', params.toDate);
+    if (params?.granularity) qs.set('granularity', params.granularity);
+    if (params?.trackerId) qs.set('tracker_id', params.trackerId);
+    if (params?.workspaceId) qs.set('workspace_id', params.workspaceId);
+    if (params?.categoryId) qs.set('category_id', params.categoryId);
+    if (params?.includeArchived) qs.set('include_archived', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<AnalyticsTrendsRead>(`/analytics/trends${suffix}`);
+  },
+  getAnalyticsBreakdown: (params?: {
+    fromDate?: string;
+    toDate?: string;
+    includeArchived?: boolean;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.fromDate) qs.set('from_date', params.fromDate);
+    if (params?.toDate) qs.set('to_date', params.toDate);
+    if (params?.includeArchived) qs.set('include_archived', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<AnalyticsBreakdownRead>(`/analytics/breakdown${suffix}`);
+  },
+  getAnalyticsCompare: (params?: {
+    preset?: string;
+    periodAFrom?: string;
+    periodATo?: string;
+    periodBFrom?: string;
+    periodBTo?: string;
+    trackerId?: string;
+    workspaceId?: string;
+    categoryId?: string;
+    includeArchived?: boolean;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.preset) qs.set('preset', params.preset);
+    if (params?.periodAFrom) qs.set('period_a_from', params.periodAFrom);
+    if (params?.periodATo) qs.set('period_a_to', params.periodATo);
+    if (params?.periodBFrom) qs.set('period_b_from', params.periodBFrom);
+    if (params?.periodBTo) qs.set('period_b_to', params.periodBTo);
+    if (params?.trackerId) qs.set('tracker_id', params.trackerId);
+    if (params?.workspaceId) qs.set('workspace_id', params.workspaceId);
+    if (params?.categoryId) qs.set('category_id', params.categoryId);
+    if (params?.includeArchived) qs.set('include_archived', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<AnalyticsCompareRead>(`/analytics/compare${suffix}`);
+  },
+  getAnalyticsCorrelations: (params?: {
+    fromDate?: string;
+    toDate?: string;
+    seriesX?: string;
+    seriesY?: string;
+    includeArchived?: boolean;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.fromDate) qs.set('from_date', params.fromDate);
+    if (params?.toDate) qs.set('to_date', params.toDate);
+    if (params?.seriesX) qs.set('series_x', params.seriesX);
+    if (params?.seriesY) qs.set('series_y', params.seriesY);
+    if (params?.includeArchived) qs.set('include_archived', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<AnalyticsCorrelationsRead>(`/analytics/correlations${suffix}`);
+  },
+  getGamificationProfile: () => request<GamificationProfileRead>('/gamification/profile'),
+  getGamificationHistory: (params?: {
+    eventType?: GamificationEventType;
+    fromDate?: string;
+    toDate?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.eventType) qs.set('event_type', params.eventType);
+    if (params?.fromDate) qs.set('from_date', params.fromDate);
+    if (params?.toDate) qs.set('to_date', params.toDate);
+    if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+    if (params?.offset !== undefined) qs.set('offset', String(params.offset));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<GamificationHistoryRead>(`/gamification/history${suffix}`);
+  },
+  getGamificationAchievements: () => request<AchievementsCatalogRead>('/gamification/achievements'),
+  syncGamificationRewards: () =>
+    request<GamificationSyncResponse>('/gamification/sync', { method: 'POST' }),
 };

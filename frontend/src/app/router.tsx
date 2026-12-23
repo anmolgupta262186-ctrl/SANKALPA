@@ -6,6 +6,7 @@ import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { SetupWizardPage } from '../features/auth/SetupWizardPage';
+import { AnalyticsPage } from '../features/analytics/AnalyticsPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
 import { DailyInspectorPage } from '../features/calendar/DailyInspectorPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
@@ -40,7 +41,6 @@ function BootstrapLoadingScreen() {
 
 export function AppRouter() {
   const { status, user, connectionStatus, bootstrapError, retryBootstrap, logout } = useAuth();
-  const analyticsRoute = APP_ROUTES.find((r) => r.path === '/analytics');
   const telemetryRoute = APP_ROUTES.find((r) => r.path === '/telemetry');
 
   if (status === 'loading') {
@@ -106,9 +106,7 @@ export function AppRouter() {
         <Route path="/trackers/:id" element={<TrackerDetailPage />} />
         <Route path="/scoring" element={<ScoringPage />} />
         <Route path="/w/:slug" element={<WorkspacePage />} />
-        {analyticsRoute && (
-          <Route path="/analytics" element={<ModulePlaceholderPage route={analyticsRoute} />} />
-        )}
+        <Route path="/analytics" element={<AnalyticsPage />} />
         {telemetryRoute && (
           <Route path="/telemetry" element={<ModulePlaceholderPage route={telemetryRoute} />} />
         )}
