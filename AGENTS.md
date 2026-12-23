@@ -1,8 +1,8 @@
 # AGENTS.md — SANKALPA Engineering & Collaboration Rules
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Current Milestone:** M1 — Project Foundation and Core Application (Implemented on `milestone/m1-foundation`, including ancestor `3f9f262` local-only recovery CLI — **NOT yet merged or tagged `m1-complete` per modified `ARD-08`**; pending manual browser verification, issue resolution, git verification, and final M1 readiness report). Platform Architecture Revision v2.0 (`ARD-01`–`ARD-15` & `Q1`–`Q12`) **approved `2026-12-21`** (implementation NOT yet started).  
-> **Last Updated:** 2026-12-21
+> **Current Milestone:** M2 — Core Platform Engine (Stage 1 audit fixes + Stages 2–8 implemented and verified on `milestone/m2-platform-core` — **NOT yet merged or tagged**). M1 remains unmerged/untagged per modified `ARD-08`. Platform Architecture Revision v2.0 (`ARD-01`–`ARD-15` & `Q1`–`Q12`) **approved `2026-12-21`**.  
+> **Last Updated:** 2026-12-23
 
 This file governs how human developers and AI coding agents (including OpenAI Codex and Antigravity) collaborate on SANKALPA. Read this file before planning, writing, reviewing, or committing any change.
 

@@ -2,9 +2,9 @@
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
 > **Milestone:** **M2 — Core Platform Engine (`0002a_password_reset_tokens` [`1` table] + `0002b_configurable_platform_core` [`10` tables] = `11` M2 tables; `25` canonical schema tables total)**  
-> **Status:** **Architecture Approved (`ARD-01`–`ARD-15` & `Q1`–`Q12`, 2026-12-21) — Pre-Implementation Only (Awaiting `ARD-08` M1 Gate & Explicit Start Approval; ZERO code written)**  
+> **Status:** **Stage 1 (`c941f2c`) + Audit Fixes + Stages 2–8 Implemented & Verified on `milestone/m2-platform-core` (NO merges / NO milestone tags yet)**  
 > **Baseline Checkpoints Preserved:** `M0` (`af0b0e8`, tag `m0-complete` on `master`) · `M1` on `milestone/m1-foundation` (branch ancestor `3f9f262` includes local-only emergency account recovery CLI — **NOT yet merged or tagged `m1-complete` per modified `ARD-08`**)  
-> **Date:** 2026-12-21  
+> **Date:** 2026-12-23  
 > **Canonical References:** [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) · [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) · [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md)
 
 ---

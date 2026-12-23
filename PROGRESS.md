@@ -1,10 +1,10 @@
 # PROGRESS.md — SANKALPA Project Status & Decision Log
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Active State:** **M2 Architecture Approved (`ARD-01`–`ARD-15` & `Q1`–`Q12`, 2026-12-21) on `docs/m2-architecture-planning` — Pre-Implementation Only (ZERO code changed)**  
+> **Active State:** **M2 Core Platform Engine — Stage 1 Audit Fixes + Stages 2–8 Implemented & Verified on `milestone/m2-platform-core` (NO merges / NO milestone tags yet)**  
 > **M0 Checkpoint:** `af0b0e825ce7cf4af3ffb70a5acf8bc62cc6ec4b` (tag `m0-complete` on `master`)  
 > **M1 Branch:** `milestone/m1-foundation` (branch ancestor `3f9f262` adds local-only emergency account recovery CLI) — **NOT yet merged or tagged `m1-complete` per modified `ARD-08`**  
-> **Last Updated:** 2026-12-21
+> **Last Updated:** 2026-12-23
 
 ---
 
@@ -14,7 +14,7 @@
 | :---: | :--- | :--- | :--- |
 | **M0** | Research & architecture | **Completed (`m0-complete`)** | Committed at `af0b0e8`, tagged `m0-complete` on `master` |
 | **M1** | Project foundation & core app | **Implemented on Branch (`3f9f262` ancestor) — Pending `ARD-08` Gate** | Includes security hardening (`837a846`), Web Locks refresh (`8f21e00`), & local recovery CLI (`3f9f262`). **Pending manual browser verification, issue fixes, git verification & final M1 readiness report. DO NOT merge/tag yet.** |
-| **M2** | Core platform engine (`0002a` [`1`] + `0002b` [`10`] = `11` tables; `25` total) | **Architecture Approved — Awaiting `ARD-08` M1 Gate** | Approved [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) (8 stages): `ARD-01`–`ARD-15` & `Q1`–`Q12` locked in; zero code written *(Vault gated independently per `Q9`)* |
+| **M2** | Core platform engine (`0002a` [`1`] + `0002b` [`10`] = `11` tables; `25` total) | **Implemented & Verified on Branch (`milestone/m2-platform-core`)** | Stage 1 (`c941f2c`) + audit fixes + Stages 2–8 implemented (`85` pytest, `25` Vitest, ruff, mypy strict, eslint, prettier, tsc, vite build green). Pending manual live browser review & explicit approval before merge/tag *(Vault gated independently per `Q9`)* |
 | **M3** | Full calendar suite & dashboard widgets | Not Started | 52–53w Yearly GitHub Heatmap, Weekly Matrix, interactive `sm`/`md`/`lg` widgets, dynamic `Cmd/Ctrl+K` (excludes private/Vault) |
 | **M4** | Scoring `v2.0.0` & reflections (`0003`) | Not Started | `ARD-05` 8 conditions, configurable coverage, `v1.0.0` preserved, core reflections |
 | **M5** | Analytics & intelligence (`0004`) | Not Started | Trends, comparisons, Pearson `r` (`n >= 14`), XP/streaks |
