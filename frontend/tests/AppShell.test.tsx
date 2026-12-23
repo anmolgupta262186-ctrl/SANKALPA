@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { AppShell } from '../src/app/layout/AppShell';
 import { APP_ROUTES } from '../src/app/routes';
+import { apiClient } from '../src/lib/apiClient';
 
 function renderShell(initialPath = '/') {
   return render(
@@ -18,13 +19,25 @@ function renderShell(initialPath = '/') {
   );
 }
 
+beforeEach(() => {
+  vi.spyOn(apiClient, 'listWorkspaces').mockResolvedValue([]);
+  vi.spyOn(apiClient, 'listTrackers').mockResolvedValue([]);
+  vi.spyOn(apiClient, 'getSettings').mockRejectedValue(new Error('not needed'));
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('AppShell', () => {
-  it('renders all 11 approved routes grouped inside the desktop sidebar', () => {
+  it('renders Core System and System groups plus distinct quick actions inside the sidebar', () => {
     renderShell('/');
     const sidebar = screen.getByRole('complementary', { name: 'Primary navigation' });
-    expect(within(sidebar).getByText('Core')).toBeInTheDocument();
-    expect(within(sidebar).getByText('Trackers')).toBeInTheDocument();
+    expect(within(sidebar).getByText('Core System')).toBeInTheDocument();
+    expect(within(sidebar).getByText('My Workspaces')).toBeInTheDocument();
     expect(within(sidebar).getByText('System')).toBeInTheDocument();
+    expect(within(sidebar).getByRole('button', { name: 'Add Tracker' })).toBeInTheDocument();
+    expect(within(sidebar).getByRole('button', { name: 'Create Workspace' })).toBeInTheDocument();
 
     for (const route of APP_ROUTES) {
       expect(within(sidebar).getByRole('link', { name: route.label })).toHaveAttribute(
@@ -60,10 +73,10 @@ describe('AppShell', () => {
     expect(within(dialog).getByText('No matching routes.')).toBeInTheDocument();
 
     await user.clear(searchInput);
-    await user.type(searchInput, 'Finance');
+    await user.type(searchInput, 'Calendar');
     await user.keyboard('{Enter}');
 
     expect(screen.queryByRole('dialog', { name: 'Quick Navigation' })).not.toBeInTheDocument();
-    expect(screen.getByText('View: Finance')).toBeInTheDocument();
+    expect(screen.getByText('View: Calendar')).toBeInTheDocument();
   });
 });

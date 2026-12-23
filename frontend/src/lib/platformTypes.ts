@@ -1,0 +1,578 @@
+export type EntryMode = 'single_daily' | 'multi_entry';
+export type TrackingMode = 'manual_input' | 'yes_no';
+export type Visibility = 'standard' | 'private';
+export type FieldType =
+  | 'boolean'
+  | 'number'
+  | 'duration'
+  | 'rating'
+  | 'checklist'
+  | 'text'
+  | 'select'
+  | 'multi_select'
+  | 'currency'
+  | 'time_of_day';
+export type AggregationMode = 'sum' | 'avg' | 'latest' | 'max' | 'min' | 'count';
+export type EntrySource = 'manual' | 'timer' | 'telemetry' | 'import';
+export type ScoringRuleType =
+  | 'binary'
+  | 'threshold_linear'
+  | 'cap_decay'
+  | 'target_band'
+  | 'scale_linear'
+  | 'checklist_ratio'
+  | 'range_tiers'
+  | 'composite_weighted';
+export type PresetStatusKind = 'complete' | 'partial' | 'missed' | 'neutral';
+export type SummaryStatusKind = PresetStatusKind | 'unlogged';
+export type AggregationPeriod = 'daily' | 'weekly' | 'monthly' | 'custom';
+export type WidgetSize = 'sm' | 'md' | 'lg';
+export type WidgetType =
+  | 'score_ring'
+  | 'calendar_heatmap'
+  | 'tracker_kpi'
+  | 'tracker_quick_log'
+  | 'workspace_summary'
+  | 'streak_xp'
+  | 'daily_notes';
+
+export const ALLOWED_ICONS = [
+  'activity',
+  'award',
+  'book-open',
+  'brain',
+  'briefcase',
+  'calendar',
+  'check-square',
+  'clock',
+  'code',
+  'compass',
+  'droplets',
+  'dumbbell',
+  'flame',
+  'folder',
+  'heart',
+  'home',
+  'layers',
+  'leaf',
+  'list-checks',
+  'moon',
+  'music',
+  'notebook',
+  'sparkles',
+  'smartphone',
+  'star',
+  'sun',
+  'tag',
+  'target',
+  'timer',
+  'trending-up',
+  'trophy',
+  'utensils',
+  'wallet',
+  'zap',
+] as const;
+
+export const ALLOWED_COLOR_TOKENS = [
+  { key: 'indigo', hex: '#6366f1', label: 'Indigo' },
+  { key: 'emerald', hex: '#10b981', label: 'Emerald' },
+  { key: 'amber', hex: '#f59e0b', label: 'Amber' },
+  { key: 'rose', hex: '#f43f5e', label: 'Rose' },
+  { key: 'sky', hex: '#38bdf8', label: 'Sky' },
+  { key: 'violet', hex: '#8b5cf6', label: 'Violet' },
+  { key: 'teal', hex: '#14b8a6', label: 'Teal' },
+  { key: 'slate', hex: '#64748b', label: 'Slate' },
+] as const;
+
+export function resolveColorHex(token: string): string {
+  if (token.startsWith('#')) return token;
+  const match = ALLOWED_COLOR_TOKENS.find((c) => c.key === token);
+  return match?.hex ?? '#6366f1';
+}
+
+export interface RecoveryStatusResponse {
+  email_recovery_enabled: boolean;
+}
+
+export interface ForgotPasswordResponse {
+  message: string;
+}
+
+export interface ResetPasswordResponse {
+  message: string;
+}
+
+export interface WorkspaceRead {
+  id: string;
+  user_id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  icon: string;
+  color_token: string;
+  sort_order: number;
+  is_archived: boolean;
+  tracker_count: number;
+  created_at_utc: string;
+  updated_at_utc: string;
+  version: number;
+}
+
+export interface WorkspaceCreate {
+  name: string;
+  slug: string;
+  description?: string | null;
+  icon?: string;
+  color_token?: string;
+  sort_order?: number;
+}
+
+export interface WorkspaceUpdate {
+  version: number;
+  name?: string;
+  slug?: string;
+  description?: string | null;
+  icon?: string;
+  color_token?: string;
+  sort_order?: number;
+}
+
+export interface CategoryRead {
+  id: string;
+  user_id: string;
+  workspace_id: string;
+  parent_category_id: string | null;
+  name: string;
+  icon: string;
+  color_token: string;
+  sort_order: number;
+  is_archived: boolean;
+  created_at_utc: string;
+  updated_at_utc: string;
+  version: number;
+}
+
+export interface CategoryCreate {
+  name: string;
+  parent_category_id?: string | null;
+  icon?: string;
+  color_token?: string;
+  sort_order?: number;
+}
+
+export interface CategoryUpdate {
+  version: number;
+  name?: string;
+  parent_category_id?: string | null;
+  icon?: string;
+  color_token?: string;
+  sort_order?: number;
+}
+
+export interface TrackerFieldCreate {
+  field_key: string;
+  label: string;
+  field_type: FieldType;
+  unit?: string | null;
+  is_required?: boolean;
+  is_primary_metric?: boolean;
+  aggregation_mode?: AggregationMode;
+  default_value_json?: unknown;
+  validation_json?: Record<string, unknown>;
+  sort_order?: number;
+}
+
+export interface TrackerFieldRead extends TrackerFieldCreate {
+  id: string;
+  user_id: string;
+  tracker_id: string;
+  unit: string | null;
+  is_required: boolean;
+  is_primary_metric: boolean;
+  aggregation_mode: AggregationMode;
+  validation_json: Record<string, unknown>;
+  sort_order: number;
+  is_archived: boolean;
+  created_at_utc: string;
+  updated_at_utc: string;
+  version: number;
+}
+
+export interface TrackerFieldUpdate {
+  version: number;
+  field_key?: string;
+  label?: string;
+  field_type?: FieldType;
+  unit?: string | null;
+  is_required?: boolean;
+  is_primary_metric?: boolean;
+  aggregation_mode?: AggregationMode;
+  default_value_json?: unknown;
+  validation_json?: Record<string, unknown>;
+  sort_order?: number;
+}
+
+export interface StatusConfigEntry {
+  label: string;
+  status_kind: SummaryStatusKind;
+  color_token: string;
+}
+
+export interface RangeTier {
+  min: string | null;
+  min_inclusive: boolean;
+  max: string | null;
+  max_inclusive: boolean;
+  rating: string;
+  label: string;
+  status_kind?: PresetStatusKind | null;
+}
+
+export interface TrackerRead {
+  id: string;
+  user_id: string;
+  workspace_id: string | null;
+  category_id: string | null;
+  template_key: string | null;
+  name: string;
+  description: string | null;
+  icon: string;
+  color_token: string;
+  entry_mode: EntryMode;
+  tracking_mode: TrackingMode;
+  target_config_json: Record<string, unknown> | null;
+  schedule_json: Record<string, unknown>;
+  status_config_json: Record<string, unknown>;
+  show_in_calendar: boolean;
+  visibility: Visibility;
+  rating_enabled: boolean;
+  rating_config_json: Record<string, unknown> | null;
+  scoring_enabled: boolean;
+  scoring_weight: string;
+  scoring_rule_type: ScoringRuleType | null;
+  scoring_config_json: Record<string, unknown> | null;
+  connector_key: string | null;
+  sort_order: number;
+  is_archived: boolean;
+  archived_at_utc: string | null;
+  entry_count: number;
+  created_at_utc: string;
+  updated_at_utc: string;
+  version: number;
+  fields: TrackerFieldRead[];
+}
+
+export interface TrackerCreate {
+  workspace_id?: string | null;
+  category_id?: string | null;
+  template_key?: string | null;
+  name: string;
+  description?: string | null;
+  icon?: string;
+  color_token?: string;
+  entry_mode?: EntryMode;
+  tracking_mode?: TrackingMode;
+  target_config_json?: Record<string, unknown> | null;
+  schedule_json?: Record<string, unknown>;
+  status_config_json?: Record<string, unknown> | null;
+  show_in_calendar?: boolean;
+  visibility?: Visibility;
+  rating_enabled?: boolean;
+  rating_config_json?: Record<string, unknown> | null;
+  scoring_enabled?: boolean;
+  scoring_weight?: string;
+  scoring_rule_type?: ScoringRuleType | null;
+  scoring_config_json?: Record<string, unknown> | null;
+  connector_key?: string | null;
+  sort_order?: number;
+  fields?: TrackerFieldCreate[];
+  confirm_private_scoring?: boolean;
+}
+
+export interface TrackerUpdate {
+  version: number;
+  workspace_id?: string | null;
+  category_id?: string | null;
+  name?: string;
+  description?: string | null;
+  icon?: string;
+  color_token?: string;
+  entry_mode?: EntryMode;
+  tracking_mode?: TrackingMode;
+  target_config_json?: Record<string, unknown> | null;
+  schedule_json?: Record<string, unknown>;
+  status_config_json?: Record<string, unknown>;
+  show_in_calendar?: boolean;
+  visibility?: Visibility;
+  rating_enabled?: boolean;
+  rating_config_json?: Record<string, unknown> | null;
+  scoring_enabled?: boolean;
+  scoring_weight?: string;
+  scoring_rule_type?: ScoringRuleType | null;
+  scoring_config_json?: Record<string, unknown> | null;
+  sort_order?: number;
+  confirm_private_scoring?: boolean;
+}
+
+export interface TrackerEntryCreate {
+  record_date?: string | null;
+  occurred_at_utc?: string | null;
+  values_json: Record<string, unknown>;
+  status_override_key?: string | null;
+  notes?: string | null;
+  source?: EntrySource;
+  client_entry_id?: string | null;
+}
+
+export interface TrackerEntryUpdate {
+  version: number;
+  record_date?: string | null;
+  occurred_at_utc?: string | null;
+  values_json?: Record<string, unknown> | null;
+  status_override_key?: string | null;
+  notes?: string | null;
+}
+
+export interface TrackerEntryRead {
+  id: string;
+  user_id: string;
+  tracker_id: string;
+  record_date: string;
+  occurred_at_utc: string;
+  values_json: Record<string, unknown>;
+  primary_numeric_value: string | null;
+  primary_boolean_value: boolean | null;
+  target_snapshot_json: Record<string, unknown> | null;
+  completion_ratio: string | null;
+  computed_status_key: string;
+  status_override_key: string | null;
+  notes: string | null;
+  source: EntrySource;
+  client_entry_id: string | null;
+  created_at_utc: string;
+  updated_at_utc: string;
+  version: number;
+}
+
+export interface PaginatedEntriesRead {
+  items: TrackerEntryRead[];
+  next_cursor: string | null;
+}
+
+export interface RatingPreviewRequest {
+  rating_config_json: Record<string, unknown>;
+  test_value?: unknown;
+  unit?: string | null;
+  field_type?: FieldType | null;
+  tracking_mode?: TrackingMode;
+  is_exempt?: boolean;
+  entry_count?: number;
+  achieved_count?: number | null;
+}
+
+export interface RatingPreviewResponse {
+  valid: boolean;
+  normalized_config: Record<string, unknown>;
+  computed_rating: string | null;
+  rating_scale_max: string | null;
+  explanation: Record<string, unknown>;
+}
+
+export interface FieldAggregationStat {
+  field_key: string;
+  field_type: FieldType;
+  mode: AggregationMode;
+  unit_snapshot: string | null;
+  has_entries: boolean;
+  count: number;
+  value: string | number | boolean | null;
+  sum: string | null;
+  avg: string | null;
+  min: string | null;
+  max: string | null;
+  latest: unknown;
+  achieved_count?: number;
+  not_achieved_count?: number;
+  achievement_rate?: string | null;
+}
+
+export interface AggregationBucketSummary {
+  has_entries: boolean;
+  entry_count: number;
+  fields: Record<string, FieldAggregationStat>;
+  yes_no_summary?: {
+    count: number;
+    achieved_count: number;
+    not_achieved_count: number;
+    achievement_rate: string | null;
+  };
+}
+
+export interface AggregationPeriodBucket extends AggregationBucketSummary {
+  period_key: string;
+  start_date: string;
+  end_date: string;
+}
+
+export interface AggregationGroupBucket extends AggregationBucketSummary {
+  group_key: string | null;
+  label: string;
+  share_pct: string | null;
+}
+
+export interface TrackerAggregationsResponse {
+  tracker_id: string;
+  tracking_mode: TrackingMode;
+  period: AggregationPeriod;
+  from_date: string;
+  to_date: string;
+  week_start_day: number;
+  totals: AggregationBucketSummary;
+  buckets: AggregationPeriodBucket[];
+  group_by_field_key: string | null;
+  is_disjoint_partition: boolean;
+  overlap_notice: string | null;
+  groups: AggregationGroupBucket[] | null;
+}
+
+export interface TemplateRead {
+  id: string;
+  user_id: string | null;
+  template_key: string;
+  scope: 'system_starter' | 'user_custom';
+  name: string;
+  description: string | null;
+  icon: string;
+  suggested_workspace_name: string | null;
+  definition_json: Record<string, unknown>;
+  is_archived: boolean;
+  created_at_utc: string;
+  updated_at_utc: string;
+  version: number;
+}
+
+export interface StatusPresetRead {
+  id: string;
+  user_id: string;
+  status_key: string;
+  label: string;
+  status_kind: PresetStatusKind;
+  color_token: string;
+  sort_order: number;
+  is_default: boolean;
+  is_archived: boolean;
+  created_at_utc: string;
+  updated_at_utc: string;
+  version: number;
+}
+
+export interface DayMarkRead {
+  id: string;
+  user_id: string;
+  record_date: string;
+  scope_type: 'overall' | 'tracker';
+  tracker_id: string | null;
+  preset_id: string | null;
+  status_key: string;
+  status_kind: PresetStatusKind;
+  status_label_snapshot: string;
+  color_token_snapshot: string;
+  notes: string | null;
+  created_at_utc: string;
+  updated_at_utc: string;
+  version: number;
+}
+
+export interface DayMarkUpsert {
+  preset_id?: string | null;
+  status_key?: string | null;
+  status_kind?: PresetStatusKind | null;
+  status_label?: string | null;
+  color_token?: string | null;
+  notes?: string | null;
+  version?: number | null;
+}
+
+export interface DailySummaryRead {
+  id: string;
+  user_id: string;
+  tracker_id: string;
+  tracker_name: string | null;
+  tracker_icon: string | null;
+  tracker_color_token: string | null;
+  tracking_mode: TrackingMode | null;
+  record_date: string;
+  is_scheduled: boolean;
+  is_exempt: boolean;
+  entry_count: number;
+  aggregated_value: string | null;
+  field_aggregates_json: Record<string, FieldAggregationStat>;
+  target_value: string | null;
+  completion_ratio: string | null;
+  status_key: string;
+  status_label_snapshot: string;
+  status_kind: SummaryStatusKind;
+  status_source: string;
+  status_color_token: string;
+  computed_rating: string | null;
+  rating_scale_max: string | null;
+  rating_explanation_json: Record<string, unknown> | null;
+  updated_at_utc: string;
+}
+
+export interface DayFlagsRead {
+  record_date: string;
+  day_timezone: string;
+  is_rest_day: boolean;
+  is_sick_or_travel_day: boolean;
+  zero_spend_confirmed: boolean;
+  version: number;
+}
+
+export interface CalendarMonthDay {
+  record_date: string;
+  status_key: string;
+  status_label: string;
+  status_kind: SummaryStatusKind;
+  status_source: string;
+  status_color_token: string;
+  logged_tracker_count: number;
+  scheduled_tracker_count: number;
+  has_manual_mark: boolean;
+  has_notes: boolean;
+  is_rest_day: boolean;
+  is_sick_or_travel_day: boolean;
+  zero_spend_confirmed: boolean;
+  manual_mark: DayMarkRead | null;
+  computed_rating: string | null;
+  rating_scale_max: string | null;
+}
+
+export interface CalendarMonthRead {
+  year: number;
+  month: number;
+  scope: 'overall' | 'tracker';
+  tracker_id: string | null;
+  days: CalendarMonthDay[];
+}
+
+export interface DayInspectorSummariesRead {
+  record_date: string;
+  flags: DayFlagsRead | null;
+  overall_mark: DayMarkRead | null;
+  summaries: DailySummaryRead[];
+}
+
+export interface DashboardWidgetRead {
+  id: string;
+  user_id: string;
+  widget_type: WidgetType;
+  title_override: string | null;
+  config_json: Record<string, unknown>;
+  is_pinned: boolean;
+  size: WidgetSize;
+  sort_order: number;
+  created_at_utc: string;
+  updated_at_utc: string;
+  version: number;
+}

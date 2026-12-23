@@ -1,4 +1,39 @@
 import { ApiError } from './errors';
+import type {
+  AggregationPeriod,
+  CalendarMonthRead,
+  CategoryCreate,
+  CategoryRead,
+  CategoryUpdate,
+  DashboardWidgetRead,
+  DayFlagsRead,
+  DayInspectorSummariesRead,
+  DayMarkRead,
+  DayMarkUpsert,
+  ForgotPasswordResponse,
+  PaginatedEntriesRead,
+  PresetStatusKind,
+  RatingPreviewRequest,
+  RatingPreviewResponse,
+  RecoveryStatusResponse,
+  ResetPasswordResponse,
+  StatusPresetRead,
+  TemplateRead,
+  TrackerAggregationsResponse,
+  TrackerCreate,
+  TrackerEntryCreate,
+  TrackerEntryRead,
+  TrackerEntryUpdate,
+  TrackerFieldCreate,
+  TrackerFieldRead,
+  TrackerFieldUpdate,
+  TrackerRead,
+  TrackerUpdate,
+  Visibility,
+  WorkspaceCreate,
+  WorkspaceRead,
+  WorkspaceUpdate,
+} from './platformTypes';
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1';
 const CSRF_HEADER_VALUE = 'sankalpa-web';
@@ -319,4 +354,219 @@ export const apiClient = {
   getSettings: () => request<SettingsRead>('/settings'),
   updateSettings: (payload: SettingsUpdate) =>
     request<SettingsRead>('/settings', { method: 'PATCH', body: payload }),
+
+  // Optional Email Password Recovery (ARD-13)
+  getRecoveryStatus: () =>
+    request<RecoveryStatusResponse>('/auth/recovery-status', {
+      skipAuth: true,
+      skipRefresh: true,
+    }),
+  requestPasswordReset: (email: string) =>
+    request<ForgotPasswordResponse>('/auth/forgot-password', {
+      method: 'POST',
+      body: { email },
+      skipAuth: true,
+      skipRefresh: true,
+    }),
+  confirmPasswordReset: (token: string, new_password: string) =>
+    request<ResetPasswordResponse>('/auth/reset-password', {
+      method: 'POST',
+      body: { token, new_password },
+      skipAuth: true,
+      skipRefresh: true,
+    }),
+
+  // Workspaces & Categories (ARD-03, ARD-14)
+  listWorkspaces: (includeArchived = false) =>
+    request<WorkspaceRead[]>(`/workspaces?include_archived=${includeArchived}`),
+  getWorkspace: (id: string) => request<WorkspaceRead>(`/workspaces/${id}`),
+  createWorkspace: (payload: WorkspaceCreate) =>
+    request<WorkspaceRead>('/workspaces', { method: 'POST', body: payload }),
+  updateWorkspace: (id: string, payload: WorkspaceUpdate) =>
+    request<WorkspaceRead>(`/workspaces/${id}`, { method: 'PATCH', body: payload }),
+  archiveWorkspace: (id: string) =>
+    request<WorkspaceRead>(`/workspaces/${id}/archive`, { method: 'POST' }),
+  restoreWorkspace: (id: string) =>
+    request<WorkspaceRead>(`/workspaces/${id}/restore`, { method: 'POST' }),
+  deleteWorkspace: (id: string) => request<void>(`/workspaces/${id}`, { method: 'DELETE' }),
+  listCategories: (workspaceId: string, includeArchived = false) =>
+    request<CategoryRead[]>(
+      `/workspaces/${workspaceId}/categories?include_archived=${includeArchived}`,
+    ),
+  createCategory: (workspaceId: string, payload: CategoryCreate) =>
+    request<CategoryRead>(`/workspaces/${workspaceId}/categories`, {
+      method: 'POST',
+      body: payload,
+    }),
+  updateCategory: (id: string, payload: CategoryUpdate) =>
+    request<CategoryRead>(`/categories/${id}`, { method: 'PATCH', body: payload }),
+  archiveCategory: (id: string) =>
+    request<CategoryRead>(`/categories/${id}/archive`, { method: 'POST' }),
+  restoreCategory: (id: string) =>
+    request<CategoryRead>(`/categories/${id}/restore`, { method: 'POST' }),
+  deleteCategory: (id: string) => request<void>(`/categories/${id}`, { method: 'DELETE' }),
+
+  // Trackers, Fields, Entries, Ratings & Aggregations (ARD-02, 09, 11, 14, 15)
+  listTrackers: (params?: {
+    workspaceId?: string;
+    includeArchived?: boolean;
+    includePrivate?: boolean;
+    visibility?: Visibility;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.workspaceId) qs.set('workspace_id', params.workspaceId);
+    if (params?.includeArchived) qs.set('include_archived', 'true');
+    if (params?.includePrivate) qs.set('include_private', 'true');
+    if (params?.visibility) qs.set('visibility', params.visibility);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<TrackerRead[]>(`/trackers${suffix}`);
+  },
+  getTracker: (id: string) => request<TrackerRead>(`/trackers/${id}`),
+  createTracker: (payload: TrackerCreate) =>
+    request<TrackerRead>('/trackers', { method: 'POST', body: payload }),
+  updateTracker: (id: string, payload: TrackerUpdate) =>
+    request<TrackerRead>(`/trackers/${id}`, { method: 'PATCH', body: payload }),
+  archiveTracker: (id: string) =>
+    request<TrackerRead>(`/trackers/${id}/archive`, { method: 'POST' }),
+  restoreTracker: (id: string) =>
+    request<TrackerRead>(`/trackers/${id}/restore`, { method: 'POST' }),
+  deleteTracker: (id: string) => request<void>(`/trackers/${id}`, { method: 'DELETE' }),
+  previewRating: (payload: RatingPreviewRequest) =>
+    request<RatingPreviewResponse>('/trackers/rating-preview', { method: 'POST', body: payload }),
+  addTrackerField: (trackerId: string, payload: TrackerFieldCreate) =>
+    request<TrackerFieldRead>(`/trackers/${trackerId}/fields`, { method: 'POST', body: payload }),
+  updateTrackerField: (trackerId: string, fieldId: string, payload: TrackerFieldUpdate) =>
+    request<TrackerFieldRead>(`/trackers/${trackerId}/fields/${fieldId}`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+  archiveTrackerField: (trackerId: string, fieldId: string) =>
+    request<TrackerFieldRead>(`/trackers/${trackerId}/fields/${fieldId}/archive`, {
+      method: 'POST',
+    }),
+  listEntries: (
+    trackerId: string,
+    params?: { from?: string; to?: string; limit?: number; cursor?: string },
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.cursor) qs.set('cursor', params.cursor);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<PaginatedEntriesRead>(`/trackers/${trackerId}/entries${suffix}`);
+  },
+  createEntry: (trackerId: string, payload: TrackerEntryCreate) =>
+    request<TrackerEntryRead>(`/trackers/${trackerId}/entries`, { method: 'POST', body: payload }),
+  updateEntry: (entryId: string, payload: TrackerEntryUpdate) =>
+    request<TrackerEntryRead>(`/entries/${entryId}`, { method: 'PATCH', body: payload }),
+  deleteEntry: (entryId: string) => request<void>(`/entries/${entryId}`, { method: 'DELETE' }),
+  getTrackerAggregations: (
+    trackerId: string,
+    params: {
+      period: AggregationPeriod;
+      from: string;
+      to: string;
+      fields?: string;
+      aggregation?: string;
+      groupByFieldKey?: string;
+    },
+  ) => {
+    const qs = new URLSearchParams({
+      period: params.period,
+      from: params.from,
+      to: params.to,
+    });
+    if (params.fields) qs.set('fields', params.fields);
+    if (params.aggregation) qs.set('aggregation', params.aggregation);
+    if (params.groupByFieldKey) qs.set('group_by_field_key', params.groupByFieldKey);
+    return request<TrackerAggregationsResponse>(`/trackers/${trackerId}/aggregations?${qs}`);
+  },
+
+  // Templates
+  listTemplates: (scope?: 'system_starter' | 'user_custom') =>
+    request<TemplateRead[]>(scope ? `/templates?scope=${scope}` : '/templates'),
+  saveAsTemplate: (payload: {
+    tracker_id: string;
+    name: string;
+    description?: string | null;
+    icon?: string;
+    suggested_workspace_name?: string | null;
+  }) => request<TemplateRead>('/templates', { method: 'POST', body: payload }),
+  instantiateTemplate: (
+    templateId: string,
+    payload: {
+      workspace_id?: string | null;
+      create_suggested_workspace?: boolean;
+      category_id?: string | null;
+      name_override?: string | null;
+      visibility?: Visibility;
+    },
+  ) =>
+    request<TrackerRead>(`/templates/${templateId}/instantiate`, {
+      method: 'POST',
+      body: payload,
+    }),
+  archiveTemplate: (templateId: string) =>
+    request<TemplateRead>(`/templates/${templateId}/archive`, { method: 'POST' }),
+
+  // Calendar Presets, Marks, Month/Day & Rebuild (ARD-10)
+  listStatusPresets: (includeArchived = false) =>
+    request<StatusPresetRead[]>(`/calendar/status-presets?include_archived=${includeArchived}`),
+  createStatusPreset: (payload: {
+    status_key: string;
+    label: string;
+    status_kind: PresetStatusKind;
+    color_token: string;
+    sort_order?: number;
+  }) => request<StatusPresetRead>('/calendar/status-presets', { method: 'POST', body: payload }),
+  updateStatusPreset: (
+    id: string,
+    payload: {
+      version: number;
+      label?: string;
+      status_kind?: PresetStatusKind;
+      color_token?: string;
+      sort_order?: number;
+    },
+  ) =>
+    request<StatusPresetRead>(`/calendar/status-presets/${id}`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+  archiveStatusPreset: (id: string) =>
+    request<StatusPresetRead>(`/calendar/status-presets/${id}/archive`, { method: 'POST' }),
+  upsertOverallMark: (dateStr: string, payload: DayMarkUpsert) =>
+    request<DayMarkRead>(`/calendar/marks/${dateStr}`, { method: 'PUT', body: payload }),
+  deleteOverallMark: (dateStr: string) =>
+    request<void>(`/calendar/marks/${dateStr}`, { method: 'DELETE' }),
+  upsertTrackerMark: (trackerId: string, dateStr: string, payload: DayMarkUpsert) =>
+    request<DayMarkRead>(`/trackers/${trackerId}/calendar/marks/${dateStr}`, {
+      method: 'PUT',
+      body: payload,
+    }),
+  deleteTrackerMark: (trackerId: string, dateStr: string) =>
+    request<void>(`/trackers/${trackerId}/calendar/marks/${dateStr}`, { method: 'DELETE' }),
+  getOverallMonth: (year: number, month: number) =>
+    request<CalendarMonthRead>(`/calendar/month?year=${year}&month=${month}`),
+  getTrackerMonth: (trackerId: string, year: number, month: number) =>
+    request<CalendarMonthRead>(`/trackers/${trackerId}/calendar/month?year=${year}&month=${month}`),
+  getDaySummaries: (dateStr: string) =>
+    request<DayInspectorSummariesRead>(`/calendar/day/${dateStr}/summaries`),
+  updateDayFlags: (
+    dateStr: string,
+    payload: {
+      is_rest_day: boolean;
+      is_sick_or_travel_day: boolean;
+      zero_spend_confirmed: boolean;
+    },
+  ) => request<DayFlagsRead>(`/calendar/day/${dateStr}/flags`, { method: 'PUT', body: payload }),
+  rebuildSummaries: (payload: { from_date: string; to_date: string; tracker_id?: string | null }) =>
+    request<{ from_date: string; to_date: string; tracker_count: number; rebuilt_rows: number }>(
+      '/calendar/rebuild',
+      { method: 'POST', body: payload },
+    ),
+
+  // Dashboard Widgets
+  listDashboardWidgets: () => request<DashboardWidgetRead[]>('/dashboard/widgets'),
 };

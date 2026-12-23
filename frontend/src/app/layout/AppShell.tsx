@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Outlet, useLocation } from 'react-router';
+import { Outlet, useLocation, useNavigate } from 'react-router';
 import { CommandPalette } from '../../components/CommandPalette';
 import type { ConnectionState } from '../../components/SyncStatusBadge';
+import { AddTrackerModal } from '../../features/trackers/AddTrackerModal';
+import { WorkspaceFormModal } from '../../features/workspaces/WorkspaceFormModal';
+import { PlatformProvider } from '../providers/PlatformProvider';
 import { getRouteMeta } from '../routes';
 import { MobileBottomNav } from './MobileBottomNav';
 import { MoreDrawer } from './MoreDrawer';
@@ -20,12 +23,16 @@ export function AppShell({
   onLogout,
 }: AppShellProps) {
   const location = useLocation();
+  const navigate = useNavigate();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [addTrackerOpen, setAddTrackerOpen] = useState(false);
+  const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
 
   const meta = getRouteMeta(location.pathname);
-  const pageTitle = meta?.label ?? 'SANKALPA';
+  const pageTitle = location.pathname.startsWith('/w/') ? 'Workspace' : (meta?.label ?? 'SANKALPA');
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -54,32 +61,57 @@ export function AppShell({
   }, []);
 
   return (
-    <div className="bg-canvas text-text-primary flex min-h-screen w-full">
-      <Sidebar
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
-      />
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar
-          title={pageTitle}
-          userDisplayName={userDisplayName}
-          connectionStatus={connectionStatus}
-          onOpenCommandPalette={() => setPaletteOpen(true)}
-          onLogout={onLogout}
+    <PlatformProvider
+      refreshToken={refreshToken}
+      onOpenAddTracker={() => setAddTrackerOpen(true)}
+      onOpenCreateWorkspace={() => setCreateWorkspaceOpen(true)}
+    >
+      <div className="bg-canvas text-text-primary flex min-h-screen w-full">
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
         />
 
-        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-5 pb-24 md:px-6 md:pb-8">
-          <Outlet />
-        </main>
-      </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <TopBar
+            title={pageTitle}
+            userDisplayName={userDisplayName}
+            connectionStatus={connectionStatus}
+            onOpenCommandPalette={() => setPaletteOpen(true)}
+            onLogout={onLogout}
+          />
 
-      <MobileBottomNav
-        onOpenCommandPalette={() => setPaletteOpen(true)}
-        onOpenMore={() => setMoreOpen(true)}
-      />
-      <MoreDrawer isOpen={moreOpen} onClose={() => setMoreOpen(false)} />
-      <CommandPalette isOpen={paletteOpen} onClose={() => setPaletteOpen(false)} />
-    </div>
+          <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-5 pb-24 md:px-6 md:pb-8">
+            <Outlet />
+          </main>
+        </div>
+
+        <MobileBottomNav
+          onOpenCommandPalette={() => setPaletteOpen(true)}
+          onOpenMore={() => setMoreOpen(true)}
+        />
+        <MoreDrawer isOpen={moreOpen} onClose={() => setMoreOpen(false)} />
+        <CommandPalette isOpen={paletteOpen} onClose={() => setPaletteOpen(false)} />
+
+        <AddTrackerModal
+          isOpen={addTrackerOpen}
+          onClose={() => setAddTrackerOpen(false)}
+          onCreated={(tracker) => {
+            setAddTrackerOpen(false);
+            setRefreshToken((n) => n + 1);
+            navigate(`/trackers/${tracker.id}`);
+          }}
+        />
+        <WorkspaceFormModal
+          isOpen={createWorkspaceOpen}
+          onClose={() => setCreateWorkspaceOpen(false)}
+          onSaved={(workspace) => {
+            setCreateWorkspaceOpen(false);
+            setRefreshToken((n) => n + 1);
+            navigate(`/w/${workspace.slug}`);
+          }}
+        />
+      </div>
+    </PlatformProvider>
   );
 }

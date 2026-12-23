@@ -2,14 +2,21 @@ import { Navigate, Route, Routes } from 'react-router';
 import { Button } from '../components/ui/Button';
 import { ErrorBanner } from '../components/ui/ErrorBanner';
 import { Skeleton } from '../components/ui/Skeleton';
+import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
+import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { SetupWizardPage } from '../features/auth/SetupWizardPage';
+import { CalendarPage } from '../features/calendar/CalendarPage';
+import { DailyInspectorPage } from '../features/calendar/DailyInspectorPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { ModulePlaceholderPage } from '../features/placeholders/ModulePlaceholderPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
+import { TrackerDetailPage } from '../features/trackers/TrackerDetailPage';
+import { TrackersStudioPage } from '../features/trackers/TrackersStudioPage';
+import { WorkspacePage } from '../features/workspaces/WorkspacePage';
 import { AppShell } from './layout/AppShell';
 import { useAuth } from './providers/AuthProvider';
-import { APP_ROUTES } from './routes';
+import { APP_ROUTES, LEGACY_REDIRECT_ROUTES } from './routes';
 
 function BootstrapLoadingScreen() {
   return (
@@ -25,7 +32,9 @@ function BootstrapLoadingScreen() {
 
 export function AppRouter() {
   const { status, user, connectionStatus, bootstrapError, retryBootstrap, logout } = useAuth();
-  const dailyRoute = APP_ROUTES.find((r) => r.path === '/daily');
+  const analyticsRoute = APP_ROUTES.find((r) => r.path === '/analytics');
+  const telemetryRoute = APP_ROUTES.find((r) => r.path === '/telemetry');
+  const todayIso = new Date().toISOString().slice(0, 10);
 
   if (status === 'loading') {
     return <BootstrapLoadingScreen />;
@@ -63,6 +72,8 @@ export function AppRouter() {
     return (
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -80,17 +91,30 @@ export function AppRouter() {
         }
       >
         <Route path="/" element={<DashboardPage />} />
+        <Route path="/daily" element={<Navigate to={`/daily/${todayIso}`} replace />} />
+        <Route path="/daily/:date" element={<DailyInspectorPage />} />
+        <Route path="/calendar" element={<CalendarPage />} />
+        <Route path="/trackers" element={<TrackersStudioPage />} />
+        <Route path="/trackers/new" element={<TrackersStudioPage />} />
+        <Route path="/trackers/:id" element={<TrackerDetailPage />} />
+        <Route path="/w/:slug" element={<WorkspacePage />} />
+        {analyticsRoute && (
+          <Route path="/analytics" element={<ModulePlaceholderPage route={analyticsRoute} />} />
+        )}
+        {telemetryRoute && (
+          <Route path="/telemetry" element={<ModulePlaceholderPage route={telemetryRoute} />} />
+        )}
         <Route path="/settings" element={<SettingsPage />} />
-        {APP_ROUTES.filter((r) => r.path !== '/' && r.path !== '/settings').map((route) => (
+
+        {/* Legacy M1 domain routes redirected cleanly (ARD-12) */}
+        {LEGACY_REDIRECT_ROUTES.map((legacyPath) => (
           <Route
-            key={route.path}
-            path={route.path}
-            element={<ModulePlaceholderPage route={route} />}
+            key={legacyPath}
+            path={legacyPath}
+            element={<Navigate to="/trackers?tab=templates" replace />}
           />
         ))}
-        {dailyRoute && (
-          <Route path="/daily/:date" element={<ModulePlaceholderPage route={dailyRoute} />} />
-        )}
+
         <Route path="/login" element={<Navigate to="/" replace />} />
         <Route path="/setup" element={<Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />

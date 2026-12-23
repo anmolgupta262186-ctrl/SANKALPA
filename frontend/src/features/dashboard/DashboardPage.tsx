@@ -1,143 +1,149 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { Area, AreaChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowRight, Info } from 'lucide-react';
-import { ChartCard } from '../../components/ChartCard';
-import { ScoreRing } from '../../components/ScoreRing';
+import { ArrowRight, Calendar, FolderPlus, Plus } from 'lucide-react';
+import { usePlatform } from '../../app/providers/PlatformProvider';
 import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
-import {
-  SAMPLE_CATEGORIES,
-  SAMPLE_KPI_CARDS,
-  SAMPLE_LOGGED_COUNT,
-  SAMPLE_SCORE,
-  SAMPLE_WEEKLY_TREND,
-} from '../../lib/sampleDashboardData';
-
-function categoryBarColor(status: string): string {
-  if (status === 'logged') return 'bg-score-strong';
-  if (status === 'partial') return 'bg-score-steady';
-  return 'bg-score-missing';
-}
+import { resolveColorHex, type TrackerRead } from '../../lib/platformTypes';
+import { OnboardingChoiceCard } from '../onboarding/OnboardingChoiceCard';
+import { QuickLogEntryModal } from '../trackers/QuickLogEntryModal';
 
 export function DashboardPage() {
+  const { standardTrackers, workspaces, openAddTracker, openCreateWorkspace, refreshPlatform } =
+    usePlatform();
+  const [quickLogTracker, setQuickLogTracker] = useState<TrackerRead | null>(null);
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+
   return (
     <div className="flex flex-col gap-5">
-      <div
-        role="note"
-        className="bg-score-steady/10 border-score-steady/30 flex flex-col gap-2 rounded-[var(--radius-md)] border px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-      >
-        <div className="flex items-start gap-2.5">
-          <Info className="text-score-steady mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <div className="text-xs leading-relaxed">
-            <span className="text-text-primary font-semibold">
-              SAMPLE DATA — M1 FOUNDATION PREVIEW:
-            </span>{' '}
-            <span className="text-text-secondary">
-              Every figure below is synthetic placeholder data demonstrating layout and charts. No
-              real personal records are shown. Live scoring arrives in Milestone M4.
-            </span>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-text-primary text-lg font-semibold tracking-tight">Dashboard</h2>
+          <p className="text-text-muted text-xs">
+            Today is <span className="metric-value text-text-secondary">{todayIso}</span> · Live
+            overall scoring arrives in Milestone M4
+          </p>
         </div>
-        <Link
-          to="/settings"
-          className="text-accent-hover hover:text-text-primary inline-flex shrink-0 items-center gap-1 text-xs font-medium transition-colors"
-        >
-          Configure targets
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/calendar"
+            className="bg-surface border-border-default text-text-secondary hover:bg-surface-hover hover:text-text-primary inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border px-3 text-xs font-medium transition-colors"
+          >
+            <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+            Calendar
+          </Link>
+          <Button variant="secondary" size="sm" onClick={openCreateWorkspace}>
+            <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+            Create Workspace
+          </Button>
+          <Button variant="primary" size="sm" onClick={openAddTracker}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            Add Tracker
+          </Button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <Card className="lg:col-span-7">
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <h2 className="text-text-primary text-[15px] font-semibold">Command Centre</h2>
-            <Badge tone="steady">Sample Data</Badge>
-          </div>
-          <ScoreRing score={SAMPLE_SCORE} loggedCount={SAMPLE_LOGGED_COUNT} />
-        </Card>
-
-        <Card className="flex flex-col justify-between gap-4 lg:col-span-5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-text-primary text-[15px] font-semibold">10-Category Snapshot</h2>
-            <Badge tone="neutral">Synthetic</Badge>
-          </div>
-          <div className="grid grid-cols-5 gap-2">
-            {SAMPLE_CATEGORIES.map((cat) => {
-              const heightPct = cat.score === null ? 16 : Math.max(16, (cat.score / 10) * 100);
-              return (
-                <div key={cat.key} className="flex flex-col items-center gap-1.5">
-                  <div className="bg-surface-elevated flex h-16 w-full items-end overflow-hidden rounded-[var(--radius-sm)] p-1">
-                    <div
-                      className={`w-full rounded-sm ${categoryBarColor(cat.status)}`}
-                      style={{ height: `${heightPct}%` }}
-                      title={`${cat.label}: ${cat.score ?? cat.status}`}
+      {standardTrackers.length === 0 ? (
+        <OnboardingChoiceCard
+          onAddTracker={openAddTracker}
+          onCreateWorkspace={openCreateWorkspace}
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <Card className="flex flex-col gap-4 lg:col-span-8">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-text-primary text-[15px] font-semibold">Active Trackers</h3>
+              <Link
+                to="/trackers"
+                className="text-accent-hover hover:text-text-primary inline-flex items-center gap-1 text-xs font-medium"
+              >
+                Open Studio
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {standardTrackers.slice(0, 6).map((tracker) => (
+                <div
+                  key={tracker.id}
+                  className="bg-surface-elevated border-border-subtle flex items-center justify-between gap-3 rounded-[var(--radius-md)] border p-3.5"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: resolveColorHex(tracker.color_token) }}
+                      aria-hidden="true"
                     />
+                    <div className="min-w-0">
+                      <Link
+                        to={`/trackers/${tracker.id}`}
+                        className="text-text-primary hover:text-accent-hover block truncate text-sm font-medium"
+                      >
+                        {tracker.name}
+                      </Link>
+                      <p className="text-text-muted text-[11px]">
+                        {tracker.tracking_mode === 'yes_no' ? 'Yes/No' : 'Manual input'} ·{' '}
+                        <span className="metric-value">{tracker.entry_count}</span> entries
+                      </p>
+                    </div>
                   </div>
-                  <span className="text-text-muted w-full truncate text-center text-[10px]">
-                    {cat.label}
-                  </span>
-                  <span className="metric-value text-text-secondary text-[10px]">
-                    {cat.score === null ? '—' : cat.score.toFixed(1)}
-                  </span>
+                  <Button variant="secondary" size="sm" onClick={() => setQuickLogTracker(tracker)}>
+                    Log
+                  </Button>
                 </div>
-              );
-            })}
-          </div>
-        </Card>
-      </div>
-
-      <section
-        aria-label="Sample KPI cards"
-        className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
-      >
-        {SAMPLE_KPI_CARDS.map((kpi) => (
-          <Card key={kpi.id} className="flex flex-col gap-1.5 p-4">
-            <p className="text-text-muted text-xs font-medium">{kpi.label}</p>
-            <p className="metric-value text-text-primary text-lg font-semibold">{kpi.value}</p>
-            <p className="text-text-muted text-[11px]">{kpi.subtitle}</p>
+              ))}
+            </div>
           </Card>
-        ))}
-      </section>
 
-      <ChartCard
-        title="7-Day Sample Score Trend"
-        subtitle="Synthetic demonstration series rendered with Recharts"
-        headerRight={<Badge tone="steady">Sample Data</Badge>}
-      >
-        <AreaChart data={SAMPLE_WEEKLY_TREND} margin={{ top: 8, right: 12, left: -20, bottom: 0 }}>
-          <defs>
-            <linearGradient id="sampleScoreFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#6366f1" stopOpacity={0.35} />
-              <stop offset="95%" stopColor="#6366f1" stopOpacity={0.02} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#1f2631" vertical={false} />
-          <XAxis dataKey="day" stroke="#6e7b8f" fontSize={12} tickLine={false} axisLine={false} />
-          <YAxis
-            domain={[0, 100]}
-            stroke="#6e7b8f"
-            fontSize={12}
-            tickLine={false}
-            axisLine={false}
-          />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: '#181e27',
-              border: '1px solid #252d3a',
-              borderRadius: '10px',
-              color: '#f3f5f8',
-              fontSize: '12px',
-            }}
-          />
-          <Area
-            type="monotone"
-            dataKey="score"
-            stroke="#818cf8"
-            strokeWidth={2}
-            fill="url(#sampleScoreFill)"
-          />
-        </AreaChart>
-      </ChartCard>
+          <Card className="flex flex-col gap-3 lg:col-span-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-text-primary text-[15px] font-semibold">Workspaces</h3>
+              <Badge tone="neutral">{workspaces.length}</Badge>
+            </div>
+            {workspaces.length === 0 ? (
+              <p className="text-text-muted text-xs leading-relaxed">
+                Your trackers are currently standalone. Create a workspace anytime to group them.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {workspaces.map((ws) => (
+                  <li key={ws.id}>
+                    <Link
+                      to={`/w/${ws.slug}`}
+                      className="bg-surface-elevated border-border-subtle hover:bg-surface-hover flex items-center justify-between rounded-[var(--radius-sm)] border px-3 py-2 text-sm transition-colors"
+                    >
+                      <span className="text-text-primary truncate font-medium">{ws.name}</span>
+                      <span className="metric-value text-text-muted text-xs">
+                        {ws.tracker_count}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="border-border-subtle mt-auto border-t pt-3">
+              <p className="text-text-muted text-[11px] leading-relaxed">
+                Interactive bento widget layout arrives in M3. Live overall Daily Performance Score
+                v2.0.0 arrives in M4.
+              </p>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {quickLogTracker && (
+        <QuickLogEntryModal
+          isOpen={true}
+          tracker={quickLogTracker}
+          defaultDate={todayIso}
+          onClose={() => setQuickLogTracker(null)}
+          onSaved={() => {
+            setQuickLogTracker(null);
+            void refreshPlatform();
+          }}
+        />
+      )}
     </div>
   );
 }

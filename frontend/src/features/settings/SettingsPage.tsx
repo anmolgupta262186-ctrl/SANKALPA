@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Check, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Check, RefreshCw, RotateCcw } from 'lucide-react';
 import { useAuth } from '../../app/providers/AuthProvider';
+import { usePlatform } from '../../app/providers/PlatformProvider';
 import { Button } from '../../components/ui/Button';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -17,8 +18,52 @@ import { ProfileSection, type ProfileDraft } from './ProfileSection';
 import { ScoringTargetsSection } from './ScoringTargetsSection';
 import { UpcomingSections } from './UpcomingSections';
 
+const HHMM_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const ISO_CURRENCY_RE = /^[A-Z]{3}$/;
+
+function validateSettingsDraft(
+  profile: ProfileDraft,
+  targets: ScoringTargets,
+  privacy: PrivacyDraft,
+): string | null {
+  if (!profile.display_name.trim()) return 'Display name cannot be blank.';
+  if (!ISO_CURRENCY_RE.test(profile.currency.trim().toUpperCase())) {
+    return 'Currency must be a 3-letter ISO-4217 code (e.g. INR, USD).';
+  }
+  if (
+    targets.digital_discipline.distracting_hard_cap_min <=
+    targets.digital_discipline.distracting_daily_limit_min
+  ) {
+    return 'Digital Discipline hard cap must be greater than daily limit.';
+  }
+  if (
+    targets.sleep_recovery.sleep_max_full_minutes < targets.sleep_recovery.sleep_min_full_minutes
+  ) {
+    return 'Sleep max full minutes must be greater than or equal to min full minutes.';
+  }
+  if (!HHMM_RE.test(targets.sleep_recovery.target_bedtime_local)) {
+    return 'Sleep target bedtime must use 24-hour HH:MM format.';
+  }
+  if (!HHMM_RE.test(targets.time_management.morning_plan_cutoff_local)) {
+    return 'Morning plan cutoff must use 24-hour HH:MM format.';
+  }
+  const spendNum = Number(targets.financial_discipline.daily_spend_target);
+  if (
+    !/^\d+(?:\.\d{1,2})?$/.test(targets.financial_discipline.daily_spend_target.trim()) ||
+    !Number.isFinite(spendNum) ||
+    spendNum <= 0
+  ) {
+    return 'Daily spend target must be a positive decimal amount (up to 2 decimal places).';
+  }
+  if (privacy.vault_autolock_seconds < 30 || privacy.vault_autolock_seconds > 3600) {
+    return 'Auto-lock timeout must be between 30 and 3600 seconds.';
+  }
+  return null;
+}
+
 export function SettingsPage() {
   const { updateUserDisplayName } = useAuth();
+  const { setHidePrivateMode } = usePlatform();
 
   const [loaded, setLoaded] = useState<SettingsRead | null>(null);
   const [profile, setProfile] = useState<ProfileDraft | null>(null);
@@ -29,6 +74,7 @@ export function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [error, setError] = useState<{
     message: string;
     requestId: string | null;
@@ -50,6 +96,7 @@ export function SettingsPage() {
       vault_autolock_seconds: data.vault_autolock_seconds,
       vault_include_restraint_signal: data.vault_include_restraint_signal,
     });
+    setValidationError(null);
   }, []);
 
   const loadSettings = useCallback(async () => {
@@ -86,10 +133,46 @@ export function SettingsPage() {
     };
   }, [hydrateFromServer]);
 
+  const isDirty = useMemo(() => {
+    if (!loaded || !profile || !targets || !privacy) return false;
+    const loadedProfile: ProfileDraft = {
+      display_name: loaded.display_name,
+      timezone: loaded.timezone,
+      currency: loaded.currency,
+      week_start_day: loaded.week_start_day,
+    };
+    const loadedPrivacy: PrivacyDraft = {
+      hide_private_mode: loaded.hide_private_mode,
+      vault_autolock_seconds: loaded.vault_autolock_seconds,
+      vault_include_restraint_signal: loaded.vault_include_restraint_signal,
+    };
+    return (
+      JSON.stringify(profile) !== JSON.stringify(loadedProfile) ||
+      JSON.stringify(targets) !== JSON.stringify(loaded.targets_json) ||
+      missingPolicy !== loaded.scoring_missing_policy ||
+      JSON.stringify(privacy) !== JSON.stringify(loadedPrivacy)
+    );
+  }, [loaded, profile, targets, missingPolicy, privacy]);
+
+  const handleDiscard = () => {
+    if (!loaded) return;
+    hydrateFromServer(loaded);
+    setError(null);
+    setSaveSuccess(false);
+  };
+
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!loaded || !profile || !targets || !privacy) return;
 
+    const inlineErr = validateSettingsDraft(profile, targets, privacy);
+    if (inlineErr) {
+      setValidationError(inlineErr);
+      setSaveSuccess(false);
+      return;
+    }
+
+    setValidationError(null);
     setSaving(true);
     setError(null);
     setSaveSuccess(false);
@@ -108,6 +191,7 @@ export function SettingsPage() {
       });
       hydrateFromServer(updated);
       updateUserDisplayName(updated.display_name);
+      setHidePrivateMode(updated.hide_private_mode);
       setSaveSuccess(true);
     } catch (err) {
       const extracted = extractErrorMessage(err);
@@ -142,7 +226,7 @@ export function SettingsPage() {
   }
 
   return (
-    <form onSubmit={(e) => void handleSave(e)} className="flex flex-col gap-5">
+    <form onSubmit={(e) => void handleSave(e)} className="flex flex-col gap-5 pb-20">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-text-muted text-xs">
@@ -175,6 +259,8 @@ export function SettingsPage() {
         </div>
       </div>
 
+      {validationError && <ErrorBanner title="Validation error" message={validationError} />}
+
       {error && (
         <ErrorBanner
           title={error.isConflict ? 'Version conflict detected' : 'Could not save settings'}
@@ -190,6 +276,7 @@ export function SettingsPage() {
         onChange={(next) => {
           setProfile(next);
           setSaveSuccess(false);
+          setValidationError(null);
         }}
       />
 
@@ -200,10 +287,12 @@ export function SettingsPage() {
         onPolicyChange={(policy) => {
           setMissingPolicy(policy);
           setSaveSuccess(false);
+          setValidationError(null);
         }}
         onTargetsChange={(next) => {
           setTargets(next);
           setSaveSuccess(false);
+          setValidationError(null);
         }}
       />
 
@@ -212,10 +301,40 @@ export function SettingsPage() {
         onChange={(next) => {
           setPrivacy(next);
           setSaveSuccess(false);
+          setValidationError(null);
         }}
       />
 
       <UpcomingSections />
+
+      {/* Sticky bottom Save/Discard bar when dirty (ARD-12) */}
+      {isDirty && (
+        <div
+          role="region"
+          aria-label="Unsaved settings changes"
+          className="bg-surface-elevated/95 border-border-strong sticky bottom-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border px-4 py-3 shadow-2xl backdrop-blur-md md:bottom-4"
+        >
+          <div className="flex items-center gap-2 text-xs">
+            <span className="bg-warning h-2 w-2 rounded-full" aria-hidden="true" />
+            <span className="text-text-primary font-medium">Unsaved changes</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleDiscard}
+              disabled={saving}
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Discard Changes
+            </Button>
+            <Button type="submit" variant="primary" size="sm" isLoading={saving}>
+              Save Changes
+            </Button>
+          </div>
+        </div>
+      )}
     </form>
   );
 }

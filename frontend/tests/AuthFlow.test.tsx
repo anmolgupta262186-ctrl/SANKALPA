@@ -53,7 +53,7 @@ describe('AuthFlow', () => {
     await waitFor(() => {
       expect(setupSpy).toHaveBeenCalledTimes(1);
     });
-    expect(await screen.findByText(/SAMPLE DATA — M1 FOUNDATION PREVIEW/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Welcome to your calm command centre/i)).toBeInTheDocument();
   });
 
   it('routes to LoginPage when initialized without session and displays API error request_id', async () => {

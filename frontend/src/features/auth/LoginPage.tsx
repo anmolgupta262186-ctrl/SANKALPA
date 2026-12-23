@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -10,6 +10,8 @@ import { extractErrorMessage } from '../../lib/errors';
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const notice = (location.state as { notice?: string } | null)?.notice ?? null;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,6 +53,14 @@ export function LoginPage() {
 
         <Card className="p-6">
           <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4" noValidate>
+            {notice && (
+              <div
+                role="status"
+                className="bg-success/10 border-success/30 text-success rounded-[var(--radius-sm)] border px-3 py-2 text-xs"
+              >
+                {notice}
+              </div>
+            )}
             {formError && (
               <ErrorBanner
                 title="Sign in failed"
@@ -79,6 +89,15 @@ export function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+
+            <div className="-mt-2 flex justify-end">
+              <Link
+                to="/forgot-password"
+                className="text-text-muted hover:text-accent-hover text-xs transition-colors"
+              >
+                Forgot password?
+              </Link>
+            </div>
 
             <Button
               type="submit"

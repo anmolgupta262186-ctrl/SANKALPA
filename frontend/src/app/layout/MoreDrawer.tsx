@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router';
-import { X } from 'lucide-react';
+import { FolderPlus, Plus, X } from 'lucide-react';
+import { usePlatform } from '../providers/PlatformProvider';
 import { APP_ROUTES } from '../routes';
 
 interface MoreDrawerProps {
@@ -8,9 +9,10 @@ interface MoreDrawerProps {
 }
 
 export function MoreDrawer({ isOpen, onClose }: MoreDrawerProps) {
+  const { openAddTracker, openCreateWorkspace } = usePlatform();
   if (!isOpen) return null;
 
-  const secondary = APP_ROUTES.filter((r) => !r.mobilePrimary);
+  const secondary = APP_ROUTES.filter((r) => r.path !== '/' && r.path !== '/calendar');
 
   return (
     <div
@@ -26,7 +28,7 @@ export function MoreDrawer({ isOpen, onClose }: MoreDrawerProps) {
         className="bg-surface-elevated border-border-default w-full rounded-t-[var(--radius-lg)] border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
         <div className="border-border-subtle mb-3 flex items-center justify-between border-b pb-3">
-          <h2 className="text-text-primary text-sm font-semibold">All Modules</h2>
+          <h2 className="text-text-primary text-sm font-semibold">Quick Actions & Modules</h2>
           <button
             type="button"
             onClick={onClose}
@@ -34,6 +36,30 @@ export function MoreDrawer({ isOpen, onClose }: MoreDrawerProps) {
             className="text-text-secondary hover:bg-surface-hover flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="mb-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              openAddTracker();
+            }}
+            className="bg-accent hover:bg-accent-hover flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-sm)] px-3 py-2 text-xs font-medium text-white"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add Tracker
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              openCreateWorkspace();
+            }}
+            className="bg-surface border-border-default text-text-primary hover:bg-surface-hover flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-sm)] border px-3 py-2 text-xs font-medium"
+          >
+            <FolderPlus className="h-4 w-4" aria-hidden="true" />
+            Create Workspace
           </button>
         </div>
         <div className="grid grid-cols-2 gap-2">

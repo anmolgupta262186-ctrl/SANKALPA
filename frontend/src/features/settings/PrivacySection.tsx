@@ -19,8 +19,8 @@ export function PrivacySection({ draft, onChange }: PrivacySectionProps) {
       <div>
         <h2 className="text-text-primary text-[15px] font-semibold">Privacy & Storage Posture</h2>
         <p className="text-text-muted mt-0.5 text-xs">
-          Preferences stored now; encrypted Private Vault implementation is intentionally deferred
-          until M2 pending user-space encryption validation.
+          Separates ordinary Private Trackers (session auth & UI exclusion, ARD-11) from the gated
+          encrypted Private Vault (ARD-07).
         </p>
       </div>
 
@@ -30,8 +30,10 @@ export function PrivacySection({ draft, onChange }: PrivacySectionProps) {
           <strong className="text-text-primary">Host disk notice (R-06):</strong> The current Ubuntu
           root partition uses unencrypted ext4. Backend data directories apply owner-only POSIX
           permissions (0700/0600), which provide OS access control only —{' '}
-          <strong className="text-text-primary">not encryption at rest</strong>. Evaluate{' '}
-          <span className="font-mono">gocryptfs</span> before storing sensitive entries in M2.
+          <strong className="text-text-primary">not encryption at rest</strong>. Ordinary Private
+          Trackers use session auth, <span className="font-mono">hide_private_mode</span>, and
+          backend authorization — they are not encrypted. The separate Private Vault remains gated
+          pending independent <span className="font-mono">gocryptfs</span> evaluation.
         </p>
       </div>
 
@@ -40,7 +42,7 @@ export function PrivacySection({ draft, onChange }: PrivacySectionProps) {
           <div>
             <p className="text-text-primary text-sm font-medium">Hide Private Mode</p>
             <p className="text-text-muted text-xs">
-              Hides the Private Vault tab from navigation once implemented in M2.
+              Hides the Private tab in Tracker Studio (and future Vault navigation) from view.
             </p>
           </div>
           <input
@@ -54,7 +56,7 @@ export function PrivacySection({ draft, onChange }: PrivacySectionProps) {
         <label className="bg-surface-elevated border-border-subtle flex cursor-pointer items-start justify-between gap-4 rounded-[var(--radius-sm)] border p-3">
           <div>
             <p className="text-text-primary text-sm font-medium">
-              Include anonymized restraint signal in Category 10 (opt-in)
+              Include anonymized restraint signal (opt-in, gated Vault)
             </p>
             <p className="text-text-muted text-xs">
               OFF by default (OD-07 / SC-03). Never exposes labels or counts to dashboards or logs.
@@ -72,7 +74,7 @@ export function PrivacySection({ draft, onChange }: PrivacySectionProps) {
 
         <div className="max-w-xs pt-1">
           <Input
-            label="Auto-lock timeout (seconds)"
+            label="Vault auto-lock timeout (seconds)"
             type="number"
             min={30}
             max={3600}

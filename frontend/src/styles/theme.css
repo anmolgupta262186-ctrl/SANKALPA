@@ -22,6 +22,13 @@
   --color-accent-hover: #818cf8;
   --color-accent-soft: rgba(99, 102, 241, 0.14);
 
+  /* Canonical Calendar Status Tokens (UI_UX.md §4) */
+  --color-status-complete: #10b981;
+  --color-status-partial: #f59e0b;
+  --color-status-missed: #f43f5e;
+  --color-status-neutral: #475569;
+  --color-status-unlogged: #1f2631;
+
   /* Score Band & Semantic Tokens */
   --color-score-elite: #10b981;
   --color-score-strong: #38bdf8;

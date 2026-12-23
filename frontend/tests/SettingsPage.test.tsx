@@ -66,7 +66,7 @@ afterEach(() => {
 });
 
 describe('SettingsPage', () => {
-  it('loads settings, renders all editable targets, and saves updates with version', async () => {
+  it('shows collapsed legacy targets, sticky Save/Discard bar on edit, Discard reset, and saves', async () => {
     const user = userEvent.setup();
     vi.spyOn(apiClient, 'getSetupStatus').mockResolvedValue({ initialized: true });
     vi.spyOn(apiClient, 'refresh').mockResolvedValue(null);
@@ -78,14 +78,35 @@ describe('SettingsPage', () => {
     renderSettings();
     expect(screen.getByLabelText('Loading settings')).toBeInTheDocument();
 
+    const accordionBtn = await screen.findByRole('button', {
+      name: /Legacy v1\.0\.0 \/ Starter Default Targets/i,
+    });
+    expect(accordionBtn).toHaveAttribute('aria-expanded', 'false');
+    await user.click(accordionBtn);
+    expect(accordionBtn).toHaveAttribute('aria-expanded', 'true');
+
     const studyInput = await screen.findByLabelText('Target (min/day)');
     expect(studyInput).toHaveValue(240);
-    expect(screen.getByText('Formula v1.0.0')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Unsaved settings changes' }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText(/Host disk notice \(R-06\)/i)).toBeInTheDocument();
 
+    // Edit triggers sticky dirty bar; Discard restores
     await user.clear(studyInput);
     await user.type(studyInput, '300');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const dirtyBar = await screen.findByRole('region', { name: 'Unsaved settings changes' });
+    expect(dirtyBar).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Discard Changes' }));
+    expect(studyInput).toHaveValue(240);
+    expect(
+      screen.queryByRole('region', { name: 'Unsaved settings changes' }),
+    ).not.toBeInTheDocument();
+
+    // Edit again and save
+    await user.clear(studyInput);
+    await user.type(studyInput, '300');
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     await waitFor(() => {
       expect(updateSpy).toHaveBeenCalledTimes(1);
@@ -96,7 +117,7 @@ describe('SettingsPage', () => {
     expect(await screen.findByText('Saved')).toBeInTheDocument();
   });
 
-  it('displays retryable ErrorBanner when save returns 409 version conflict', async () => {
+  it('validates invalid hard cap inline and handles 409 version conflict', async () => {
     const user = userEvent.setup();
     vi.spyOn(apiClient, 'getSetupStatus').mockResolvedValue({ initialized: true });
     vi.spyOn(apiClient, 'refresh').mockResolvedValue(null);
@@ -111,11 +132,22 @@ describe('SettingsPage', () => {
     );
 
     renderSettings();
-    await screen.findByLabelText('Target (min/day)');
+    await user.click(
+      await screen.findByRole('button', { name: /Legacy v1\.0\.0 \/ Starter Default Targets/i }),
+    );
+    const limitInput = screen.getByLabelText('Limit (m)');
+    await user.clear(limitInput);
+    await user.type(limitInput, '200');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(
+      await screen.findByText(/hard cap must be greater than daily limit/i),
+    ).toBeInTheDocument();
 
+    // Restore valid limit and verify 409 conflict banner
+    await user.clear(limitInput);
+    await user.type(limitInput, '60');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Version conflict detected')).toBeInTheDocument();
     expect(screen.getByText('Request ID: req_conflict_409')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 });

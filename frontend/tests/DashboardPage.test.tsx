@@ -4,21 +4,23 @@ import { ScoreRing } from '../src/components/ScoreRing';
 import { DashboardPage } from '../src/features/dashboard/DashboardPage';
 
 describe('DashboardPage', () => {
-  it('displays an explicit sample-data notice and synthetic metrics', () => {
+  it('displays clean onboarding choices instead of synthetic 10-category sample data', () => {
     render(
       <MemoryRouter>
         <DashboardPage />
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(/SAMPLE DATA — M1 FOUNDATION PREVIEW/i)).toBeInTheDocument();
-    expect(screen.getByText('78.4')).toBeInTheDocument();
-    expect(screen.getByText(/7\/10/)).toBeInTheDocument();
-    expect(screen.getByText('7-Day Sample Score Trend')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Configure targets/i })).toHaveAttribute(
+    expect(screen.getByText(/Welcome to your calm command centre/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Add Tracker' }).length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByRole('button', { name: 'Create Workspace' }).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('link', { name: 'Browse Templates' })).toHaveAttribute(
       'href',
-      '/settings',
+      '/trackers?tab=templates',
     );
+    expect(screen.queryByText(/SAMPLE DATA/i)).not.toBeInTheDocument();
   });
 
   it('renders In Progress state cleanly when fewer than 5 categories are logged', () => {

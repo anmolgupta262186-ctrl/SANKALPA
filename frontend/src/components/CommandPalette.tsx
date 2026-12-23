@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Search } from 'lucide-react';
+import { Folder, FolderPlus, Plus, Search } from 'lucide-react';
+import { usePlatform } from '../app/providers/PlatformProvider';
 import { APP_ROUTES } from '../app/routes';
 import { Modal } from './ui/Modal';
 
@@ -9,30 +10,83 @@ interface CommandPaletteProps {
   onClose: () => void;
 }
 
+interface PaletteItem {
+  id: string;
+  label: string;
+  group: string;
+  kind: 'route' | 'workspace' | 'action';
+  path?: string;
+  action?: () => void;
+  Icon: typeof Search;
+}
+
 function CommandPaletteBody({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const navigate = useNavigate();
+  const { workspaces, openAddTracker, openCreateWorkspace } = usePlatform();
 
-  // Matches label and group only — never indexes Private Vault items or descriptions.
-  const filteredRoutes = useMemo(() => {
+  // Never indexes private trackers or Private Vault entries (ARD-11, ARD-07).
+  const allItems = useMemo<PaletteItem[]>(() => {
+    const actions: PaletteItem[] = [
+      {
+        id: 'action-add-tracker',
+        label: 'Add Tracker',
+        group: 'Quick Action',
+        kind: 'action',
+        action: openAddTracker,
+        Icon: Plus,
+      },
+      {
+        id: 'action-create-workspace',
+        label: 'Create Workspace',
+        group: 'Quick Action',
+        kind: 'action',
+        action: openCreateWorkspace,
+        Icon: FolderPlus,
+      },
+    ];
+    const routes: PaletteItem[] = APP_ROUTES.map((r) => ({
+      id: `route-${r.path}`,
+      label: r.label,
+      group: r.group,
+      kind: 'route',
+      path: r.path,
+      Icon: r.icon,
+    }));
+    const wsItems: PaletteItem[] = workspaces.map((w) => ({
+      id: `ws-${w.id}`,
+      label: w.name,
+      group: 'My Workspaces',
+      kind: 'workspace',
+      path: `/w/${w.slug}`,
+      Icon: Folder,
+    }));
+    return [...actions, ...routes, ...wsItems];
+  }, [workspaces, openAddTracker, openCreateWorkspace]);
+
+  const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    if (!normalized) return APP_ROUTES;
-    return APP_ROUTES.filter(
-      (route) =>
-        route.label.toLowerCase().includes(normalized) ||
-        route.group.toLowerCase().includes(normalized),
+    if (!normalized) return allItems;
+    return allItems.filter(
+      (item) =>
+        item.label.toLowerCase().includes(normalized) ||
+        item.group.toLowerCase().includes(normalized),
     );
-  }, [query]);
+  }, [query, allItems]);
 
   useEffect(() => {
     requestAnimationFrame(() => inputRef.current?.focus());
   }, []);
 
-  const handleSelect = (path: string) => {
-    navigate(path);
+  const handleSelect = (item: PaletteItem) => {
     onClose();
+    if (item.action) {
+      item.action();
+    } else if (item.path) {
+      navigate(item.path);
+    }
   };
 
   return (
@@ -54,45 +108,43 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
             if (event.key === 'ArrowDown') {
               event.preventDefault();
               setSelectedIndex((prev) =>
-                filteredRoutes.length === 0 ? 0 : (prev + 1) % filteredRoutes.length,
+                filtered.length === 0 ? 0 : (prev + 1) % filtered.length,
               );
             } else if (event.key === 'ArrowUp') {
               event.preventDefault();
               setSelectedIndex((prev) =>
-                filteredRoutes.length === 0
-                  ? 0
-                  : (prev - 1 + filteredRoutes.length) % filteredRoutes.length,
+                filtered.length === 0 ? 0 : (prev - 1 + filtered.length) % filtered.length,
               );
             } else if (event.key === 'Enter') {
-              const chosen = filteredRoutes[selectedIndex];
+              const chosen = filtered[selectedIndex];
               if (chosen) {
                 event.preventDefault();
-                handleSelect(chosen.path);
+                handleSelect(chosen);
               }
             }
           }}
-          placeholder="Jump to a page..."
+          placeholder="Jump to a page, workspace, or action..."
           aria-label="Search routes"
           className="bg-surface border-border-default text-text-primary placeholder:text-text-muted focus:border-accent-hover h-10 w-full rounded-[var(--radius-sm)] border pr-3 pl-9 text-sm"
         />
       </div>
 
       <div role="listbox" aria-label="Routes" className="max-h-72 overflow-y-auto">
-        {filteredRoutes.length === 0 ? (
+        {filtered.length === 0 ? (
           <p className="text-text-muted px-3 py-6 text-center text-sm">No matching routes.</p>
         ) : (
           <ul className="flex flex-col gap-1">
-            {filteredRoutes.map((route, idx) => {
-              const Icon = route.icon;
+            {filtered.map((item, idx) => {
+              const Icon = item.Icon;
               const isSelected = idx === selectedIndex;
               return (
-                <li key={route.path}>
+                <li key={item.id}>
                   <button
                     type="button"
                     role="option"
                     aria-selected={isSelected}
                     onMouseEnter={() => setSelectedIndex(idx)}
-                    onClick={() => handleSelect(route.path)}
+                    onClick={() => handleSelect(item)}
                     className={`flex w-full items-center gap-3 rounded-[var(--radius-sm)] px-3 py-2 text-left text-sm transition-colors ${
                       isSelected
                         ? 'bg-accent-soft text-text-primary'
@@ -100,8 +152,8 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
                     }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="flex-1 truncate font-medium">{route.label}</span>
-                    <span className="text-text-muted text-xs">{route.group}</span>
+                    <span className="flex-1 truncate font-medium">{item.label}</span>
+                    <span className="text-text-muted text-xs">{item.group}</span>
                   </button>
                 </li>
               );
@@ -111,7 +163,8 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
       </div>
 
       <p className="text-text-muted border-border-subtle border-t pt-2 text-[11px]">
-        Use ↑/↓ and Enter to navigate, Esc to close. Private Vault entries are never indexed.
+        Use ↑/↓ and Enter to navigate, Esc to close. Private trackers and Vault entries are never
+        indexed.
       </p>
     </div>
   );
