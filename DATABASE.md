@@ -4,7 +4,7 @@
 > **Schema Version:** 2.2.0 (**Approved `ARD-01`–`ARD-15`, 2026-12-21**)  
 > **Total Tables:** **`25` Approved Canonical Tables** (`22` `ARD-01`–`ARD-08` baseline + `2` `ARD-10` + `1` `ARD-13`) — see §1.1 matrix  
 > **Databases:** SQLite 3 (WAL mode, initial) → PostgreSQL 16+ (future multi-user)  
-> **Last Updated:** 2026-12-23 *(M4 migration `0003_scoring_v2_and_reflections` applied on `milestone/m4-scoring-reflection`: `19` active tables, `25` canonical target)*  
+> **Last Updated:** 2026-12-23 *(M4 migration `0003_scoring_v2_and_reflections` integrated on `master` @ `619528f`: `19` active tables, `25` canonical target)*  
 > **Note on Superseded M0 Baseline:** M0 bespoke domain tables (`study_sessions`, `study_tasks`, `meals`, `hydration_logs`, `workouts`, `sleep_records`, `body_metrics`, `expenses`, `budgets`, `habits`, `habit_logs`, `goals`, `goal_logs`, `category_scores`) were **never migrated in M1** and are cleanly superseded by the approved `ARD-01` hybrid platform schema below. The 5 tables created in M1 migration `0001_initial_core_tables` are preserved untouched.
 
 ---

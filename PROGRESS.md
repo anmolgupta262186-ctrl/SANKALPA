@@ -1,10 +1,10 @@
 # PROGRESS.md — SANKALPA Project Status & Decision Log
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Active State:** **M4 — Configurable Scoring Engine (`v2.0.0`) & Core Reflections — Completed & Verified on `milestone/m4-scoring-reflection` (`108` pytest, `37` Vitest, ruff/ruff-format/mypy strict `85` files, eslint `0` errors/`0` warnings, prettier/tsc/vite build, Alembic round-trip, real Chrome CDP desktop & mobile — NO merge into `master` / NO M4 tag yet)**  
+> **Active State:** **M4 — Configurable Scoring Engine (`v2.0.0`) & Core Reflections — Completed & Integrated on `master` @ `619528f` (`110` pytest, `38` Vitest, ruff/ruff-format/mypy strict `85` files, eslint `0` errors/`0` warnings, prettier/tsc/vite build, Alembic round-trip, real Chrome `159.0.8154.58` CDP `19/19` desktop & mobile — NO M3/M4 tags yet; M5 not started)**  
 > **M0 Checkpoint:** `af0b0e825ce7cf4af3ffb70a5acf8bc62cc6ec4b` (tag `m0-complete` on `master`)  
-> **Integrated Baseline (`master`):** `51118b8c9310a0530d57818de61e7472fdb89797` (`merge: integrate verified M3 dashboard and calendar suite`; `m2-complete` preserved unchanged @ `d84a02d`; `milestone/m3-dashboard-calendar` preserved @ `25861e5`; `milestone/m1-foundation` preserved @ `26f243e`; `reconcile/m1-m2-integration` preserved @ `bf05a58`)  
-> **M4 Branch:** `milestone/m4-scoring-reflection` (branched from `master` @ `51118b8`)  
+> **Integrated Baseline (`master`):** `619528f7ae53946fcc1b43953bddf0c959e436c0` (`merge: integrate verified M4 scoring engine and core reflections`; `m2-complete` preserved unchanged @ `d84a02d`; `milestone/m4-scoring-reflection` preserved @ `85574d8`; `milestone/m3-dashboard-calendar` preserved @ `25861e5`; `milestone/m1-foundation` preserved @ `26f243e`; `reconcile/m1-m2-integration` preserved @ `bf05a58`)  
+> **M4 Branch:** `milestone/m4-scoring-reflection` (preserved @ `85574d8`, merged via `--no-ff` into `master` @ `619528f`)  
 > **Last Updated:** 2026-12-23
 
 ---
@@ -17,7 +17,7 @@
 | **M1** | Project foundation & core app | **Completed & Integrated on `master` (`66ec757`)** | Original `milestone/m1-foundation` preserved at `26f243e`. Reconciled with M2 (`reconcile/m1-m2-integration` @ `bf05a58`) and integrated into `master` at `66ec757` (SVG favicon `11f5c84`, CLI reset-token revocation `997a3ae`, `docs/ACCOUNT_RECOVERY.md`). |
 | **M2** | Core platform engine (`0002a` [`1`] + `0002b` [`10`] = `11` tables; `25` total) | **Tagged `m2-complete` (`d84a02d`) & Integrated on `master` (`66ec757`)** | Original `milestone/m2-platform-core` and tag `m2-complete` preserved unchanged at `d84a02d`. Integrated into `master` at `66ec757` *(Vault gated independently per `Q9`)*. |
 | **M3** | Full calendar suite & dashboard widgets | **Completed & Integrated on `master` (`51118b8`)** | Original `milestone/m3-dashboard-calendar` preserved at `25861e5`. Integrated via `--no-ff` merge at `51118b8c9310a0530d57818de61e7472fdb89797` (no M3 tag created). Post-merge checks passed: `98` pytest, `32` Vitest, ruff/mypy/eslint/prettier/tsc/build, Alembic round-trip, real Chrome CDP desktop & mobile (`0` errors, `390/390`). |
-| **M4** | Scoring `v2.0.0` & reflections (`0003`) | **Implemented & Verified on `milestone/m4-scoring-reflection` — Awaiting Sign-Off** | Migration `0003_scoring_v2_and_reflections` (`19` active tables, `v1.0.0` preserved + `v2.0.0` seeded). Exact-`Decimal` 8-rule Scoring v2 engine, immutable snapshots, custom formula versions, explicit recalculation, Core Reflections (`daily`/`weekly`/`monthly`), live Dashboard `score_ring` & reflection integration, `/scoring` Studio, `scoring` reserved slug, log redaction. Verified: `108` pytest, `37` Vitest, ruff/mypy/eslint/prettier/tsc/build, Alembic round-trip, real Chrome CDP desktop & mobile (`0` errors, `390/390`). **Awaiting explicit approval before merging to `master` or tagging M4.** |
+| **M4** | Scoring `v2.0.0` & reflections (`0003`) | **Completed & Integrated on `master` (`619528f`)** | Original `milestone/m4-scoring-reflection` preserved at `85574d8` (6 feature/test/doc commits + pre-merge hardening commit). Integrated via `--no-ff` merge at `619528f7ae53946fcc1b43953bddf0c959e436c0` (no M4 tag created). Migration `0003_scoring_v2_and_reflections` (`19` active tables, `v1.0.0` preserved + `v2.0.0` seeded). Post-merge verified: `110` pytest, `38` Vitest, ruff/ruff-format/mypy strict (`85` files), eslint (`0` errors/`0` warnings)/prettier/tsc/vite build, Alembic `upgrade -> downgrade -> upgrade`, real Chrome `159.0.8154.58` CDP `19/19` desktop & mobile (`0` errors, `390/390`, real DB untouched). |
 | **M5** | Analytics & intelligence (`0004`) | Not Started | Trends, comparisons, Pearson `r` (`n >= 14`), XP/streaks |
 | **M6** | Android companion & telemetry (`0005`) | Not Started | Kotlin `minSdk 29`, sideloaded APK (`OD-04`), Tailscale HTTPS (`OD-03`), `connector_key` |
 | **M7** | Notifications, PWA offline & sync | Not Started | WorkManager, IndexedDB outbox (`client_entry_id`), quiet-hours reminders |
@@ -129,12 +129,16 @@
   - Frontend: `HeatmapGrid`, `SelectedDayDetailPanel`, `YearlyHeatmapView`, `WeeklyCellModal`, `WeeklyMatrixView`, unified `CalendarPage` (`Month | Year | Week`), `PrivateTrackerCalendarView` (`Month | Year`), `WidgetCard`, `AddWidgetModal`, `DashboardWidgets`, upgraded `DashboardPage`, dynamic `CommandPalette`, and all 4 M2 UX polish fixes (inline category rename/restore, `%` Achievement Rate, widened Calendar view select, single sticky Settings Save bar).
   - Verification: `98` pytest, `32` Vitest, ruff/ruff-format/mypy strict, eslint (`0` errors, `0` warnings)/prettier/tsc/vite build, Alembic `upgrade -> downgrade -> upgrade`, real Chrome `159.0.8154.58` desktop (`1440×900`) & mobile (`390×844`) (`0` console/page/network errors, `390/390` overflow-free, real `backend/data/sankalpa.db` untouched).
   - Performance (10 trackers × 365 days = 3,650 rows): heatmap `73.8ms`, week matrix `68.3ms`, dashboard today `31.8ms` (small seeded DB: `12.2ms`, `8.6ms` leap, `7.4ms`, `23.0ms`).
-- [ ] **Remaining Sign-Off Gate:** Explicit user approval before merging `milestone/m3-dashboard-calendar` into `master` or creating an M3 tag.
+- [x] **M3 Integration Merge (`master` @ `51118b8`):** `milestone/m3-dashboard-calendar` preserved at `25861e5` and integrated via `--no-ff` merge (no M3 tag created).
+- [x] **M4 Pre-Merge Review, Hardening & Integration (`milestone/m4-scoring-reflection` @ `85574d8` → `master` @ `619528f`):**
+  - Pre-merge review fixes (`85574d8`): Euclidean `_mod1440` circular minute math (fixes midnight-wrapping `time_of_day` `target_band` & default `max_deviation`), `neutral_baseline` consistency for excluded `partial` trackers across overall & group summaries, unknown `field_key` `422` validation, exact `int` `score_bands`, half-configured scoring rule guard on create/update, historical snapshot masking after `standard → private` transition, deterministic history ordering (`is_current DESC`), `0003` downgrade resetting `active_formula_version` `v2.0.0 → v1.0.0`, free-form `range_tiers` JSON editor buffer, and component keys on date/snapshot switches.
+  - Post-merge verification on `master` @ `619528f`: `110` pytest, `38` Vitest, ruff/ruff-format/mypy strict (`85` files), eslint (`0` errors/`0` warnings)/prettier/tsc/vite build, Alembic single-head `upgrade → downgrade → upgrade` (`19` tables, `v1.0.0` + `v2.0.0`), and real Chrome `159.0.8154.58` CDP `19/19` desktop (`1440×900`) & mobile (`390×844`) (`0` console/page/HTTP errors, `390/390` overflow-free, real `backend/data/sankalpa.db` untouched).
+- [ ] **Remaining Gate:** Explicit user approval before creating M3/M4 tags or starting M5.
 
 ---
 
 ## 6. Next Steps
 
-1. **M3 Review & Merge Gate:** Review `milestone/m3-dashboard-calendar` (`master` preserved at `66ec757`, `m2-complete` preserved at `d84a02d`) and approve merge/tagging when ready.
-2. **M4 Planning (Next):** Configurable Scoring Engine `v2.0.0` (`0003_scoring_v2_and_reflections`), live `score_ring` data, and Core Daily/Weekly/Monthly Reflections.
-3. **Independent Vault Gate (`ARD-07` / `R-06` / `Q9`):** Evaluate `gocryptfs` independently before designing `000x_private_vault`.
+1. **M5 Planning (Next, awaiting explicit go-ahead):** Analytics & Performance Intelligence (`0004_gamification_events`) — 7/30/90d trends, comparisons, Pearson `r` (`n >= 14`), weekly/monthly reflection summaries, and decoupled XP/level/streaks.
+2. **Independent Vault Gate (`ARD-07` / `R-06` / `Q9`):** Evaluate `gocryptfs` independently before designing `000x_private_vault`.
+3. **Optional Tagging / Push:** Awaiting explicit user approval to create M3/M4 tags or push `master` to GitHub.

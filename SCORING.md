@@ -3,7 +3,7 @@
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
 > **Active Platform Spec:** **Formula `v2.0.0` (Approved `ARD-05` with 8 Mandatory Conditions) · Approved `ARD-09` Per-Tracker Rating Engine & `range_tiers` (2026-12-21) · `ARD-01`–`ARD-15` Approved**  
 > **Historical Baseline:** **Formula `v1.0.0` Preserved Untouched** (seeded in M1 `0001_initial_core_tables`, §3 below)  
-> **Last Updated:** 2026-12-23 *(Implemented & verified on `milestone/m4-scoring-reflection`: `backend/app/modules/scoring/{validator.py,engine.py,service.py,router.py}`)*  
+> **Last Updated:** 2026-12-23 *(Integrated & verified on `master` @ `619528f`: `backend/app/modules/scoring/{validator.py,engine.py,service.py,router.py}`)*  
 > **Related Docs:** [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md)
 
 ---
