@@ -1,4 +1,4 @@
-"""FastAPI router for dashboard widgets."""
+"""FastAPI router for dashboard widgets and batched today summary."""
 
 import uuid
 from typing import Annotated
@@ -10,10 +10,23 @@ from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.modules.auth.models import User
 from app.modules.dashboard import service
-from app.modules.dashboard.schemas import WidgetCreate, WidgetRead, WidgetUpdate
+from app.modules.dashboard.schemas import (
+    DashboardTodayRead,
+    WidgetCreate,
+    WidgetRead,
+    WidgetUpdate,
+)
 from app.modules.workspaces.schemas import ReorderRequest
 
 router = APIRouter(tags=["dashboard"])
+
+
+@router.get("/dashboard/today", response_model=DashboardTodayRead)
+def get_dashboard_today(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> DashboardTodayRead:
+    return service.get_dashboard_today(db, current_user.id)
 
 
 @router.get("/dashboard/widgets", response_model=list[WidgetRead])
@@ -40,6 +53,14 @@ def reorder_widgets(
     db: Annotated[Session, Depends(get_db)],
 ) -> list[WidgetRead]:
     return service.reorder_widgets(db, current_user.id, payload)
+
+
+@router.post("/dashboard/widgets/reset", response_model=list[WidgetRead])
+def reset_widgets(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[WidgetRead]:
+    return service.reset_widgets(db, current_user.id)
 
 
 @router.patch("/dashboard/widgets/{widget_id}", response_model=WidgetRead)

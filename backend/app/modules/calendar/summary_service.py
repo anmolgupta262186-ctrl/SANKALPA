@@ -4,7 +4,7 @@ import calendar as py_calendar
 import uuid
 from collections import defaultdict
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -13,18 +13,26 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.core.timezones import utc_now
+from app.core.timezones import local_today, utc_now
 from app.models.daily_record import DailyRecord
 from app.modules.calendar import repository
 from app.modules.calendar.models import CalendarDayMark, TrackerDailySummary
 from app.modules.calendar.schemas import (
+    CalendarHeatmapDay,
+    CalendarHeatmapRead,
     CalendarMonthDay,
     CalendarMonthRead,
+    CalendarWeekCell,
+    CalendarWeekDayHeader,
+    CalendarWeekRead,
+    CalendarWeekTrackerRow,
     DailySummaryRead,
+    DayEntrySnippet,
     DayFlagsRead,
     DayFlagsUpdate,
     DayInspectorSummariesRead,
     DayMarkRead,
+    HeatmapStats,
     RebuildRequest,
     RebuildResponse,
 )
@@ -34,6 +42,7 @@ from app.modules.trackers.models import Tracker, TrackerEntry, TrackerField
 from app.modules.trackers.rating_engine import evaluate_rating
 from app.modules.trackers.status_resolver import is_tracker_scheduled, resolve_day_status
 from app.modules.trackers.validator import FieldSpec, extract_primary_values
+from app.modules.workspaces.models import Workspace
 
 MAX_REBUILD_DAYS = 400
 
@@ -82,7 +91,28 @@ def _mark_to_read(mark: CalendarDayMark) -> DayMarkRead:
     )
 
 
-def _summary_to_read(row: TrackerDailySummary, tracker: Tracker | None = None) -> DailySummaryRead:
+def _entry_to_snippet(entry: TrackerEntry) -> DayEntrySnippet:
+    return DayEntrySnippet(
+        id=entry.id,
+        tracker_id=entry.tracker_id,
+        record_date=entry.record_date,
+        occurred_at_utc=entry.occurred_at_utc,
+        values_json=dict(entry.values_json or {}),
+        primary_numeric_value=entry.primary_numeric_value,
+        primary_boolean_value=entry.primary_boolean_value,
+        computed_status_key=entry.computed_status_key,
+        status_override_key=entry.status_override_key,
+        notes=entry.notes,
+        source=entry.source,
+        version=entry.version,
+    )
+
+
+def _summary_to_read(
+    row: TrackerDailySummary,
+    tracker: Tracker | None = None,
+    entries: Sequence[TrackerEntry] | None = None,
+) -> DailySummaryRead:
     return DailySummaryRead(
         id=row.id,
         user_id=row.user_id,
@@ -108,6 +138,248 @@ def _summary_to_read(row: TrackerDailySummary, tracker: Tracker | None = None) -
         rating_scale_max=row.rating_scale_max,
         rating_explanation_json=row.rating_explanation_json,
         updated_at_utc=row.updated_at_utc,
+        entries=[_entry_to_snippet(e) for e in (entries or [])],
+    )
+
+
+def get_user_calendar_context(db: Session, user_id: uuid.UUID) -> tuple[str, int, date]:
+    """Return (iana_timezone, week_start_day, local_today) for a user."""
+    settings_row = settings_repository.get_by_user_id(db, user_id)
+    tz = settings_row.timezone if settings_row is not None else "Asia/Kolkata"
+    week_start_day = settings_row.week_start_day if settings_row is not None else 1
+    return tz, week_start_day, local_today(tz)
+
+
+def compute_heatmap_intensity(
+    *,
+    status_kind: str,
+    logged_count: int,
+    scheduled_count: int,
+    entry_count: int,
+    completion_ratio: Decimal | None = None,
+) -> int:
+    """Compute honest 0..4 heatmap intensity without conflating unlogged with missed."""
+    if status_kind == "unlogged":
+        return 0
+    if status_kind in ("neutral", "missed"):
+        return 1
+    if status_kind == "partial":
+        return 2
+    # status_kind == 'complete'
+    if scheduled_count > 1:
+        return 4 if logged_count >= scheduled_count else 3
+    if completion_ratio is not None:
+        return 4 if completion_ratio >= Decimal("1.0000") else 3
+    return 4 if entry_count >= 2 else 3
+
+
+def resolve_overall_day_state(
+    *,
+    day_sums: Sequence[TrackerDailySummary],
+    mark: CalendarDayMark | None,
+    flag: DailyRecord | None,
+    scheduled_count: int,
+) -> dict[str, Any]:
+    """Single source of truth for overall day resolution (Month, Heatmap, Dashboard)."""
+    logged_cnt = sum(1 for s in day_sums if s.entry_count > 0)
+    total_entries = sum(s.entry_count for s in day_sums)
+    is_rest = bool(flag and flag.is_rest_day)
+    is_travel = bool(flag and flag.is_sick_or_travel_day)
+
+    if mark is not None:
+        status_key = mark.status_key
+        status_label = mark.status_label_snapshot
+        status_kind = mark.status_kind
+        status_source = "manual_mark"
+        status_color = mark.color_token_snapshot
+    elif is_rest or is_travel:
+        status_key = "neutral"
+        status_label = "Rest / Travel"
+        status_kind = "neutral"
+        status_source = "exemption"
+        status_color = "#475569"
+    elif logged_cnt > 0:
+        kinds = {s.status_kind for s in day_sums if s.entry_count > 0}
+        if kinds == {"complete"}:
+            status_key, status_label, status_kind, status_color = (
+                "complete",
+                "On Track",
+                "complete",
+                "#10b981",
+            )
+        elif kinds == {"missed"}:
+            status_key, status_label, status_kind, status_color = (
+                "missed",
+                "Missed",
+                "missed",
+                "#f43f5e",
+            )
+        else:
+            status_key, status_label, status_kind, status_color = (
+                "partial",
+                "Partial",
+                "partial",
+                "#f59e0b",
+            )
+        status_source = "entry"
+    else:
+        status_key = "unlogged"
+        status_label = "Unlogged"
+        status_kind = "unlogged"
+        status_source = "unlogged"
+        status_color = "#1F2631"
+
+    intensity = compute_heatmap_intensity(
+        status_kind=status_kind,
+        logged_count=logged_cnt,
+        scheduled_count=scheduled_count,
+        entry_count=total_entries,
+    )
+    return {
+        "status_key": status_key,
+        "status_label": status_label,
+        "status_kind": status_kind,
+        "status_source": status_source,
+        "status_color_token": status_color,
+        "intensity": intensity,
+        "entry_count": total_entries,
+        "logged_tracker_count": logged_cnt,
+        "scheduled_tracker_count": scheduled_count,
+        "has_manual_mark": mark is not None,
+        "has_notes": bool(mark and mark.notes),
+        "is_rest_day": is_rest,
+        "is_sick_or_travel_day": is_travel,
+        "zero_spend_confirmed": bool(flag and flag.zero_spend_confirmed),
+    }
+
+
+def resolve_tracker_day_state(
+    *,
+    summary: TrackerDailySummary | None,
+    mark: CalendarDayMark | None,
+    flag: DailyRecord | None,
+    is_scheduled: bool,
+) -> dict[str, Any]:
+    """Single source of truth for per-tracker day resolution (Month, Heatmap, Week)."""
+    is_rest = bool(flag and flag.is_rest_day)
+    is_travel = bool(flag and flag.is_sick_or_travel_day)
+    is_exempt = is_rest or is_travel
+    rating_s: str | None = None
+    rating_max_s: str | None = None
+    agg_s: str | None = None
+    comp_ratio: Decimal | None = None
+
+    if summary is not None:
+        status_key = summary.status_key
+        status_label = summary.status_label_snapshot
+        status_kind = summary.status_kind
+        status_source = summary.status_source
+        status_color = summary.status_color_token
+        entry_cnt = summary.entry_count
+        rating_s = f"{summary.computed_rating:.2f}" if summary.computed_rating is not None else None
+        rating_max_s = (
+            f"{summary.rating_scale_max:.2f}" if summary.rating_scale_max is not None else None
+        )
+        agg_s = f"{summary.aggregated_value:f}" if summary.aggregated_value is not None else None
+        comp_ratio = summary.completion_ratio
+        is_exempt = summary.is_exempt or is_exempt
+    elif mark is not None:
+        status_key = mark.status_key
+        status_label = mark.status_label_snapshot
+        status_kind = mark.status_kind
+        status_source = "manual_mark"
+        status_color = mark.color_token_snapshot
+        entry_cnt = 0
+    elif is_exempt:
+        status_key = "neutral"
+        status_label = "Rest / Neutral"
+        status_kind = "neutral"
+        status_source = "exemption"
+        status_color = "#475569"
+        entry_cnt = 0
+    else:
+        status_key = "unlogged"
+        status_label = "Unlogged"
+        status_kind = "unlogged"
+        status_source = "unlogged"
+        status_color = "#1F2631"
+        entry_cnt = 0
+
+    intensity = compute_heatmap_intensity(
+        status_kind=status_kind,
+        logged_count=1 if entry_cnt > 0 else 0,
+        scheduled_count=1 if is_scheduled else 0,
+        entry_count=entry_cnt,
+        completion_ratio=comp_ratio,
+    )
+    return {
+        "status_key": status_key,
+        "status_label": status_label,
+        "status_kind": status_kind,
+        "status_source": status_source,
+        "status_color_token": status_color,
+        "intensity": intensity,
+        "entry_count": entry_cnt,
+        "aggregated_value": agg_s,
+        "logged_tracker_count": 1 if entry_cnt > 0 else 0,
+        "scheduled_tracker_count": 1 if is_scheduled else 0,
+        "has_manual_mark": mark is not None,
+        "has_notes": bool(mark and mark.notes),
+        "is_rest_day": is_rest,
+        "is_sick_or_travel_day": is_travel,
+        "is_exempt": is_exempt,
+        "zero_spend_confirmed": bool(flag and flag.zero_spend_confirmed),
+        "computed_rating": rating_s,
+        "rating_scale_max": rating_max_s,
+    }
+
+
+def _compute_available_years(
+    min_year: int | None, max_year: int | None, today_year: int
+) -> list[int]:
+    years = {today_year, today_year - 1}
+    if min_year is not None and max_year is not None:
+        lo = max(2000, min_year)
+        hi = min(2100, max_year)
+        for y in range(lo, hi + 1):
+            years.add(y)
+    return sorted(years, reverse=True)
+
+
+def _compute_heatmap_stats(days: Sequence[CalendarHeatmapDay]) -> HeatmapStats:
+    active_days = 0
+    complete_days = 0
+    partial_days = 0
+    missed_days = 0
+    exempt_days = 0
+    manual_mark_days = 0
+    unlogged_days = 0
+    total_entries = 0
+    for d in days:
+        total_entries += d.entry_count
+        if d.has_manual_mark:
+            manual_mark_days += 1
+        if d.entry_count > 0 or d.has_manual_mark:
+            active_days += 1
+        if d.status_kind == "complete":
+            complete_days += 1
+        elif d.status_kind == "partial":
+            partial_days += 1
+        elif d.status_kind == "missed":
+            missed_days += 1
+        elif d.status_kind == "neutral":
+            exempt_days += 1
+        else:
+            unlogged_days += 1
+    return HeatmapStats(
+        active_days=active_days,
+        complete_days=complete_days,
+        partial_days=partial_days,
+        missed_days=missed_days,
+        exempt_days=exempt_days,
+        manual_mark_days=manual_mark_days,
+        unlogged_days=unlogged_days,
+        total_entries=total_entries,
     )
 
 
@@ -481,6 +753,8 @@ def get_day_inspector_summaries(
     db: Session,
     user_id: uuid.UUID,
     record_date: date,
+    *,
+    include_entries: bool = False,
 ) -> DayInspectorSummariesRead:
     """Return day flags, overall manual mark, and standard-only tracker summaries (ARD-11)."""
     flags_row = repository.get_daily_record(db, user_id, record_date)
@@ -498,11 +772,19 @@ def get_day_inspector_summaries(
     )
     overall_mark_row = repository.get_overall_mark(db, user_id, record_date)
     pairs = repository.list_summaries_for_date(db, user_id, record_date, exclude_private=True)
+    entries_by_tracker: dict[uuid.UUID, list[TrackerEntry]] = defaultdict(list)
+    if include_entries and pairs:
+        std_ids = [t.id for _s, t in pairs]
+        for entry in repository.list_entries_for_date(db, user_id, record_date, std_ids):
+            entries_by_tracker[entry.tracker_id].append(entry)
     return DayInspectorSummariesRead(
         record_date=record_date,
         flags=flags,
         overall_mark=_mark_to_read(overall_mark_row) if overall_mark_row is not None else None,
-        summaries=[_summary_to_read(s, t) for s, t in pairs],
+        summaries=[
+            _summary_to_read(s, t, entries_by_tracker.get(t.id) if include_entries else None)
+            for s, t in pairs
+        ],
     )
 
 
@@ -513,6 +795,7 @@ def get_overall_month(
     month: int,
 ) -> CalendarMonthRead:
     """Monthly overall calendar excluding private trackers (ARD-10, ARD-11)."""
+    tz, week_start_day, today = get_user_calendar_context(db, user_id)
     _, num_days = py_calendar.monthrange(year, month)
     from_date = date(year, month, 1)
     to_date = date(year, month, num_days)
@@ -554,72 +837,32 @@ def get_overall_month(
     for day_num in range(1, num_days + 1):
         d = date(year, month, day_num)
         day_sums = summaries_by_date.get(d, [])
-        logged_cnt = sum(1 for s in day_sums if s.entry_count > 0)
         sched_cnt = sum(1 for t in std_trackers if is_tracker_scheduled(t.schedule_json, d))
         mark = marks_by_date.get(d)
         flag = flags_by_date.get(d)
-        is_rest = bool(flag and flag.is_rest_day)
-        is_travel = bool(flag and flag.is_sick_or_travel_day)
-
-        if mark is not None:
-            status_key = mark.status_key
-            status_label = mark.status_label_snapshot
-            status_kind = mark.status_kind
-            status_source = "manual_mark"
-            status_color = mark.color_token_snapshot
-        elif is_rest or is_travel:
-            status_key = "neutral"
-            status_label = "Rest / Travel"
-            status_kind = "neutral"
-            status_source = "exemption"
-            status_color = "#475569"
-        elif logged_cnt > 0:
-            # Aggregate status across standard summaries logged that day
-            kinds = {s.status_kind for s in day_sums if s.entry_count > 0}
-            if kinds == {"complete"}:
-                status_key, status_label, status_kind, status_color = (
-                    "complete",
-                    "On Track",
-                    "complete",
-                    "#10b981",
-                )
-            elif kinds == {"missed"}:
-                status_key, status_label, status_kind, status_color = (
-                    "missed",
-                    "Missed",
-                    "missed",
-                    "#f43f5e",
-                )
-            else:
-                status_key, status_label, status_kind, status_color = (
-                    "partial",
-                    "Partial",
-                    "partial",
-                    "#f59e0b",
-                )
-            status_source = "entry"
-        else:
-            status_key = "unlogged"
-            status_label = "Unlogged"
-            status_kind = "unlogged"
-            status_source = "unlogged"
-            status_color = "#1F2631"
+        st = resolve_overall_day_state(
+            day_sums=day_sums,
+            mark=mark,
+            flag=flag,
+            scheduled_count=sched_cnt,
+        )
 
         days.append(
             CalendarMonthDay(
                 record_date=d,
-                status_key=status_key,
-                status_label=status_label,
-                status_kind=status_kind,  # type: ignore[arg-type]
-                status_source=status_source,
-                status_color_token=status_color,
-                logged_tracker_count=logged_cnt,
-                scheduled_tracker_count=sched_cnt,
-                has_manual_mark=mark is not None,
-                has_notes=bool(mark and mark.notes),
-                is_rest_day=is_rest,
-                is_sick_or_travel_day=is_travel,
-                zero_spend_confirmed=bool(flag and flag.zero_spend_confirmed),
+                status_key=st["status_key"],
+                status_label=st["status_label"],
+                status_kind=st["status_kind"],
+                status_source=st["status_source"],
+                status_color_token=st["status_color_token"],
+                entry_count=st["entry_count"],
+                logged_tracker_count=st["logged_tracker_count"],
+                scheduled_tracker_count=st["scheduled_tracker_count"],
+                has_manual_mark=st["has_manual_mark"],
+                has_notes=st["has_notes"],
+                is_rest_day=st["is_rest_day"],
+                is_sick_or_travel_day=st["is_sick_or_travel_day"],
+                zero_spend_confirmed=st["zero_spend_confirmed"],
                 manual_mark=_mark_to_read(mark) if mark is not None else None,
             )
         )
@@ -629,6 +872,9 @@ def get_overall_month(
         month=month,
         scope="overall",
         tracker_id=None,
+        today=today,
+        timezone=tz,
+        week_start_day=week_start_day,
         days=days,
     )
 
@@ -649,6 +895,7 @@ def get_tracker_month(
             message="Tracker not found.",
         )
 
+    tz, week_start_day, today = get_user_calendar_context(db, user_id)
     _, num_days = py_calendar.monthrange(year, month)
     from_date = date(year, month, 1)
     to_date = date(year, month, num_days)
@@ -679,68 +926,34 @@ def get_tracker_month(
     days: list[CalendarMonthDay] = []
     for day_num in range(1, num_days + 1):
         d = date(year, month, day_num)
-        s = summaries_by_date.get(d)
         mark = marks_by_date.get(d)
-        flag = flags_by_date.get(d)
-        is_rest = bool(flag and flag.is_rest_day)
-        is_travel = bool(flag and flag.is_sick_or_travel_day)
-        sched = is_tracker_scheduled(tracker.schedule_json, d)
-
-        if s is not None:
-            status_key = s.status_key
-            status_label = s.status_label_snapshot
-            status_kind = s.status_kind
-            status_source = s.status_source
-            status_color = s.status_color_token
-            entry_cnt = s.entry_count
-            rating_s = f"{s.computed_rating:.2f}" if s.computed_rating is not None else None
-            rating_max_s = f"{s.rating_scale_max:.2f}" if s.rating_scale_max is not None else None
-        elif mark is not None:
-            status_key = mark.status_key
-            status_label = mark.status_label_snapshot
-            status_kind = mark.status_kind
-            status_source = "manual_mark"
-            status_color = mark.color_token_snapshot
-            entry_cnt = 0
-            rating_s = None
-            rating_max_s = None
-        elif is_rest or is_travel:
-            status_key = "neutral"
-            status_label = "Rest / Neutral"
-            status_kind = "neutral"
-            status_source = "exemption"
-            status_color = "#475569"
-            entry_cnt = 0
-            rating_s = None
-            rating_max_s = None
-        else:
-            status_key = "unlogged"
-            status_label = "Unlogged"
-            status_kind = "unlogged"
-            status_source = "unlogged"
-            status_color = "#1F2631"
-            entry_cnt = 0
-            rating_s = None
-            rating_max_s = None
+        st = resolve_tracker_day_state(
+            summary=summaries_by_date.get(d),
+            mark=mark,
+            flag=flags_by_date.get(d),
+            is_scheduled=is_tracker_scheduled(tracker.schedule_json, d),
+        )
 
         days.append(
             CalendarMonthDay(
                 record_date=d,
-                status_key=status_key,
-                status_label=status_label,
-                status_kind=status_kind,  # type: ignore[arg-type]
-                status_source=status_source,
-                status_color_token=status_color,
-                logged_tracker_count=1 if entry_cnt > 0 else 0,
-                scheduled_tracker_count=1 if sched else 0,
-                has_manual_mark=mark is not None,
-                has_notes=bool(mark and mark.notes),
-                is_rest_day=is_rest,
-                is_sick_or_travel_day=is_travel,
-                zero_spend_confirmed=bool(flag and flag.zero_spend_confirmed),
+                status_key=st["status_key"],
+                status_label=st["status_label"],
+                status_kind=st["status_kind"],
+                status_source=st["status_source"],
+                status_color_token=st["status_color_token"],
+                entry_count=st["entry_count"],
+                aggregated_value=st["aggregated_value"],
+                logged_tracker_count=st["logged_tracker_count"],
+                scheduled_tracker_count=st["scheduled_tracker_count"],
+                has_manual_mark=st["has_manual_mark"],
+                has_notes=st["has_notes"],
+                is_rest_day=st["is_rest_day"],
+                is_sick_or_travel_day=st["is_sick_or_travel_day"],
+                zero_spend_confirmed=st["zero_spend_confirmed"],
                 manual_mark=_mark_to_read(mark) if mark is not None else None,
-                computed_rating=rating_s,
-                rating_scale_max=rating_max_s,
+                computed_rating=st["computed_rating"],
+                rating_scale_max=st["rating_scale_max"],
             )
         )
 
@@ -749,5 +962,378 @@ def get_tracker_month(
         month=month,
         scope="tracker",
         tracker_id=tracker_id,
+        today=today,
+        timezone=tz,
+        week_start_day=week_start_day,
         days=days,
+    )
+
+
+def get_overall_heatmap(
+    db: Session,
+    user_id: uuid.UUID,
+    year: int | None = None,
+    tracker_id: uuid.UUID | None = None,
+) -> CalendarHeatmapRead:
+    """Yearly GitHub-style heatmap. Strictly blocks private trackers on overall endpoint."""
+    if tracker_id is not None:
+        tracker = db.scalar(
+            select(Tracker).where(Tracker.user_id == user_id, Tracker.id == tracker_id)
+        )
+        if tracker is None:
+            raise AppError(
+                status_code=status.HTTP_404_NOT_FOUND,
+                code="TRACKER_NOT_FOUND",
+                message="Tracker not found.",
+            )
+        if tracker.visibility == "private":
+            raise AppError(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                code="PRIVATE_TRACKER_DISALLOWED_IN_OVERALL_CALENDAR",
+                message=(
+                    "Private trackers are excluded from the Overall Calendar. "
+                    "Use the dedicated per-tracker calendar view instead."
+                ),
+            )
+        return get_tracker_heatmap(db, user_id, tracker_id, year)
+
+    tz, week_start_day, today = get_user_calendar_context(db, user_id)
+    target_year = year if year is not None else today.year
+    from_date = date(target_year, 1, 1)
+    to_date = date(target_year, 12, 31)
+    is_leap = py_calendar.isleap(target_year)
+
+    std_trackers = list(
+        db.scalars(
+            select(Tracker).where(
+                Tracker.user_id == user_id,
+                Tracker.visibility == "standard",
+                Tracker.show_in_calendar.is_(True),
+                Tracker.is_archived.is_(False),
+            )
+        ).all()
+    )
+    summaries_by_date: dict[date, list[TrackerDailySummary]] = defaultdict(list)
+    for s in repository.list_summaries_in_range(
+        db, user_id, from_date, to_date, exclude_private=True
+    ):
+        summaries_by_date[s.record_date].append(s)
+
+    marks_by_date: dict[date, CalendarDayMark] = {
+        m.record_date: m
+        for m in repository.list_marks_in_range(
+            db,
+            user_id,
+            scope_type="overall",
+            from_date=from_date,
+            to_date=to_date,
+            exclude_private=True,
+        )
+    }
+    flags_by_date: dict[date, DailyRecord] = {
+        r.record_date: r
+        for r in repository.list_daily_records_in_range(db, user_id, from_date, to_date)
+    }
+
+    min_y, max_y = repository.get_activity_year_bounds(db, user_id, exclude_private=True)
+    available_years = _compute_available_years(min_y, max_y, today.year)
+    if target_year not in available_years:
+        available_years = sorted({*available_years, target_year}, reverse=True)
+
+    # Precompute schedule lookup per weekday (0..6) to avoid repeating JSON parsing 366xN times
+    sched_by_weekday = [
+        sum(1 for t in std_trackers if is_tracker_scheduled(t.schedule_json, date(2024, 1, 1 + wd)))
+        for wd in range(7)
+    ]
+
+    days: list[CalendarHeatmapDay] = []
+    cur = from_date
+    while cur <= to_date:
+        st = resolve_overall_day_state(
+            day_sums=summaries_by_date.get(cur, ()),
+            mark=marks_by_date.get(cur),
+            flag=flags_by_date.get(cur),
+            scheduled_count=sched_by_weekday[cur.weekday()],
+        )
+        days.append(
+            CalendarHeatmapDay(
+                record_date=cur,
+                status_key=st["status_key"],
+                status_label=st["status_label"],
+                status_kind=st["status_kind"],
+                status_source=st["status_source"],
+                status_color_token=st["status_color_token"],
+                intensity=st["intensity"],
+                entry_count=st["entry_count"],
+                logged_tracker_count=st["logged_tracker_count"],
+                scheduled_tracker_count=st["scheduled_tracker_count"],
+                has_manual_mark=st["has_manual_mark"],
+                has_notes=st["has_notes"],
+                is_rest_day=st["is_rest_day"],
+                is_sick_or_travel_day=st["is_sick_or_travel_day"],
+            )
+        )
+        cur += timedelta(days=1)
+
+    return CalendarHeatmapRead(
+        year=target_year,
+        is_leap_year=is_leap,
+        total_days=len(days),
+        week_start_day=week_start_day,
+        timezone=tz,
+        today=today,
+        scope="overall",
+        tracker_id=None,
+        tracker_name=None,
+        available_years=available_years,
+        stats=_compute_heatmap_stats(days),
+        days=days,
+    )
+
+
+def get_tracker_heatmap(
+    db: Session,
+    user_id: uuid.UUID,
+    tracker_id: uuid.UUID,
+    year: int | None = None,
+) -> CalendarHeatmapRead:
+    """Dedicated per-tracker yearly heatmap (supports private trackers for owner only, ARD-11)."""
+    tracker = db.scalar(select(Tracker).where(Tracker.user_id == user_id, Tracker.id == tracker_id))
+    if tracker is None:
+        raise AppError(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code="TRACKER_NOT_FOUND",
+            message="Tracker not found.",
+        )
+
+    tz, week_start_day, today = get_user_calendar_context(db, user_id)
+    target_year = year if year is not None else today.year
+    from_date = date(target_year, 1, 1)
+    to_date = date(target_year, 12, 31)
+    is_leap = py_calendar.isleap(target_year)
+
+    summaries_by_date: dict[date, TrackerDailySummary] = {
+        s.record_date: s
+        for s in repository.list_summaries_in_range(
+            db, user_id, from_date, to_date, tracker_id=tracker_id, exclude_private=False
+        )
+    }
+    marks_by_date: dict[date, CalendarDayMark] = {
+        m.record_date: m
+        for m in repository.list_marks_in_range(
+            db,
+            user_id,
+            scope_type="tracker",
+            tracker_id=tracker_id,
+            from_date=from_date,
+            to_date=to_date,
+            exclude_private=False,
+        )
+    }
+    flags_by_date: dict[date, DailyRecord] = {
+        r.record_date: r
+        for r in repository.list_daily_records_in_range(db, user_id, from_date, to_date)
+    }
+
+    min_y, max_y = repository.get_activity_year_bounds(
+        db, user_id, tracker_id=tracker_id, exclude_private=False
+    )
+    available_years = _compute_available_years(min_y, max_y, today.year)
+    if target_year not in available_years:
+        available_years = sorted({*available_years, target_year}, reverse=True)
+
+    sched_by_weekday = [
+        is_tracker_scheduled(tracker.schedule_json, date(2024, 1, 1 + wd)) for wd in range(7)
+    ]
+
+    days: list[CalendarHeatmapDay] = []
+    cur = from_date
+    while cur <= to_date:
+        st = resolve_tracker_day_state(
+            summary=summaries_by_date.get(cur),
+            mark=marks_by_date.get(cur),
+            flag=flags_by_date.get(cur),
+            is_scheduled=sched_by_weekday[cur.weekday()],
+        )
+        days.append(
+            CalendarHeatmapDay(
+                record_date=cur,
+                status_key=st["status_key"],
+                status_label=st["status_label"],
+                status_kind=st["status_kind"],
+                status_source=st["status_source"],
+                status_color_token=st["status_color_token"],
+                intensity=st["intensity"],
+                entry_count=st["entry_count"],
+                logged_tracker_count=st["logged_tracker_count"],
+                scheduled_tracker_count=st["scheduled_tracker_count"],
+                has_manual_mark=st["has_manual_mark"],
+                has_notes=st["has_notes"],
+                is_rest_day=st["is_rest_day"],
+                is_sick_or_travel_day=st["is_sick_or_travel_day"],
+                computed_rating=st["computed_rating"],
+                rating_scale_max=st["rating_scale_max"],
+            )
+        )
+        cur += timedelta(days=1)
+
+    return CalendarHeatmapRead(
+        year=target_year,
+        is_leap_year=is_leap,
+        total_days=len(days),
+        week_start_day=week_start_day,
+        timezone=tz,
+        today=today,
+        scope="tracker",
+        tracker_id=tracker.id,
+        tracker_name=tracker.name,
+        available_years=available_years,
+        stats=_compute_heatmap_stats(days),
+        days=days,
+    )
+
+
+def get_week_matrix(
+    db: Session,
+    user_id: uuid.UUID,
+    anchor_date: date | None = None,
+    *,
+    include_archived: bool = False,
+) -> CalendarWeekRead:
+    """Monday..Sunday tracking matrix strictly excluding private trackers (ARD-11)."""
+    tz, _week_start_day, today = get_user_calendar_context(db, user_id)
+    ref = anchor_date if anchor_date is not None else today
+    start_date = ref - timedelta(days=ref.weekday())  # Monday
+    end_date = start_date + timedelta(days=6)  # Sunday
+    week_dates = [start_date + timedelta(days=i) for i in range(7)]
+
+    trk_stmt = select(Tracker).where(
+        Tracker.user_id == user_id,
+        Tracker.visibility == "standard",
+        Tracker.show_in_calendar.is_(True),
+    )
+    if not include_archived:
+        trk_stmt = trk_stmt.where(Tracker.is_archived.is_(False))
+    trk_stmt = trk_stmt.order_by(
+        Tracker.is_archived.asc(), Tracker.sort_order.asc(), Tracker.name.asc()
+    )
+    trackers = list(db.scalars(trk_stmt).all())
+    tracker_ids = [t.id for t in trackers]
+
+    ws_names: dict[uuid.UUID, str] = {
+        ws.id: ws.name
+        for ws in db.scalars(select(Workspace).where(Workspace.user_id == user_id)).all()
+    }
+    summaries_map: dict[tuple[uuid.UUID, date], TrackerDailySummary] = {
+        (s.tracker_id, s.record_date): s
+        for s in repository.list_summaries_for_trackers_in_range(
+            db, user_id, tracker_ids, start_date, end_date
+        )
+    }
+    tracker_marks_map: dict[tuple[uuid.UUID, date], CalendarDayMark] = {}
+    if tracker_ids:
+        for m in repository.list_marks_in_range(
+            db,
+            user_id,
+            scope_type="tracker",
+            from_date=start_date,
+            to_date=end_date,
+            exclude_private=True,
+        ):
+            if m.tracker_id is not None:
+                tracker_marks_map[(m.tracker_id, m.record_date)] = m
+
+    overall_marks_map: dict[date, CalendarDayMark] = {
+        m.record_date: m
+        for m in repository.list_marks_in_range(
+            db,
+            user_id,
+            scope_type="overall",
+            from_date=start_date,
+            to_date=end_date,
+            exclude_private=True,
+        )
+    }
+    flags_map: dict[date, DailyRecord] = {
+        r.record_date: r
+        for r in repository.list_daily_records_in_range(db, user_id, start_date, end_date)
+    }
+
+    day_headers: list[CalendarWeekDayHeader] = []
+    for d in week_dates:
+        f = flags_map.get(d)
+        om = overall_marks_map.get(d)
+        day_headers.append(
+            CalendarWeekDayHeader(
+                record_date=d,
+                day_of_week=d.weekday(),
+                is_today=(d == today),
+                is_rest_day=bool(f and f.is_rest_day),
+                is_sick_or_travel_day=bool(f and f.is_sick_or_travel_day),
+                overall_mark=_mark_to_read(om) if om is not None else None,
+            )
+        )
+
+    rows: list[CalendarWeekTrackerRow] = []
+    for t in trackers:
+        cells: list[CalendarWeekCell] = []
+        logged_days = 0
+        complete_days = 0
+        total_entries = 0
+        for d in week_dates:
+            sched = is_tracker_scheduled(t.schedule_json, d)
+            st = resolve_tracker_day_state(
+                summary=summaries_map.get((t.id, d)),
+                mark=tracker_marks_map.get((t.id, d)),
+                flag=flags_map.get(d),
+                is_scheduled=sched,
+            )
+            if st["entry_count"] > 0:
+                logged_days += 1
+                total_entries += st["entry_count"]
+            if st["status_kind"] == "complete":
+                complete_days += 1
+            cells.append(
+                CalendarWeekCell(
+                    record_date=d,
+                    is_scheduled=sched,
+                    is_exempt=st["is_exempt"],
+                    entry_count=st["entry_count"],
+                    aggregated_value=st["aggregated_value"],
+                    status_key=st["status_key"],
+                    status_label=st["status_label"],
+                    status_kind=st["status_kind"],
+                    status_source=st["status_source"],
+                    status_color_token=st["status_color_token"],
+                    has_manual_mark=st["has_manual_mark"],
+                    has_notes=st["has_notes"],
+                    computed_rating=st["computed_rating"],
+                    rating_scale_max=st["rating_scale_max"],
+                )
+            )
+        rows.append(
+            CalendarWeekTrackerRow(
+                tracker_id=t.id,
+                tracker_name=t.name,
+                tracker_icon=t.icon,
+                tracker_color_token=t.color_token,
+                tracking_mode=t.tracking_mode,
+                entry_mode=t.entry_mode,
+                workspace_id=t.workspace_id,
+                workspace_name=ws_names.get(t.workspace_id) if t.workspace_id is not None else None,
+                is_archived=t.is_archived,
+                cells=cells,
+                week_logged_days=logged_days,
+                week_complete_days=complete_days,
+                week_total_entries=total_entries,
+            )
+        )
+
+    return CalendarWeekRead(
+        start_date=start_date,
+        end_date=end_date,
+        today=today,
+        timezone=tz,
+        days=day_headers,
+        rows=rows,
     )
