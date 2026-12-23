@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Online SQLite Backup Timer for SANKALPA
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target
