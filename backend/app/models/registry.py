@@ -9,6 +9,7 @@ from app.modules.calendar.models import (
     TrackerDailySummary,
 )
 from app.modules.dashboard.models import DashboardWidget
+from app.modules.gamification.models import GamificationEvent
 from app.modules.reflections.models import Reflection
 from app.modules.scoring.models import (
     DailyScore,
@@ -28,6 +29,7 @@ __all__ = [
     "DailyRecord",
     "DailyScore",
     "DashboardWidget",
+    "GamificationEvent",
     "PasswordResetToken",
     "Reflection",
     "ScoringFormulaVersion",

@@ -45,22 +45,26 @@ def test_migration_0003_chain_round_trip_and_orm_parity(tmp_path: Path) -> None:
     cfg = _alembic_cfg(db_url)
 
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0003_scoring_v2_and_reflections"]
+    assert script.get_heads() == ["0004_gamification_events"]
     rev3 = script.get_revision("0003_scoring_v2_and_reflections")
     assert rev3 is not None and rev3.down_revision == "0002b_configurable_platform_core"
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0003_scoring_v2_and_reflections")
     eng = build_engine(db_url)
     try:
         insp = inspect(eng)
         db_tables = set(insp.get_table_names()) - {"alembic_version"}
         assert len(db_tables) == 19
         assert M4_TABLES.issubset(db_tables)
-        assert db_tables == set(Base.metadata.tables.keys())
+        assert db_tables == set(Base.metadata.tables.keys()) - {"gamification_events"}
 
         for table_name, table in Base.metadata.tables.items():
+            if table_name == "gamification_events":
+                continue
             db_cols = {c["name"] for c in insp.get_columns(table_name)}
             orm_cols = {c.name for c in table.columns}
+            if table_name == "user_settings":
+                orm_cols = orm_cols - {"gamification_enabled"}
             assert db_cols == orm_cols, f"Column mismatch on {table_name}"
 
         with eng.connect() as conn:
@@ -92,13 +96,20 @@ def test_migration_0003_chain_round_trip_and_orm_parity(tmp_path: Path) -> None:
             )
             session.add(u)
             session.flush()
-            session.add(
-                UserSettings(
-                    user_id=u.id,
-                    targets_json=build_default_targets().model_dump(mode="json"),
-                    active_formula_version="v2.0.0",
-                    updated_at_utc=now,
-                )
+            session.execute(
+                text(
+                    "INSERT INTO user_settings ("
+                    "user_id, timezone, currency, week_start_day, targets_json, "
+                    "active_formula_version, scoring_missing_policy, scoring_min_coverage_pct, "
+                    "hide_private_mode, vault_enabled, vault_autolock_seconds, "
+                    "vault_include_restraint_signal, updated_at_utc, version"
+                    ") VALUES ("
+                    ":uid, 'Asia/Kolkata', 'INR', 1, '{}', "
+                    "'v2.0.0', 'normalize_active', 50.00, "
+                    "0, 0, 300, 0, :now, 1"
+                    ")"
+                ),
+                {"uid": u.id.hex, "now": now.strftime("%Y-%m-%d %H:%M:%S.%f")},
             )
             session.commit()
             dg_user_id = u.id
@@ -122,9 +133,9 @@ def test_migration_0003_chain_round_trip_and_orm_parity(tmp_path: Path) -> None:
     finally:
         eng.dispose()
 
-    # Full downgrade to base and re-upgrade to head
+    # Full downgrade to base and re-upgrade to 0003 (and head=0004)
     command.downgrade(cfg, "base")
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0003_scoring_v2_and_reflections")
     eng = build_engine(db_url)
     try:
         assert len(set(inspect(eng).get_table_names()) - {"alembic_version"}) == 19

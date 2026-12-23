@@ -159,6 +159,7 @@ class SettingsRead(BaseModel):
     active_formula_version: str
     scoring_missing_policy: MissingPolicy
     scoring_min_coverage_pct: Decimal
+    gamification_enabled: bool
     hide_private_mode: bool
     vault_enabled: bool
     vault_autolock_seconds: int
@@ -191,6 +192,7 @@ class SettingsUpdate(BaseModel):
         max_digits=5,
         decimal_places=2,
     )
+    gamification_enabled: bool | None = None
     hide_private_mode: bool | None = None
     vault_autolock_seconds: int | None = Field(default=None, ge=30, le=3600)
     vault_include_restraint_signal: bool | None = None

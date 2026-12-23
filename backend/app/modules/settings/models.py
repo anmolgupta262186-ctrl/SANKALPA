@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Uuid,
     text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -59,6 +60,12 @@ class UserSettings(Base):
         nullable=False,
         default=Decimal("50.00"),
         server_default=text("50.00"),
+    )
+    gamification_enabled: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=true(),
     )
     hide_private_mode: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     vault_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

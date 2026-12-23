@@ -27,7 +27,7 @@ class DashboardWidget(Base):
     __table_args__ = (
         CheckConstraint(
             "widget_type IN ('score_ring','calendar_heatmap','tracker_kpi','tracker_quick_log',"
-            "'workspace_summary','streak_xp','daily_notes')",
+            "'workspace_summary','streak_xp','daily_notes','analytics_trend')",
             name="widget_type",
         ),
         CheckConstraint("size IN ('sm','md','lg')", name="size"),
