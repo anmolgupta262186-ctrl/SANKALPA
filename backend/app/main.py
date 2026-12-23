@@ -14,6 +14,8 @@ from app.modules.auth.router import router as auth_router
 from app.modules.auth.service import SlidingWindowRateLimiter
 from app.modules.calendar.router import router as calendar_router
 from app.modules.dashboard.router import router as dashboard_router
+from app.modules.reflections.router import router as reflections_router
+from app.modules.scoring.router import router as scoring_router
 from app.modules.settings.router import router as settings_router
 from app.modules.templates.router import router as templates_router
 from app.modules.trackers.router import router as trackers_router
@@ -70,5 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(templates_router, prefix="/api/v1")
     app.include_router(calendar_router, prefix="/api/v1")
     app.include_router(dashboard_router, prefix="/api/v1")
+    app.include_router(scoring_router, prefix="/api/v1")
+    app.include_router(reflections_router, prefix="/api/v1")
 
     return app

@@ -7,6 +7,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.calendar.schemas import CalendarHeatmapDay, DayFlagsRead, DayMarkRead
+from app.modules.reflections.schemas import ReflectionSummaryRead
+from app.modules.scoring.schemas import DailyScoreRead
 
 WidgetType = Literal[
     "score_ring",
@@ -130,3 +132,5 @@ class DashboardTodayRead(BaseModel):
     recent_heatmap: list[CalendarHeatmapDay]
     tracker_heatmaps: dict[str, list[CalendarHeatmapDay]]
     recent_notes: list[DashboardRecentNote]
+    today_score: DailyScoreRead | None = None
+    today_reflection: ReflectionSummaryRead | None = None
