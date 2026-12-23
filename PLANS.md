@@ -95,9 +95,15 @@ flowchart LR
 - **Dependencies:** `M3` (integrated at `51118b8`).
 - **Verification Results:** Integrated on `master` at `619528f7ae53946fcc1b43953bddf0c959e436c0` (`milestone/m4-scoring-reflection` preserved at `85574d8`). Post-merge checks passed: `110` pytest, `38` Vitest, ruff/ruff-format/mypy strict (`85` files), eslint (`0` errors, `0` warnings)/prettier/tsc/vite build, Alembic single-head `upgrade → downgrade → upgrade` (`19` tables, `v1.0.0` + `v2.0.0`), and real Chrome `159.0.8154.58` CDP `19/19` desktop `1440×900` & mobile `390×844` (`0` console/page/HTTP errors, `390/390` zero horizontal overflow, real DB untouched).
 
-### M5: Analytics & Performance Intelligence (`0004_gamification_events`)
-- **Scope:** Migration `0004` (`gamification_events`), `/analytics` with 7/30/90d trends from `tracker_daily_summaries` & `daily_scores` (honest missing gaps), period comparisons, pairwise **Pearson `r`** (`n >= 14` guard + "Correlation ≠ causation"), weekly/monthly reflection summaries, decoupled XP/level/non-punishing streak/achievement engine.
+### M5: Analytics, Trends, Correlations & Gamification (`0004_gamification_events`)
+- **Status:** **Implemented & Verified on `milestone/m5-analytics-gamification` (awaiting review/merge approval; NOT merged, NOT tagged)**
+- **Implemented Scope:**
+  - Additive migration `0004_gamification_events` (`20` active tables): `gamification_events` (`uq_gamification_user_code`, `milestone_bonus`, `xp_delta >= 0`), `user_settings.gamification_enabled` (`DEFAULT true`), `dashboard_widgets` `'analytics_trend'`, `idx_tss_user_daily_score`.
+  - Read-only exact-`Decimal` Analytics & Correlation engine (`backend/app/modules/analytics/`): `/overview`, `/trends` (`daily`/`weekly`/`monthly`/`yearly`, `week_start_day` aligned), `/breakdown`, `/compare` (presets & custom), `/correlations` (Pearson `r`, `n >= 14`, zero variance, non-causation disclaimer), `/gamification` alias. Strict private tracker exclusion (`422`), cross-user isolation (`404`), zero mutations.
+  - Decoupled append-only Gamification engine (`backend/app/modules/gamification/`): `/profile`, `/history`, `/achievements` (22 rewards: 10 achievements, 6 milestones, 6 streak tiers), `/sync` idempotent backfill, empty-reflection guard, create-delete-recreate anti-farming, 1/7d grace token streaks, `gamification_enabled` pause toggle.
+  - Obsidian UI & M4 polish fixes: 6-tab `/analytics`, Dashboard `analytics_trend` & live `streak_xp` widgets, Settings toggle, updated Dashboard subtitle, Sidebar `M5` footer badge, and persistent `Saved` badge in `TrackerScoringConfigEditor`.
 - **Dependencies:** `M4`.
+- **Verification Results:** `119` pytest, `43` Vitest, ruff/ruff-format/mypy strict (`98` files), eslint (`0` errors/`0` warnings)/prettier/tsc/vite build, isolated Alembic `upgrade -> downgrade -> upgrade` (`20` tables), 90d latency `16.3–73.1ms`, real Chrome `159.0.8154.58` CDP `30/30` desktop & mobile (`0` errors, `390/390`, real DB untouched).
 
 ### M6: Android Companion & Telemetry Connector (`0005_telemetry_and_sync`)
 - **Scope:** Migration `0005` (`sync_devices`, `sync_batches`, `tracked_apps`, `app_usage`), `/telemetry` web UI (manual fallback, stale-sync warning `> 24h`, app classification/limits), native Kotlin APK (`minSdk = 29`, personal sideloaded APK per `OD-04`, **Tailscale HTTPS** per `OD-03`) using `UsageStatsManager.queryEvents()` clipped to local midnight, integrating into opted-in trackers via `connector_key`.

@@ -2,7 +2,7 @@
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
 > **Design Language:** Obsidian Minimal Platform UI/UX v2.0 — **Dark-Only v1.0 (`OD-09`)**, Notion-Like Calm Precision (`ARD-01`–`ARD-15` approved, 2026-12-21)  
-> **Last Updated:** 2026-12-23 *(M4 live: `/scoring` Studio, live `ScoreRing` & coverage on `/`, Core `DailyReflectionCard` & `ReflectionHistoryPanel` on `/daily/:date`, editable `scoring_min_coverage_pct` on `/settings`)*  
+> **Last Updated:** 2026-12-23 *(M5 live on `milestone/m5-analytics-gamification`: `/analytics` 6 tabs, live Dashboard `streak_xp` & `analytics_trend` widgets, Settings `gamification_enabled` toggle, M4 polish fixes)*  
 > **Related Docs:** [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md)
 
 ---
@@ -35,7 +35,7 @@ flowchart TD
         Daily["/daily/:date  Daily Inspector\n(Entries, Manual Mark, Rating & Reflection)"]
         Cal["/calendar  Calendar & Activity\n(Month M2 · Year Heatmap & Week M3)"]
         Studio["/trackers & /trackers/:id\n(Tracker Studio, Templates & Private Tab)"]
-        Ana["/analytics  Analytics (Placeholder: M5)"]
+        Ana["/analytics  Analytics & Progression (M5 Live)"]
     end
 
     subgraph Workspaces["My Workspaces (User-Created)"]
@@ -114,7 +114,7 @@ flowchart TD
   - *Right:* **Core Daily Reflection** (M4: mood/energy 1–5, wins, friction, missed-target reason tags, next focus, Markdown notes, `Complete Honesty Check`).
 
 ### 3.6 `/analytics`, `/vault`, `/telemetry`, `/settings`
-- **`/analytics` (Placeholder in M2 → Live M5):** `Trends`, `Comparisons`, `Correlations` (Pearson `r` guarded by `n >= 14` + "Correlation ≠ causation"), `Reviews`, `Progress & XP`. Private trackers excluded by default.
+- **`/analytics` (M5 Live):** 6 URL-synced tabs (`Overview`, `Trends`, `Breakdown`, `Compare`, `Correlations`, `Progression & XP`), shared `7D`/`30D`/`90D`/`1Y`/`Custom` range & `Include archived` toggle, honest missing-data gaps (`connectNulls={false}`), explicit zero vs unlogged markers, custom Period A vs Period B comparison + tracker deltas, Pearson `r` guarded by `n >= 14` + zero-variance + "Correlation ≠ causation" banner, decoupled level/XP/grace-token progression, 22-item achievements/milestones/streak catalog, and auditable XP ledger. Private trackers strictly excluded.
 - **`/vault` (Gated `ARD-07` / `R-06`):** Neutral locked state by default (`Unlock Vault`, zero counts/labels leaked); `document.hidden` privacy blur shield; countdown auto-lock + instant lock (`L`); independent export/wipe; hidden completely when `hide_private_mode = true`.
 - **`/telemetry` (Placeholder in M2 → Live M6+):** Paired Android device health (`Stale >24h` badge), `tracked_apps` classification/limits, manual fallback, `connector_key` mapping.
 - **`/settings` (Redesigned in M2 — `ARD-12`):**

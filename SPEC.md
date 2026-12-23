@@ -128,12 +128,12 @@ Each capability maps directly to [ARCHITECTURE.md](file:///home/anmol-gupta/Proj
   - `FR-P07-1`: Upsert one reflection per `(user_id, period_type, period_key)` (`daily` | `weekly` | `monthly`) storing mood/energy (1–5), wins, friction, structured missed-target reasons, next focus, Markdown notes, and `honesty_check_completed`.
   - `FR-P07-2`: Exclude Private Vault contents completely from reflections and reflection search.
 
-### P08: Performance Analytics & Subtle Gamification (`/analytics`, M5)
+### P08: Performance Analytics & Subtle Gamification (`/analytics`, M5 Live)
 - **Purpose:** Reveal cross-tracker trends, comparisons, correlations, and non-punishing momentum rewards.
 - **Requirements:**
-  - `FR-P08-1`: 7/30/90-day trends from `tracker_daily_summaries` and `daily_scores` with honest missing-day gaps.
-  - `FR-P08-2`: Period comparisons and pairwise **Pearson `r`** correlation explorer guarded by `n >= 14` (shows `Insufficient data` otherwise) + "Correlation ≠ causation" label.
-  - `FR-P08-3`: Idempotent `gamification_events` (XP, levels, non-punishing streaks with grace token, achievements) completely decoupled from `total_score`.
+  - `FR-P08-1`: Configurable daily/weekly/monthly/yearly trends, period comparisons (presets & custom), and workspace/category/tracker breakdowns from `tracker_daily_summaries` and immutable `daily_scores` with honest missing-day gaps and explicit zero vs unlogged distinctions (exact `Decimal`, zero mutations).
+  - `FR-P08-2`: Pairwise **Pearson `r`** correlation explorer guarded by `n >= 14`, zero-variance detection, compatible numeric series only, and "Correlation ≠ causation" label.
+  - `FR-P08-3`: Idempotent append-only `gamification_events` (daily XP, levels, non-punishing streaks with 1/7d grace token, milestones, achievements) completely decoupled from `total_score`, pauseable via `user_settings.gamification_enabled`, and strictly excluding private trackers.
 
 ### P09: Strictly Isolated Private Vault (`/vault` — Gated per `ARD-07` / `R-06`)
 - **Purpose:** Store ultra-sensitive personal behavioral records behind dedicated application-layer encryption, zero cross-module leakage, and explicit storage validation. **Distinct from ordinary private user-created trackers (`P03` / `FR-P03-7`, `ARD-11` / `Q7`)**, which use session authentication, `hide_private_mode`, and strict backend authorization in standard SQLite tables (**NOT encryption and NOT a separate security boundary**).
