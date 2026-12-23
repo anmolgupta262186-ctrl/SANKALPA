@@ -11,11 +11,14 @@ import {
   apiClient,
   registerSessionExpiredHandler,
   setAccessToken,
+  setApiOfflineMode,
+  type AuthTokenResponse,
   type LoginRequest,
   type SetupRequest,
   type UserPublic,
 } from '../../lib/apiClient';
 import { extractErrorMessage } from '../../lib/errors';
+import { purgeReadOnlyApiCache } from '../../lib/offlineCache';
 import type { ConnectionState } from '../../components/SyncStatusBadge';
 
 export type AuthStatus = 'loading' | 'needs_setup' | 'unauthenticated' | 'authenticated' | 'error';
@@ -30,6 +33,8 @@ interface AuthContextValue {
   setup: (payload: SetupRequest) => Promise<void>;
   logout: () => Promise<void>;
   updateUserDisplayName: (displayName: string) => void;
+  applyAuthToken: (response: AuthTokenResponse) => void;
+  handleAccountDeleted: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -43,13 +48,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     requestId: string | null;
   } | null>(null);
 
+  const setConnState = useCallback((next: ConnectionState) => {
+    setConnectionStatus(next);
+    setApiOfflineMode(next === 'offline');
+  }, []);
+
+  const probeHealth = useCallback(async () => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setConnState('offline');
+      return;
+    }
+    try {
+      await apiClient.getHealth();
+      setConnState('online');
+    } catch {
+      setConnState('offline');
+    }
+  }, [setConnState]);
+
   const bootstrap = useCallback(async () => {
     setStatus('loading');
     setBootstrapError(null);
-    setConnectionStatus('checking');
+    setConnState('checking');
     try {
       const setupStatus = await apiClient.getSetupStatus();
-      setConnectionStatus('online');
+      setConnState('online');
 
       if (!setupStatus.initialized) {
         setAccessToken(null);
@@ -67,11 +90,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setStatus('unauthenticated');
       }
     } catch (err) {
-      setConnectionStatus('offline');
+      setConnState('offline');
       setBootstrapError(extractErrorMessage(err));
       setStatus('error');
     }
-  }, []);
+  }, [setConnState]);
 
   useEffect(() => {
     let active = true;
@@ -79,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const setupStatus = await apiClient.getSetupStatus();
         if (!active) return;
-        setConnectionStatus('online');
+        setConnState('online');
 
         if (!setupStatus.initialized) {
           setAccessToken(null);
@@ -99,7 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch (err) {
         if (!active) return;
-        setConnectionStatus('offline');
+        setConnState('offline');
         setBootstrapError(extractErrorMessage(err));
         setStatus('error');
       }
@@ -108,32 +131,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [setConnState]);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      void probeHealth();
+    };
+    const handleOffline = () => {
+      setConnState('offline');
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void probeHealth();
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [probeHealth, setConnState]);
 
   useEffect(() => {
     registerSessionExpiredHandler(() => {
       setAccessToken(null);
       setUser(null);
+      void purgeReadOnlyApiCache();
       setStatus('unauthenticated');
     });
     return () => registerSessionExpiredHandler(null);
   }, []);
 
-  const login = useCallback(async (payload: LoginRequest) => {
-    const response = await apiClient.login(payload);
-    setAccessToken(response.access_token);
-    setUser(response.user);
-    setConnectionStatus('online');
-    setStatus('authenticated');
-  }, []);
+  const login = useCallback(
+    async (payload: LoginRequest) => {
+      const response = await apiClient.login(payload);
+      setAccessToken(response.access_token);
+      setUser(response.user);
+      setConnState('online');
+      setStatus('authenticated');
+    },
+    [setConnState],
+  );
 
-  const setup = useCallback(async (payload: SetupRequest) => {
-    const response = await apiClient.runSetup(payload);
-    setAccessToken(response.access_token);
-    setUser(response.user);
-    setConnectionStatus('online');
-    setStatus('authenticated');
-  }, []);
+  const setup = useCallback(
+    async (payload: SetupRequest) => {
+      const response = await apiClient.runSetup(payload);
+      setAccessToken(response.access_token);
+      setUser(response.user);
+      setConnState('online');
+      setStatus('authenticated');
+    },
+    [setConnState],
+  );
 
   const logout = useCallback(async () => {
     try {
@@ -141,9 +193,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setAccessToken(null);
       setUser(null);
+      await purgeReadOnlyApiCache();
       setStatus('unauthenticated');
     }
   }, []);
+
+  const applyAuthToken = useCallback(
+    (response: AuthTokenResponse) => {
+      setAccessToken(response.access_token);
+      setUser(response.user);
+      setConnState('online');
+      setStatus('authenticated');
+    },
+    [setConnState],
+  );
+
+  const handleAccountDeleted = useCallback(async () => {
+    setAccessToken(null);
+    setUser(null);
+    await purgeReadOnlyApiCache();
+    try {
+      const setupStatus = await apiClient.getSetupStatus();
+      setConnState('online');
+      setStatus(setupStatus.initialized ? 'unauthenticated' : 'needs_setup');
+    } catch {
+      setStatus('unauthenticated');
+    }
+  }, [setConnState]);
 
   const updateUserDisplayName = useCallback((displayName: string) => {
     setUser((prev) => (prev ? { ...prev, display_name: displayName } : prev));
@@ -160,6 +236,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setup,
       logout,
       updateUserDisplayName,
+      applyAuthToken,
+      handleAccountDeleted,
     }),
     [
       status,
@@ -171,6 +249,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setup,
       logout,
       updateUserDisplayName,
+      applyAuthToken,
+      handleAccountDeleted,
     ],
   );
 
