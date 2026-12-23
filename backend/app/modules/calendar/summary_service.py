@@ -737,6 +737,9 @@ def update_day_flags(
         if existing_summary is not None or payload.is_rest_day or payload.is_sick_or_travel_day:
             recompute_daily_summary(db, user_id, t.id, record_date, commit=False)
 
+    from app.modules.scoring import service as scoring_service
+
+    scoring_service.on_day_flags_changed(db, user_id, record_date)
     db.commit()
     db.refresh(row)
     return DayFlagsRead(

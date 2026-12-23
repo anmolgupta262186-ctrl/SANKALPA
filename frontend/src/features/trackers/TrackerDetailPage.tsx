@@ -6,7 +6,6 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
-import { Input } from '../../components/ui/Input';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { apiClient } from '../../lib/apiClient';
 import { extractErrorMessage } from '../../lib/errors';
@@ -19,6 +18,7 @@ import { RatingRuleEditor } from './RatingRuleEditor';
 import { StatusConfigEditor } from './StatusConfigEditor';
 import { TrackerAggregationSummary } from './TrackerAggregationSummary';
 import { TrackerEntriesList } from './TrackerEntriesList';
+import { TrackerScoringConfigEditor } from '../scoring/TrackerScoringConfigEditor';
 
 type DetailTab = 'history' | 'calendar' | 'fields' | 'statuses' | 'rating' | 'scoring';
 
@@ -44,12 +44,9 @@ export function TrackerDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  // Draft rating & scoring state
+  // Draft rating state
   const [ratingEnabled, setRatingEnabled] = useState(false);
   const [ratingConfig, setRatingConfig] = useState<Record<string, unknown> | null>(null);
-  const [scoringEnabled, setScoringEnabled] = useState(false);
-  const [scoringWeight, setScoringWeight] = useState('10.00');
-  const [confirmPrivateScoring, setConfirmPrivateScoring] = useState(false);
 
   const loadAll = useCallback(async () => {
     if (!id) return;
@@ -64,8 +61,6 @@ export function TrackerDetailPage() {
       setEntries(ent.items);
       setRatingEnabled(trk.rating_enabled);
       setRatingConfig(trk.rating_config_json);
-      setScoringEnabled(trk.scoring_enabled);
-      setScoringWeight(trk.scoring_weight);
       setRefreshKey((k) => k + 1);
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -84,8 +79,6 @@ export function TrackerDetailPage() {
         setEntries(ent.items);
         setRatingEnabled(trk.rating_enabled);
         setRatingConfig(trk.rating_config_json);
-        setScoringEnabled(trk.scoring_enabled);
-        setScoringWeight(trk.scoring_weight);
         setError(null);
       })
       .catch((err) => {
@@ -135,27 +128,6 @@ export function TrackerDetailPage() {
         rating_config_json: ratingConfig,
       });
       setNotice('Rating rule saved.');
-      await loadAll();
-    } catch (err) {
-      setError(extractErrorMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveScoring = async () => {
-    if (!tracker) return;
-    setSaving(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await apiClient.updateTracker(tracker.id, {
-        version: tracker.version,
-        scoring_enabled: scoringEnabled,
-        scoring_weight: scoringWeight,
-        confirm_private_scoring: confirmPrivateScoring,
-      });
-      setNotice('Scoring preference saved (applies when M4 live scoring activates).');
       await loadAll();
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -232,7 +204,7 @@ export function TrackerDetailPage() {
     { key: 'fields', label: 'Fields' },
     { key: 'statuses', label: 'Statuses' },
     { key: 'rating', label: 'Rating' },
-    { key: 'scoring', label: 'Scoring (M4)' },
+    { key: 'scoring', label: 'Scoring' },
   ];
 
   return (
@@ -416,55 +388,11 @@ export function TrackerDetailPage() {
       )}
 
       {tab === 'scoring' && (
-        <Card className="flex flex-col gap-4 p-4">
-          <div>
-            <h3 className="text-text-primary text-sm font-semibold">
-              Overall Daily Score Participation (M4)
-            </h3>
-            <p className="text-text-muted text-[11px]">
-              Optional opt-in per ARD-05. Live Daily Performance Score v2.0.0 activates in Milestone
-              M4.
-            </p>
-          </div>
-          <label className="bg-surface-elevated border-border-subtle flex items-center justify-between rounded-[var(--radius-sm)] border p-3 text-xs text-text-primary">
-            <span>Include this tracker in Overall Daily Performance Score</span>
-            <input
-              type="checkbox"
-              checked={scoringEnabled}
-              onChange={(e) => setScoringEnabled(e.target.checked)}
-              className="accent-accent h-4 w-4"
-            />
-          </label>
-          <div className="max-w-xs">
-            <Input
-              label="Relative weight"
-              className="metric-value"
-              value={scoringWeight}
-              onChange={(e) => setScoringWeight(e.target.value)}
-            />
-          </div>
-          {tracker.visibility === 'private' && scoringEnabled && (
-            <label className="bg-score-steady/10 border-score-steady/30 flex items-start gap-2 rounded-[var(--radius-sm)] border p-3 text-xs text-text-secondary">
-              <input
-                type="checkbox"
-                checked={confirmPrivateScoring}
-                onChange={(e) => setConfirmPrivateScoring(e.target.checked)}
-                className="accent-accent mt-0.5 h-4 w-4"
-              />
-              <span>Confirm enabling scoring on this private tracker.</span>
-            </label>
-          )}
-          <div className="flex justify-end">
-            <Button
-              variant="primary"
-              size="sm"
-              isLoading={saving}
-              onClick={() => void handleSaveScoring()}
-            >
-              Save Scoring Preference
-            </Button>
-          </div>
-        </Card>
+        <TrackerScoringConfigEditor
+          key={`${tracker.id}-${tracker.version}`}
+          tracker={tracker}
+          onSaved={() => void loadAll()}
+        />
       )}
 
       <QuickLogEntryModal

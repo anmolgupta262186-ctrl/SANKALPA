@@ -33,6 +33,8 @@ from app.modules.dashboard.schemas import (
     WidgetRead,
     WidgetUpdate,
 )
+from app.modules.reflections import service as reflections_service
+from app.modules.scoring import service as scoring_service
 from app.modules.trackers.models import Tracker, TrackerField
 from app.modules.trackers.status_resolver import is_tracker_scheduled
 from app.modules.workspaces.models import Workspace
@@ -709,4 +711,6 @@ def get_dashboard_today(db: Session, user_id: uuid.UUID) -> DashboardTodayRead:
         recent_heatmap=recent_heatmap,
         tracker_heatmaps=tracker_heatmaps,
         recent_notes=recent_notes,
+        today_score=scoring_service.get_daily_score(db, user_id, today),
+        today_reflection=reflections_service.get_daily_summary_for_dashboard(db, user_id, today),
     )

@@ -220,7 +220,7 @@ def test_standard_to_private_transition_scoring_widgets_and_isolation(
     assert flipped["scoring_enabled"] is False
     assert flipped["scoring_weight"] == "25.00"
     assert flipped["scoring_rule_type"] == "binary"
-    assert flipped["scoring_config_json"] == {"points": "10"}
+    assert flipped["scoring_config_json"] == {"field_key": "achieved", "target_value": True}
     assert "SensitiveFlipTrackerName" not in caplog.text
 
     # Target widget removed; starter widgets and unrelated tracker widget preserved
@@ -292,7 +292,7 @@ def test_standard_to_private_transition_scoring_widgets_and_isolation(
     assert restored["visibility"] == "standard"
     assert restored["scoring_weight"] == "25.00"
     assert restored["scoring_rule_type"] == "binary"
-    assert restored["scoring_config_json"] == {"points": "10"}
+    assert restored["scoring_config_json"] == {"field_key": "achieved", "target_value": True}
     assert restored["entry_count"] == 1
 
     # 4. Transition with explicit confirm_private_scoring=True keeps scoring_enabled=True

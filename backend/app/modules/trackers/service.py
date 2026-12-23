@@ -17,6 +17,8 @@ from app.core.logging import safe_tracker_log_context
 from app.core.timezones import utc_now
 from app.modules.calendar import summary_service
 from app.modules.dashboard import service as dashboard_service
+from app.modules.scoring import service as scoring_service
+from app.modules.scoring.validator import validate_scoring_rule
 from app.modules.settings import repository as settings_repository
 from app.modules.trackers import repository
 from app.modules.trackers.aggregation_engine import EntryRecord, compute_tracker_aggregations
@@ -361,6 +363,34 @@ def create_tracker(
     if payload.visibility == "private" and not payload.confirm_private_scoring:
         scoring_enabled = False
 
+    scoring_rule_type = payload.scoring_rule_type
+    scoring_cfg: dict[str, Any] | None = payload.scoring_config_json
+    if scoring_rule_type is not None and scoring_cfg is None:
+        if payload.tracking_mode == "yes_no" and scoring_rule_type == "binary":
+            scoring_cfg = {"field_key": "achieved", "target_value": True}
+        else:
+            raise AppError(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                code="VALIDATION_ERROR",
+                message="scoring_config_json is required when scoring_rule_type is set.",
+            )
+    elif scoring_rule_type is None and scoring_cfg is not None:
+        raise AppError(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="VALIDATION_ERROR",
+            message="scoring_rule_type is required when scoring_config_json is provided.",
+        )
+    if scoring_rule_type is not None and scoring_cfg is not None:
+        scoring_cfg = validate_scoring_rule(
+            scoring_rule_type,
+            scoring_cfg,
+            tracking_mode=payload.tracking_mode,
+            fields=field_specs,
+        )
+    elif scoring_enabled and scoring_rule_type is None and payload.tracking_mode == "yes_no":
+        scoring_rule_type = "binary"
+        scoring_cfg = {"field_key": "achieved", "target_value": True}
+
     now = utc_now()
     tracker = Tracker(
         id=uuid.uuid4(),
@@ -383,8 +413,8 @@ def create_tracker(
         rating_config_json=rating_cfg,
         scoring_enabled=scoring_enabled,
         scoring_weight=payload.scoring_weight,
-        scoring_rule_type=payload.scoring_rule_type,
-        scoring_config_json=payload.scoring_config_json,
+        scoring_rule_type=scoring_rule_type,
+        scoring_config_json=scoring_cfg,
         connector_key=payload.connector_key,
         sort_order=payload.sort_order,
         is_archived=False,
@@ -569,10 +599,44 @@ def update_tracker(
         dashboard_service.remove_widgets_for_tracker(db, user_id, tracker_id)
     if payload.scoring_weight is not None:
         tracker.scoring_weight = payload.scoring_weight
-    if "scoring_rule_type" in payload.model_fields_set:
-        tracker.scoring_rule_type = payload.scoring_rule_type
-    if "scoring_config_json" in payload.model_fields_set:
-        tracker.scoring_config_json = payload.scoring_config_json
+    next_rule = (
+        payload.scoring_rule_type
+        if "scoring_rule_type" in payload.model_fields_set
+        else tracker.scoring_rule_type
+    )
+    next_cfg = (
+        payload.scoring_config_json
+        if "scoring_config_json" in payload.model_fields_set
+        else tracker.scoring_config_json
+    )
+    if (
+        "scoring_rule_type" in payload.model_fields_set
+        or "scoring_config_json" in payload.model_fields_set
+    ):
+        if next_rule is not None and next_cfg is None:
+            if tracker.tracking_mode == "yes_no" and next_rule == "binary":
+                next_cfg = {"field_key": "achieved", "target_value": True}
+            else:
+                raise AppError(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    code="VALIDATION_ERROR",
+                    message="scoring_config_json is required when scoring_rule_type is set.",
+                )
+        elif next_rule is None and next_cfg is not None:
+            raise AppError(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                code="VALIDATION_ERROR",
+                message="scoring_rule_type is required when scoring_config_json is provided.",
+            )
+        if next_rule is not None and next_cfg is not None:
+            next_cfg = validate_scoring_rule(
+                next_rule,
+                next_cfg,
+                tracking_mode=tracker.tracking_mode,
+                fields=specs,
+            )
+        tracker.scoring_rule_type = next_rule
+        tracker.scoring_config_json = next_cfg
     if payload.sort_order is not None:
         tracker.sort_order = payload.sort_order
 
@@ -1016,6 +1080,7 @@ def create_entry(
 
     db.flush()
     summary_service.recompute_daily_summary(db, user_id, tracker_id, rec_date, commit=False)
+    scoring_service.on_tracker_activity_changed(db, user_id, tracker_id, rec_date)
     logger.info(
         "Tracker entry saved",
         extra=safe_tracker_log_context(
@@ -1128,10 +1193,12 @@ def update_entry(
 
     # Cross-date edit dual recompute (ARD-15)
     summary_service.recompute_daily_summary(db, user_id, tracker.id, old_date, commit=False)
+    scoring_service.on_tracker_activity_changed(db, user_id, tracker.id, old_date)
     if entry.record_date != old_date:
         summary_service.recompute_daily_summary(
             db, user_id, tracker.id, entry.record_date, commit=False
         )
+        scoring_service.on_tracker_activity_changed(db, user_id, tracker.id, entry.record_date)
     db.commit()
     db.refresh(entry)
     return _to_entry_read(entry)
@@ -1151,6 +1218,7 @@ def delete_entry(db: Session, user_id: uuid.UUID, entry_id: uuid.UUID) -> None:
     db.flush()
     # Final-entry delete resets summary while preserving manual marks / exemptions (ARD-15)
     summary_service.recompute_daily_summary(db, user_id, tracker_id, rec_date, commit=False)
+    scoring_service.on_tracker_activity_changed(db, user_id, tracker_id, rec_date)
     db.commit()
 
 

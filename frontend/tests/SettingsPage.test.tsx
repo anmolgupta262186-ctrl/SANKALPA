@@ -43,6 +43,7 @@ const MOCK_SETTINGS: SettingsRead = {
   },
   active_formula_version: 'v1.0.0',
   scoring_missing_policy: 'normalize_active',
+  scoring_min_coverage_pct: '50.00',
   hide_private_mode: false,
   vault_enabled: false,
   vault_autolock_seconds: 300,
@@ -113,8 +114,26 @@ describe('SettingsPage', () => {
     });
     const sentPayload = updateSpy.mock.calls[0]?.[0];
     expect(sentPayload?.version).toBe(1);
+    expect(sentPayload?.scoring_min_coverage_pct).toBe('50.00');
     expect(sentPayload?.targets_json?.study_productivity.study_target_minutes).toBe(300);
     expect(await screen.findByText('Saved')).toBeInTheDocument();
+  });
+
+  it('validates minimum coverage percentage inline', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, 'getSetupStatus').mockResolvedValue({ initialized: true });
+    vi.spyOn(apiClient, 'refresh').mockResolvedValue(null);
+    vi.spyOn(apiClient, 'getSettings').mockResolvedValue(MOCK_SETTINGS);
+
+    renderSettings();
+    const covInput = await screen.findByLabelText(/Minimum coverage % for valid day/i);
+    expect(covInput).toHaveValue('50.00');
+    await user.clear(covInput);
+    await user.type(covInput, '120');
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(
+      await screen.findByText(/Minimum coverage % must be between 0\.00 and 100\.00/i),
+    ).toBeInTheDocument();
   });
 
   it('validates invalid hard cap inline and handles 409 version conflict', async () => {

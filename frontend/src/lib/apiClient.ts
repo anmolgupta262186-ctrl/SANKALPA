@@ -7,6 +7,7 @@ import type {
   CategoryCreate,
   CategoryRead,
   CategoryUpdate,
+  DailyScoreRead,
   DashboardTodayRead,
   DashboardWidgetRead,
   DayFlagsRead,
@@ -14,11 +15,19 @@ import type {
   DayMarkRead,
   DayMarkUpsert,
   ForgotPasswordResponse,
+  FormulaVersionCreate,
+  FormulaVersionRead,
   PaginatedEntriesRead,
   PresetStatusKind,
   RatingPreviewRequest,
   RatingPreviewResponse,
+  RecalculateRequest,
+  RecalculateResponse,
   RecoveryStatusResponse,
+  ReflectionLookupRead,
+  ReflectionPeriodType,
+  ReflectionRead,
+  ReflectionUpsert,
   ResetPasswordResponse,
   StatusPresetRead,
   TemplateRead,
@@ -32,6 +41,8 @@ import type {
   TrackerFieldUpdate,
   TrackerRead,
   TrackerUpdate,
+  ValidateScoringRuleRequest,
+  ValidateScoringRuleResponse,
   Visibility,
   WidgetCreate,
   WidgetUpdate,
@@ -132,6 +143,7 @@ export interface SettingsRead {
   targets_json: ScoringTargets;
   active_formula_version: string;
   scoring_missing_policy: MissingPolicy;
+  scoring_min_coverage_pct?: string;
   hide_private_mode: boolean;
   vault_enabled: boolean;
   vault_autolock_seconds: number;
@@ -147,7 +159,9 @@ export interface SettingsUpdate {
   currency?: string;
   week_start_day?: number;
   targets_json?: ScoringTargets;
+  active_formula_version?: string;
   scoring_missing_policy?: MissingPolicy;
+  scoring_min_coverage_pct?: string;
   hide_private_mode?: boolean;
   vault_autolock_seconds?: number;
   vault_include_restraint_signal?: boolean;
@@ -611,4 +625,65 @@ export const apiClient = {
     }),
   resetDashboardWidgets: () =>
     request<DashboardWidgetRead[]>('/dashboard/widgets/reset', { method: 'POST' }),
+
+  // M4: Configurable Scoring Engine v2.0.0 & Formula Versioning
+  listFormulaVersions: () => request<FormulaVersionRead[]>('/scoring/formulas'),
+  createFormulaVersion: (payload: FormulaVersionCreate) =>
+    request<FormulaVersionRead>('/scoring/formulas', { method: 'POST', body: payload }),
+  activateFormulaVersion: (version: string) =>
+    request<FormulaVersionRead>(`/scoring/formulas/${encodeURIComponent(version)}/activate`, {
+      method: 'POST',
+    }),
+  getDailyScore: (dateStr: string) => request<DailyScoreRead>(`/scoring/daily/${dateStr}`),
+  getDailyScoreHistory: (dateStr: string) =>
+    request<DailyScoreRead[]>(`/scoring/daily/${dateStr}/history`),
+  getScoresInRange: (fromDate: string, toDate: string) =>
+    request<DailyScoreRead[]>(
+      `/scoring/range?from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}`,
+    ),
+  recalculateScores: (payload: RecalculateRequest) =>
+    request<RecalculateResponse>('/scoring/recalculate', { method: 'POST', body: payload }),
+  validateScoringRule: (payload: ValidateScoringRuleRequest) =>
+    request<ValidateScoringRuleResponse>('/scoring/validate-rule', {
+      method: 'POST',
+      body: payload,
+    }),
+
+  // M4: Core System Reflections
+  listReflections: (params?: {
+    periodType?: ReflectionPeriodType;
+    fromKey?: string;
+    toKey?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.periodType) qs.set('period_type', params.periodType);
+    if (params?.fromKey) qs.set('from_key', params.fromKey);
+    if (params?.toKey) qs.set('to_key', params.toKey);
+    if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+    if (params?.offset !== undefined) qs.set('offset', String(params.offset));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<ReflectionRead[]>(`/reflections${suffix}`);
+  },
+  searchReflections: (q: string, periodType?: ReflectionPeriodType, limit = 30) => {
+    const qs = new URLSearchParams({ q, limit: String(limit) });
+    if (periodType) qs.set('period_type', periodType);
+    return request<ReflectionRead[]>(`/reflections/search?${qs.toString()}`);
+  },
+  getReflection: (periodType: ReflectionPeriodType, periodKey: string) =>
+    request<ReflectionLookupRead>(`/reflections/${periodType}/${encodeURIComponent(periodKey)}`),
+  upsertReflection: (
+    periodType: ReflectionPeriodType,
+    periodKey: string,
+    payload: ReflectionUpsert,
+  ) =>
+    request<ReflectionRead>(`/reflections/${periodType}/${encodeURIComponent(periodKey)}`, {
+      method: 'PUT',
+      body: payload,
+    }),
+  deleteReflection: (periodType: ReflectionPeriodType, periodKey: string) =>
+    request<void>(`/reflections/${periodType}/${encodeURIComponent(periodKey)}`, {
+      method: 'DELETE',
+    }),
 };

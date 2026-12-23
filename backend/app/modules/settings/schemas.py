@@ -158,12 +158,17 @@ class SettingsRead(BaseModel):
     targets_json: ScoringTargets
     active_formula_version: str
     scoring_missing_policy: MissingPolicy
+    scoring_min_coverage_pct: Decimal
     hide_private_mode: bool
     vault_enabled: bool
     vault_autolock_seconds: int
     vault_include_restraint_signal: bool
     updated_at_utc: datetime
     version: int
+
+    @field_serializer("scoring_min_coverage_pct")
+    def serialize_min_cov(self, value: Decimal) -> str:
+        return f"{value:.2f}"
 
 
 class SettingsUpdate(BaseModel):
@@ -177,7 +182,15 @@ class SettingsUpdate(BaseModel):
     currency: str | None = None
     week_start_day: int | None = Field(default=None, ge=0, le=6)
     targets_json: ScoringTargets | None = None
+    active_formula_version: str | None = Field(default=None, min_length=1, max_length=20)
     scoring_missing_policy: MissingPolicy | None = None
+    scoring_min_coverage_pct: Decimal | None = Field(
+        default=None,
+        ge=Decimal("0"),
+        le=Decimal("100"),
+        max_digits=5,
+        decimal_places=2,
+    )
     hide_private_mode: bool | None = None
     vault_autolock_seconds: int | None = Field(default=None, ge=30, le=3600)
     vault_include_restraint_signal: bool | None = None

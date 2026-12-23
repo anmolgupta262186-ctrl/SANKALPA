@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
@@ -9,16 +10,20 @@ import type { MissingPolicy, ScoringTargets } from '../../lib/apiClient';
 interface ScoringTargetsSectionProps {
   formulaVersion: string;
   missingPolicy: MissingPolicy;
+  minCoveragePct: string;
   targets: ScoringTargets;
   onPolicyChange: (policy: MissingPolicy) => void;
+  onMinCoverageChange: (value: string) => void;
   onTargetsChange: (next: ScoringTargets) => void;
 }
 
 export function ScoringTargetsSection({
   formulaVersion,
   missingPolicy,
+  minCoveragePct,
   targets,
   onPolicyChange,
+  onMinCoverageChange,
   onTargetsChange,
 }: ScoringTargetsSectionProps) {
   const [legacyOpen, setLegacyOpen] = useState(false);
@@ -29,14 +34,18 @@ export function ScoringTargetsSection({
         <div>
           <h2 className="text-text-primary text-[15px] font-semibold">Scoring Policy</h2>
           <p className="text-text-muted mt-0.5 text-xs">
-            Overall Daily Performance Score v2.0.0 activates in M4. Formula v1.0.0 stays preserved
-            historically (ARD-05).
+            Configurable Scoring v2.0.0 is active. Formula v1.0.0 stays preserved historically
+            (ARD-05). Manage versions and rules in{' '}
+            <Link to="/scoring" className="text-accent-hover hover:underline">
+              Scoring Studio
+            </Link>
+            .
           </p>
         </div>
         <Badge tone="accent">Formula {formulaVersion}</Badge>
       </div>
 
-      <div className="max-w-sm">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 max-w-2xl">
         <Select
           label="Missing-data policy"
           value={missingPolicy}
@@ -47,6 +56,15 @@ export function ScoringTargetsSection({
           <option value="neutral_baseline">neutral_baseline (5.0 / 10)</option>
           <option value="zero_unlogged">zero_unlogged (strictest)</option>
         </Select>
+        <Input
+          label="Minimum coverage % for valid day"
+          type="text"
+          inputMode="decimal"
+          className="metric-value"
+          value={minCoveragePct}
+          onChange={(e) => onMinCoverageChange(e.target.value)}
+          hint="0.00–100.00% (default 50.00% per ARD-05)"
+        />
       </div>
 
       <div className="border-border-subtle overflow-hidden rounded-[var(--radius-sm)] border">

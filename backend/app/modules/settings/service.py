@@ -28,6 +28,7 @@ def _to_read_dto(user: User, row: UserSettings) -> SettingsRead:
         targets_json=targets,
         active_formula_version=row.active_formula_version,
         scoring_missing_policy=cast(MissingPolicy, row.scoring_missing_policy),
+        scoring_min_coverage_pct=row.scoring_min_coverage_pct,
         hide_private_mode=row.hide_private_mode,
         vault_enabled=row.vault_enabled,
         vault_autolock_seconds=row.vault_autolock_seconds,
@@ -76,8 +77,21 @@ def update_settings(db: Session, user: User, payload: SettingsUpdate) -> Setting
         row.week_start_day = payload.week_start_day
     if payload.targets_json is not None:
         row.targets_json = payload.targets_json.model_dump(mode="json")
+    if payload.active_formula_version is not None:
+        from app.modules.scoring.service import get_accessible_formula_or_none
+
+        formula = get_accessible_formula_or_none(db, user.id, payload.active_formula_version)
+        if formula is None:
+            raise AppError(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                code="INVALID_FORMULA_VERSION",
+                message=f"Formula version '{payload.active_formula_version}' not found.",
+            )
+        row.active_formula_version = formula.version
     if payload.scoring_missing_policy is not None:
         row.scoring_missing_policy = payload.scoring_missing_policy
+    if payload.scoring_min_coverage_pct is not None:
+        row.scoring_min_coverage_pct = payload.scoring_min_coverage_pct
     if payload.hide_private_mode is not None:
         row.hide_private_mode = payload.hide_private_mode
     if payload.vault_autolock_seconds is not None:

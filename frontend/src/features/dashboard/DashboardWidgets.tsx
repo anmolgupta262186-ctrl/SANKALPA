@@ -78,39 +78,74 @@ function WidgetBodyInner({
 
   if (widget.widget_type === 'score_ring') {
     const s = data.today_summary;
+    const sc = data.today_score ?? null;
+    const hasScored =
+      sc !== null && (sc.opted_in_trackers_count > 0 || sc.scheduled_scored_count > 0);
+    const numericScore = sc && sc.total_score !== null ? Number(sc.total_score) : null;
+    const covNum = sc ? Number(sc.coverage_pct) : null;
+    const minCovNum = sc ? Number(sc.min_coverage_pct_snapshot) : null;
     return (
-      <div className="flex flex-wrap items-center gap-5">
-        <ScoreRing
-          score={null}
-          loggedCount={s.logged_today}
-          totalCategories={Math.max(s.scheduled_today, s.total_standard_trackers, 1)}
-          label="Live score M4"
-        />
-        <div className="grid min-w-[160px] flex-1 grid-cols-2 gap-2.5 text-xs">
-          <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
-            <p className="text-text-muted text-[11px]">Logged Today</p>
-            <p className="metric-value text-text-primary mt-0.5 text-base font-semibold">
-              {s.logged_today}/{s.scheduled_today}
-            </p>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-5">
+          <ScoreRing
+            score={sc ? numericScore : null}
+            loggedCount={sc ? sc.active_trackers_count : s.logged_today}
+            totalCategories={
+              sc
+                ? Math.max(sc.scheduled_scored_count, sc.active_trackers_count, 1)
+                : Math.max(s.scheduled_today, s.total_standard_trackers, 1)
+            }
+            label="Daily Performance Score"
+            coveragePct={hasScored ? covNum : null}
+            minCoveragePct={minCovNum}
+            isValidDay={sc ? sc.is_valid_day : undefined}
+            formulaVersion={sc ? sc.formula_version : null}
+            partialCount={sc ? sc.partial_count : 0}
+            hasScoredTrackers={sc ? hasScored : false}
+            missingPolicy={sc ? sc.missing_policy_used : null}
+          />
+          <div className="grid min-w-[160px] flex-1 grid-cols-2 gap-2.5 text-xs">
+            <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
+              <p className="text-text-muted text-[11px]">Logged Today</p>
+              <p className="metric-value text-text-primary mt-0.5 text-base font-semibold">
+                {s.logged_today}/{s.scheduled_today}
+              </p>
+            </div>
+            <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
+              <p className="text-text-muted text-[11px]">Coverage</p>
+              <p className="metric-value text-text-primary mt-0.5 text-base font-semibold">
+                {sc && hasScored ? `${sc.coverage_pct}%` : '—'}
+              </p>
+            </div>
+            <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
+              <p className="text-text-muted text-[11px]">Consistency 14d</p>
+              <p className="metric-value text-text-primary mt-0.5 text-sm font-semibold">
+                {sc && sc.consistency_index_14d !== null ? `${sc.consistency_index_14d}%` : '—'}
+              </p>
+            </div>
+            <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
+              <p className="text-text-muted text-[11px]">Entries Today</p>
+              <p className="metric-value text-text-secondary mt-0.5 text-sm font-semibold">
+                {s.total_entries_today}
+              </p>
+            </div>
           </div>
-          <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
-            <p className="text-text-muted text-[11px]">Entries Today</p>
-            <p className="metric-value text-text-primary mt-0.5 text-base font-semibold">
-              {s.total_entries_today}
-            </p>
-          </div>
-          <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
-            <p className="text-text-muted text-[11px]">Achieved</p>
-            <p className="metric-value text-status-complete mt-0.5 text-sm font-semibold">
-              {s.complete_today}
-            </p>
-          </div>
-          <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
-            <p className="text-text-muted text-[11px]">Unlogged</p>
-            <p className="metric-value text-text-secondary mt-0.5 text-sm font-semibold">
-              {s.unlogged_today}
-            </p>
-          </div>
+        </div>
+        <div className="flex flex-wrap justify-end gap-3 text-[11px] font-medium">
+          <Link
+            to={`/daily/${data.today}`}
+            className="text-accent-hover hover:text-text-primary inline-flex items-center gap-1"
+          >
+            View Breakdown & Reflection
+            <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          </Link>
+          <Link
+            to="/scoring"
+            className="text-text-secondary hover:text-text-primary inline-flex items-center gap-1"
+          >
+            Configure Scoring
+            <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          </Link>
         </div>
       </div>
     );
@@ -315,29 +350,49 @@ function WidgetBodyInner({
   }
 
   // daily_notes
-  if (data.recent_notes.length === 0) {
-    return (
-      <p className="text-text-muted text-xs">
-        No overall calendar notes yet. Click any day on the Calendar to add a mark or note.
-      </p>
-    );
-  }
+  const todayRef = data.today_reflection ?? null;
   return (
-    <ul className="divide-border-subtle divide-y text-xs">
-      {data.recent_notes.map((n) => (
-        <li key={n.record_date} className="flex flex-col gap-0.5 py-2">
-          <div className="flex items-center justify-between gap-2">
-            <Link
-              to={`/daily/${n.record_date}`}
-              className="metric-value text-accent-hover hover:text-text-primary font-medium"
-            >
-              {n.record_date}
-            </Link>
-            <Badge tone="neutral">{n.status_label}</Badge>
-          </div>
-          <p className="text-text-secondary line-clamp-2 text-[11px]">{n.notes}</p>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3 text-xs">
+      <div className="bg-surface-elevated border-border-subtle flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border px-3 py-2">
+        <div>
+          <p className="text-text-primary font-medium">Today&apos;s Reflection</p>
+          <p className="text-text-muted text-[11px]">
+            {todayRef?.exists
+              ? `${todayRef.mood_rating ? `Mood ${todayRef.mood_rating}/5 · ` : ''}${todayRef.energy_rating ? `Energy ${todayRef.energy_rating}/5 · ` : ''}${todayRef.honesty_check_completed ? 'Honesty check complete' : 'Saved'}`
+              : 'Not written yet today.'}
+          </p>
+        </div>
+        <Link
+          to={`/daily/${data.today}#reflection`}
+          className="text-accent-hover hover:text-text-primary inline-flex items-center gap-1 text-[11px] font-medium"
+        >
+          {todayRef?.exists ? 'Edit Reflection' : 'Write Reflection'}
+          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+        </Link>
+      </div>
+
+      {data.recent_notes.length === 0 ? (
+        <p className="text-text-muted text-xs">
+          No overall calendar notes yet. Click any day on the Calendar to add a mark or note.
+        </p>
+      ) : (
+        <ul className="divide-border-subtle divide-y">
+          {data.recent_notes.map((n) => (
+            <li key={n.record_date} className="flex flex-col gap-0.5 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <Link
+                  to={`/daily/${n.record_date}`}
+                  className="metric-value text-accent-hover hover:text-text-primary font-medium"
+                >
+                  {n.record_date}
+                </Link>
+                <Badge tone="neutral">{n.status_label}</Badge>
+              </div>
+              <p className="text-text-secondary line-clamp-2 text-[11px]">{n.notes}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
