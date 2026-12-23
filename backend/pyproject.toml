@@ -1,0 +1,52 @@
+[project]
+name = "sankalpa-backend"
+version = "0.1.0"
+description = "SANKALPA Personal Discipline & Performance Intelligence System — Backend API"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.165.0,<0.169.0",
+    "uvicorn[standard]>=0.55.0,<0.56.0",
+    "sqlalchemy>=2.0.50,<2.1.0",
+    "alembic>=1.20.0,<2.0.0",
+    "pydantic>=2.12.0,<3.0.0",
+    "pydantic-settings>=2.16.0,<3.0.0",
+    "email-validator>=2.2.0,<3.0.0",
+    "argon2-cffi>=25.1.0,<26.0.0",
+    "PyJWT>=2.15.0,<3.0.0",
+    "tzdata>=2025.1",
+    "httpx>=0.29.0,<0.30.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0,<10.0.0",
+    "ruff>=0.17.0,<0.18.0",
+    "mypy>=2.5.0,<3.0.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_ignores = true
+disallow_untyped_defs = true
+disallow_any_generics = true
+plugins = []
+
+[[tool.mypy.overrides]]
+module = ["alembic.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"

@@ -1,132 +1,132 @@
 # UI_UX.md — SANKALPA Design System & Navigation Specification
 
-> **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence System  
-> **Design Language:** Obsidian Minimal — Dark-Only v1.0 (`OD-09`), Notion-Like Calm Precision  
+> **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
+> **Design Language:** Obsidian Minimal Platform UI/UX v2.0 — **Dark-Only v1.0 (`OD-09`)**, Notion-Like Calm Precision (`ARD-01`–`ARD-15` approved, 2026-12-21)  
 > **Last Updated:** 2026-12-21  
-> **Related Docs:** [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md)
+> **Related Docs:** [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md)
 
 ---
 
 ## 1. Design Vision & Core Principles
 
-1. **Calm Discipline Over Dashboard Noise:** High signal-to-whitespace ratio; maximum 4–6 KPI tiles above the fold; zero flashing badges or aggressive gamification popups.
-2. **Dark-First Obsidian Workspace:** Deep charcoal-slate canvas (`#0B0D10`) with crisp hairline borders (`#252D3A`) and subtle surface elevation—inspired by Notion Dark, Linear, and Raycast.
-3. **10-Second Entry Guarantee:** Global Quick-Log palette (`Cmd/Ctrl + K` on desktop, Quick-Log FAB on mobile) allows logging water, habits, expenses, meals, or study sessions in `<= 3` interactions from anywhere.
-4. **Honest Visuals:** Always display data coverage (`X/10 logged`) beside the Daily Performance Score; render missing data as calm neutral slate—never alarming red `0`s.
-5. **Privacy by Default:** Private Vault (`M07`) is visually locked, blurred/redacted, and excluded from global search, dashboard cards, and browser tab titles.
+1. **Calm Discipline Over Dashboard Noise:** High signal-to-whitespace ratio; clean bento grid (`sm` / `md` / `lg` presets); zero aggressive gamification popups.
+2. **Dark-Only Obsidian Workspace (`OD-09`):** Deep charcoal-slate canvas (`#0B0D10`) with crisp hairline borders (`#252D3A`); CSS custom properties remain tokenized for future light-theme support.
+3. **10-Second Entry Guarantee:** Dynamic `Cmd/Ctrl + K` palette (desktop) and centered `+` Quick-Log FAB (mobile) log any active non-vault tracker in `<= 3` interactions.
+4. **Honest Visuals (`Missing ≠ Failure`):** Unlogged days always render as calm neutral slate (`#1F2631`), never alarming red `0`s; coverage % and visible `partial` badges (`OD-06`) always pair with scores.
+5. **Clear Separation & Privacy:** User-created Workspaces (`/w/:slug`) live visually apart from Core System modules. Private Vault (`/vault`, gated on `ARD-07` / `R-06`) is locked by default, hideable, and never indexed in `Cmd/Ctrl + K` or dashboards.
 
 ---
 
 ## 2. Information Architecture & Navigation
 
-### 2.1 Navigation Map (11 Routes)
+### 2.1 Revised Navigation Map (Zero Hardcoded Domain Trackers — `ARD-12`)
 
 ```mermaid
 flowchart TD
-    Shell["SANKALPA App Shell\n(Sidebar / Bottom Nav + Cmd/Ctrl+K)"]
+    Shell["SANKALPA App Shell\n(Obsidian Dark + Quick Actions + Cmd/Ctrl+K)"]
 
-    subgraph Core["Core"]
-        Dash["/  Dashboard\n(M01 Command Centre)"]
-        Daily["/daily & /daily/:date\n(M09 Score + M10 Daily Reflection)"]
-        Goals["/goals\n(M08 Goals & Planning)"]
-        Analytics["/analytics\n(M09 Trends/Correlations + M10 Period Reviews)"]
+    subgraph Quick["Top-Level Discoverable Actions"]
+        AddT["+ Add Tracker\n(Guided AddTrackerModal)"]
+        AddW["+ Create Workspace\n(WorkspaceFormModal)"]
     end
 
-    subgraph Trackers["Trackers"]
-        Study["/study\n(M02 Study & Work)"]
-        Screen["/screen-time\n(M03 Digital Discipline)"]
-        Nutrition["/nutrition\n(M04 Nutrition)"]
-        Fitness["/fitness\n(M05 Fitness & Recovery)"]
-        Finance["/finance\n(M06 Finance)"]
-        Habits["/habits\n(M07 Habits & Private Vault)"]
+    subgraph Core["Core System"]
+        Dash["/  Dashboard\n(Onboarding / Widgets sm/md/lg)"]
+        Daily["/daily/:date  Daily Inspector\n(Entries, Manual Mark, Rating & Reflection)"]
+        Cal["/calendar  Calendar & Activity\n(Month M2 · Year Heatmap & Week M3)"]
+        Studio["/trackers & /trackers/:id\n(Tracker Studio, Templates & Private Tab)"]
+        Ana["/analytics  Analytics (Placeholder: M5)"]
+    end
+
+    subgraph Workspaces["My Workspaces (User-Created)"]
+        WS1["/w/:slug  User Workspace\n(Categories + 1-level Subcategories)"]
     end
 
     subgraph System["System"]
-        Settings["/settings\n(Targets, Sync, Vault, Backups & Export)"]
+        Vault["/vault  Private Vault\n(Gated ARD-07 / Hideable)"]
+        Tel["/telemetry  Telemetry & Sync (Placeholder: M6)"]
+        Set["/settings  Settings (Sticky Save/Discard)"]
     end
 
+    Shell --> Quick
     Shell --> Core
-    Shell --> Trackers
+    Shell --> Workspaces
     Shell --> System
 ```
 
+> **Legacy M1 Routes Retired in M2:** `/study`, `/screen-time`, `/nutrition`, `/fitness`, `/finance`, `/habits`, `/goals` redirect cleanly to `/trackers?tab=templates`. Remaining future-milestone pages (`Analytics` M5, `Telemetry` M6) stay explicitly marked as upcoming placeholders — never misrepresented as completed features.  
+> **Reserved Core Slugs (Blocked for `/w/:slug`):** `calendar`, `daily`, `analytics`, `trackers`, `settings`, `vault`, `telemetry`, `login`, `setup`, `forgot-password`, `reset-password`, `w`, `api`, `health`, `new`.
+
 ### 2.2 Shell Chrome
-- **Desktop Sidebar (`>= 1280px`):** Fixed `240px` width, collapsible to `64px` icon rail (`[` shortcut). Groups: **Core**, **Trackers**, **System**. Bottom footer houses Level/XP compact chip + Android sync status dot.
-- **Top Bar (`56px` height):** Breadcrumb/page title, Date Switcher (`< Today >` on day-scoped views), Search/Quick-Log trigger (`⌘K`), Subtle Focus Timer pill (when active), Theme/Privacy lock button.
-- **Mobile Bottom Nav (`< 768px`):** 4 primary tabs (`Home`, `Study`, `Habits`, `Analytics`) + centered **Quick-Log `+` FAB** opening a bottom action sheet + **`More` drawer** linking to remaining trackers (`Daily`, `Screen Time`, `Nutrition`, `Fitness`, `Finance`, `Goals`, `Settings`).
+- **Desktop Sidebar (`>= 1280px`):** `240px` collapsible to `64px` icon rail (`[` shortcut). Distinct quick-action buttons (`+ Add Tracker`, `+ Create Workspace`) sit above three groups: **Core System** (`Dashboard`, `Daily`, `Calendar`, `Tracker Studio`, `Analytics`), **My Workspaces** (dynamic user list `/w/:slug` + `+ Create Workspace`), **System** (`Telemetry`, `Settings`). Footer displays active version/theme status (removing hardcoded `Formula v1.0.0` / `M1` badge).
+- **Top Bar (`56px`):** Breadcrumb/title, Date Switcher (`< Today >` on date-scoped views), Search/Quick-Log (`⌘K`), connection status badge, privacy/sign-out menu.
+- **Mobile Bottom Nav (`< 768px`):** 4 core tabs (`Home`, `Calendar`, `Workspaces`, `More`) + centered **`+` Quick Action FAB** (`Add Tracker`, `Create Workspace`, `Mark Today`, recent standard trackers) + **`More` drawer** (`Daily`, `Tracker Studio`, `Analytics`, `Telemetry`, `Vault` [if enabled/visible], `Settings`).
 
 ---
 
-## 3. Page-by-Page Specifications (11 Routes)
+## 3. Page-by-Page Specifications
 
-### 3.1 `/` — Dashboard (Command Centre, M01)
-- **Layout:** Clean 2-row bento grid (max-width `1280px`):
-  - *Row 1 (Hero):* Daily Performance Score Ring (`0–100`) + Coverage Pill (`7/10 logged`) + mini 10-bar category spark strip | Today's Focus Goals (up to 5 pinned daily goals with inline check-off).
-  - *Row 2 (KPI Strip, 6 compact cards):* Study min, Distracting min (+ last sync), Calories / Protein, Water mL, Today's spend vs daily allowance, Sleep duration.
-  - *Row 3 (Action Row):* Quick-Log buttons (`+ Study`, `+ Water`, `+ Meal`, `+ Expense`, `+ Habit`, `Write Reflection`) + compact Level/XP/Streak pill.
-- **Empty State:** First-run friendly card guiding user to log their first habit/session or configure targets in `/settings`.
+### 3.0 `/login`, `/forgot-password`, `/reset-password` — Authentication & Email Recovery (`ARD-13`)
+- **`/login`:** Adds a quiet `Forgot password?` link below the password field routing to `/forgot-password` (existing sign-in flow unchanged).
+- **`/forgot-password`:** Checks `GET /api/v1/auth/recovery-status` on load.
+  - When `email_recovery_enabled = false`: displays calm offline notice explaining that optional email recovery is unconfigured/disabled and shows the always-available local-owner CLI command (`python -m app.cli.recover_account --email <email>`).
+  - When `email_recovery_enabled = true`: collects email and shows **uniform** confirmation copy (*"If an active account matches that email, a password-reset link has been sent."*) regardless of account existence or transient outage, plus a subtle reminder that local owners can use the offline CLI if no email arrives.
+- **`/reset-password`:** Immediately strips `?token=` from browser address bar via `window.history.replaceState` on mount (paired with `Referrer-Policy: no-referrer`), collects new password + confirmation (`10..128` chars), submits token inside the `POST` JSON body, and redirects to `/login` with a confirmation notice explaining all prior sessions were signed out. Explicitly notes that resetting login password does **not** reset the separate Private Vault passcode (`ARD-07`).
 
-### 3.2 `/daily` & `/daily/:date` — Daily Performance & Reflection (M09 + M10)
-- **Layout:** Date navigator header (`< 2026-12-20 >`) with `Valid Day` / `In Progress` status badge + Formula version pill (`v1.0.0`).
-- **Main Area (2-column desktop, stacked mobile):**
-  - *Left:* Score Ring, Work Accuracy Index card, 14-day Consistency Index card, and **10 Category Score Cards** (`0–10` bar, objective vs subjective sub-split, `data_status` pill including a **visible `partial` badge** when partial per `OD-06`, expandable provenance drawer displaying `inputs_snapshot_json`).
-  - *Right:* **Daily Reflection Editor (M10)** — mood/energy 1–5 toggles, wins, friction, structured Missed-Target Explanations (`category` + `reason_code` + note), Markdown journal, and `Complete Honesty Check` toggle.
+### 3.1 `/` — Customizable Dashboard (`ARD-06`, `ARD-12`)
+- **M2 Clean Start (Replaces M1 Synthetic `10-Category Snapshot`):** Removes the hardcoded 10-category bar chart and fixed sample KPI tiles. When zero trackers exist, shows calm onboarding cards: **`+ Add Tracker`**, **`+ Create Workspace`**, and **`Browse 10 Starter Templates`** (plus quick link to mark today on `/calendar`).
+- **Bento Grid (`max-width: 1280px`, Interactive UI in M3):** Renders `dashboard_widgets` ordered by `(is_pinned DESC, sort_order ASC)` using clean responsive presets (`sm` = 1 col, `md` = 2 cols, `lg` = full row). Approved widget types: `score_ring`, `calendar_heatmap` (overall or standard per-tracker), `tracker_kpi`, `tracker_quick_log`, `workspace_summary`, `streak_xp`, `daily_notes`. **Never** binds or displays `visibility = 'private'` trackers (`422`).
+- **M1/M2 Notice:** Until M4 live scoring activates, `score_ring` displays clearly labelled upcoming/in-progress state.
 
-### 3.3 `/study` — Study & Work Workspace (M02)
-- **Layout:** Active Focus Timer banner (Pomodoro 25/5, Deep Work 50/10, Freeform) persisting across reloads.
-- **Tabs:** `Overview & Timer` | `Sessions` | `Tasks & DSA` | `Revisions`.
-- **Key Elements:** Subject breakdown stacked bar chart (Recharts), DSA accuracy ring (`clean` vs `hint` vs `unsolved`), overdue revision counter, inline quick-session backfill modal.
+### 3.2 `/trackers` & `/trackers/:id` — Tracker Studio, Add Tracker Wizard & Private Tab
+- **Tabs on `/trackers`:** `Active Trackers` (standard only) | `Templates` (10 `system_starter` incl. `Goals` + `user_custom`) | `Private` *(hidden when `hide_private_mode = true`, explicit opt-in load)* | `Archived`.
+- **Two Separate Discoverable Creation Flows:**
+  1. **`+ Add Tracker` Guided Wizard (`AddTrackerModal` / `/trackers/new`):**
+     - *Step 1 — Identity, Placement & Universal Tracking Mode:* Name, description, whitelisted Lucide icon, color token / `#RRGGBB`, optional workspace + category + optional 1-level subcategory *(`ARD-14` / `Q4`: may leave unassigned or create inline via `+ New Workspace` / `+ New Category`)*, **`visibility`** (`standard` default vs `private` with honest `R-06` note), and **`tracking_mode`** *(`ARD-15` Clarification: **`Manual Input`** default vs **`Yes/No`**, orthogonal to `entry_mode`, available to every tracker with zero hardcoded thresholds)*.
+     - *Step 2 — Fields, Target Condition & Limits:* For `Manual Input`, add/reorder up to 20 typed fields across all **10 `ARD-02` types**, primary metric selector, `entry_mode` (`single_daily` | `multi_entry`), and optional non-forcing `reference_target` (`auto_evaluate_status: false`). For `Yes/No`, choose **`Simple Yes/No`** *(prompt only, no numeric target required, e.g., "Did I work out today?")* or **`Threshold Condition`** *(operator `<`, `<=`, `>`, `>=`, `=`, `!=`, exact `Decimal` target value, unit, optional prompt label)*.
+     - *Step 3 — Schedule, Calendar & Statuses:* Schedule rule, `show_in_calendar` toggle, custom status labels/colors mapped to canonical `status_kind` buckets.
+     - *Step 4 — Optional Rating Rules (`ARD-09`):* Independent `rating_enabled` toggle (`false` default), configurable `scale_min`/`scale_max`, declarative rule selector incl. **`range_tiers`** visual bracket editor with **live overlap/gap validation** and **live test-value preview** (`POST /api/v1/trackers/rating-preview`).
+     - *Step 5 — Optional Scoring Opt-In:* `scoring_enabled` toggle (`false` default; explicit confirmation warning if `visibility = 'private'`), relative weight, overlap warning for duplicate `template_key`/`connector_key`.
+  2. **`+ Create Workspace` Modal (`WorkspaceFormModal`):** Distinct flow for creating/editing/archiving customizable `/w/:slug` modules containing categories and trackers.
+- **Tracker Detail (`/trackers/:id`):** Tabs for `Fields` (locks `field_key` after first entry; soft-archive preserves history), `Statuses`, `Rating` (edit `range_tiers` & test values), `Scoring` (M4), `Calendar` (**separate per-tracker calendar**, including manual per-tracker date marks and custom status label snapshots), and `History` ledger *(Approved `ARD-15`, `Q11`–`Q12`: renders reusable `TrackerEntriesList` with chronological timestamps, create/edit/delete, and running day totals, plus `TrackerAggregationSummary` with `Daily`/`Weekly`/`Monthly`/`Custom` switcher, `SUM`/`AVG`/`MIN`/`MAX`/`COUNT` selector showing only valid modes per field type, dynamic `Group by` field selector, and exact `tabular-nums` breakdown — Expense & Nutrition remain configurable templates with zero hardcoded domain pages; non-disjoint `multi_select` groups display a clear warning that overlapping group totals must not be added together; unlogged empty periods display calm neutral empty states distinct from explicit `0` entries)*. Menu actions: **Save as Template** (zero personal entries), **Archive** *(default reversible action)*, **Restore**, and **Delete Permanently** *(`ARD-14`: explicit confirmation modal displaying entry count, warning that entries/summaries/per-tracker marks will be deleted while immutable `tracker_score_snapshots` stay preserved, recommending Archive first)*.
+- **Private Trackers UX (`visibility = 'private'`, `ARD-11` / `Q7`):** Shows subtle `Private` badge; dedicated separate calendar tab; never indexed in `Cmd/Ctrl + K` or bindable to Dashboard widgets; optional privacy blur on `document.hidden`; honest disclosure that ordinary private trackers rely on **session authentication, `hide_private_mode`, and strict backend authorization** (NOT encryption and NOT a separate security boundary; stored in standard SQLite on unencrypted `ext4`, `R-06`), linking to gated Private Vault (`ARD-07` / `Q9`).
 
-### 3.4 `/screen-time` — Digital Discipline (M03)
-- **Layout:** Device sync health banner (`Pixel 7 · Synced 18m ago` or amber `Stale >24h` warning) + manual fallback quick-entry button.
-- **Sections:** Distracting vs Neutral vs Productive summary cards; per-app daily usage bars vs `daily_limit_minutes` markers (Instagram, Snapchat, YouTube, Gaming, etc.); 7/30-day trend area chart; editable `Tracked Apps` classification table.
+### 3.3 `/w/:slug` — User-Created Workspace
+- Clean header with workspace icon, color accent, description, edit/archive controls, **Delete Workspace** *(`ARD-14` / `Q5`: guarded with `409 WORKSPACE_NOT_EMPTY` explanation while trackers remain assigned — no force deletion)*, `+ Add Tracker`, and `+ From Template`.
+- Groups standard trackers by **Category** and optional **1-level Subcategory** (`ARD-03`) with inline Quick-Log actions, category edit/archive/delete controls (`SET NULL`, never destroys trackers), and compact activity indicators.
 
-### 3.5 `/nutrition` — Nutrition Tracker (M04)
-- **Layout:** Top macro progress bars (Calories `±10%` band indicator, Protein g, Carbs/Fat/Fiber compact row, Hydration mL with one-tap `+250ml` / `+500ml` / `+1L` buttons).
-- **Sections:** Meal slots (`Breakfast`, `Lunch`, `Dinner`, `Snack`) with quality tags (`home_cooked`, `healthy_out`, `junk`); Saved Meal Templates rail for 2-tap repeat logging; 7-day calorie & protein trend.
+### 3.4 `/calendar` — Calendar-First Activity Intelligence (`ARD-10`, `Q6`)
+- **Mode Switch:** `Overall Activity` *(standard trackers + overall manual marks; zero private trackers)* vs. specific standard tracker dropdown (`Per-Tracker Calendar`). Private trackers open their calendar strictly from `/trackers/:id?tab=calendar`.
+- **View Switcher:**
+  - `Month` **(M2):** Classic calendar grid showing manual overall mark (`green`/`yellow`/`red`/custom color + label dot/tint), logged tracker count (`X/Y`), optional notes indicator, and day flags (`Rest`, `Travel`). Clicking any date opens the **Daily Inspector** / Quick-Mark popover.
+  - `Year` **(M3):** 52–53 week GitHub-style heatmap respecting `week_start_day`, keyboard-navigable with accessible tooltips (`< 150ms`).
+  - `Week` **(M3):** Tracker × 7-day matrix for rapid one-tap logging/status overrides.
+- **Manual Date Marking Popover / Drawer (Zero Trackers Required):**
+  - Pick **Green** (`On Track`), **Yellow** (`Partial`), **Red** (`Missed`), **Neutral** (`Rest / Neutral`), or any user-created **custom preset** (`calendar_status_presets`).
+  - Inline **Manage Status Presets** modal to add, edit, reorder, or archive custom status labels & validated `#RRGGBB` colors (max 20 active; past marks keep snapshots).
+  - Add optional notes (`<= 4,000` chars) and **Clear mark** button (returns date to neutral `unlogged` or derived state).
+- **Missing ≠ Failure & 5-State Distinction (`status_source`, `ARD-15` Clarification):** Calendars and Daily Inspector explicitly distinguish **Achieved** (`entry` + `complete`), **Mixed / Partial** (`entry` + `partial`, `mixed_achieved` for conflicting `multi_entry` `yes_no` answers e.g. `2/3`), **Not Achieved** (`entry` + `missed`), **Manually Marked** (`manual_mark` indicator/badge), and **Unlogged** (`unlogged` neutral `#1F2631` slate with `"Not Logged"` tooltip text — never rendered as `Not Achieved` / `#F43F5E`), always pairing color with text/ARIA labels.
 
-### 3.6 `/fitness` — Fitness & Recovery (M05)
-- **Layout:** Rest-Day toggle pill in header (`Mark Today as Rest Day` → `fitness_activity: rest_exempt`).
-- **Sections:** Today's Workout card (with structured sets/reps/load logger), Sleep Record card (start/wake time picker, auto duration, quality & recovery 1–5), Body Metrics card (weight, steps, energy/soreness), 7-day rolling weight line chart & bedtime consistency chart.
+### 3.5 `/daily/:date` — Daily Inspector & Core Reflection (`ARD-04`)
+- Date navigator (`< 2026-12-21 >`), day-context toggles (`is_rest_day`, `is_sick_or_travel_day`, `zero_spend_confirmed`), manual overall date status mark editor + notes (M2), and `Rebuild Summaries` utility access.
+- **2-Column Layout:**
+  - *Left:* Active standard trackers grouped by scheduled/logged vs. unlogged, inline typed Quick-Add, per-tracker manual mark override, **per-tracker rating + calculation explanation drawer** (`ARD-09`, M2), and (M4+) `v2.0.0` Score Ring + `tracker_score_snapshots` breakdown with visible **`partial` badge** (`OD-06`).
+  - *Right:* **Core Daily Reflection** (M4: mood/energy 1–5, wins, friction, missed-target reason tags, next focus, Markdown notes, `Complete Honesty Check`).
 
-### 3.7 `/finance` — Finance Tracker (M06)
-- **Layout:** Header strip showing Today's Spend, Safe Daily Allowance, Month-to-Date Burn Rate progress bar (with 80% amber / 100% rose thresholds), and one-click `Confirm Zero-Spend Day` button.
-- **Sections:** Ultra-fast expense entry row (`Amount`, `Category`, `Payment Method`, `need/want/impulse`), searchable transaction ledger, monthly category budgets manager, Recharts category breakdown & impulse trend.
-
-### 3.8 `/habits` — Habit & Private Tracker (M07)
-- **Tabs:** `Daily Habits` | `30-Day Matrix` | `Private Vault` *(hidden entirely when `hide_private_mode = true`)*.
-- **Standard Habits:** One-tap completion checkboxes, `build`/`avoid` badges, Habit Strength % ring, current/best streak, archive toggle.
-- **Private Vault UX (Strictly Isolated):**
-  - **Locked State (default):** Neutral lock icon + passcode unlock modal (`Unlock Vault`). Zero entry counts, labels, or dates displayed.
-  - **Unlocked State:** Neutral header (`Private Log`), visible countdown timer (`Auto-locks in 4:58` + instant `Lock Now` button), clean frequency/urge counter, days-since-event timer, private trigger breakdown chart, encrypted note list, independent `Export Vault` and `Wipe Vault` actions.
-  - Blur/mask privacy overlay activates immediately on tab blur/visibility change (`document.hidden`).
-
-### 3.9 `/goals` — Goals & Planning (M08)
-- **Tabs:** `Daily (Today)` | `Weekly` | `Monthly` | `Long-Term` | `All / Overdue`.
-- **Key Elements:** Expandable parent-child goal tree, priority chips (`P1`, `P2`, `P3`), progress bars with `+ Log Progress` popover, deadline countdown badges, gentle warning when `> 5` daily goals pinned, carry-over/defer modal with reason.
-
-### 3.10 `/analytics` — Performance Intelligence & Reviews (M09 + M10)
-- **Tabs:** `Trends` | `Comparisons` | `Correlations` | `Reviews (Weekly / Monthly)` | `Progress & XP`.
-- **Visualizations (Recharts):**
-  - 7/30/90-day Daily Score + Consistency Index line chart (gap-honest: breaks or dotted line on invalid/missing days).
-  - 10-Axis Radar Chart comparing current period vs previous period.
-  - 90-day discipline intensity heatmap calendar.
-  - Correlation Explorer: dropdown X vs Y metrics displaying Pearson `r`, sample size `n`, scatter plot, and explicit `Insufficient data (n < 14)` guard + "Correlation ≠ causation" caption.
-  - Weekly/Monthly Reflection tab with auto-populated quantitative period summaries.
-
-### 3.11 `/settings` — System & Preferences
-- **Sections (Left sub-nav or accordion):**
-  - `Profile & Preferences` (display name, IANA timezone, currency, week start day).
-  - `Scoring Targets` (**all personal targets editable** across all 10 categories — zero hardcoded thresholds per `OD-08`, missing-data policy defaulting to `normalize_active` per `OD-05`, active formula version viewer).
-  - `Privacy & Vault` (enable/change Vault passcode, auto-lock timeout, `Hide Private Mode` toggle, opt-in Cat 10 restraint signal toggle [**OFF by default** per `OD-07`], independent Wipe Vault).
-  - `Android Sync & Devices` (generate pairing QR/code, **Tailscale HTTPS** endpoint setup guide per `OD-03`, paired devices list, revoke token).
-  - `Backups & Data` (create verified SQLite backup now, backup history list, JSON/CSV export, delete account).
+### 3.6 `/analytics`, `/vault`, `/telemetry`, `/settings`
+- **`/analytics` (Placeholder in M2 → Live M5):** `Trends`, `Comparisons`, `Correlations` (Pearson `r` guarded by `n >= 14` + "Correlation ≠ causation"), `Reviews`, `Progress & XP`. Private trackers excluded by default.
+- **`/vault` (Gated `ARD-07` / `R-06`):** Neutral locked state by default (`Unlock Vault`, zero counts/labels leaked); `document.hidden` privacy blur shield; countdown auto-lock + instant lock (`L`); independent export/wipe; hidden completely when `hide_private_mode = true`.
+- **`/telemetry` (Placeholder in M2 → Live M6+):** Paired Android device health (`Stale >24h` badge), `tracked_apps` classification/limits, manual fallback, `connector_key` mapping.
+- **`/settings` (Redesigned in M2 — `ARD-12`):**
+  - **Sticky Bottom Action Bar:** Appears whenever edits differ from loaded server state — shows **`Unsaved changes`** indicator, **`Discard Changes`** (resets draft to last loaded server snapshot), and **`Save Changes`** (`PATCH /api/v1/settings` with `version`).
+  - **Validation & Feedback:** Inline client-side validation (`hard_cap > limit`, `HH:MM`, `Decimal` spend, `sleep_min_full_minutes`/`sleep_max_full_minutes`, ISO currency, IANA timezone), scroll-visible success toast/banner, and `409 VERSION_CONFLICT` recovery with `Reload` action.
+  - **Revised Sections:** `Profile & Regional` · `Calendar & Status Presets` (manage custom status labels/colors) · `Scoring Policy` (missing policy, editable `scoring_min_coverage_pct` in M4, formula version viewer `v1.0.0` preserved / `v2.0.0`, plus **collapsible `"Legacy v1.0.0 / Starter Default Targets"` accordion** preserving full `targets_json` API compatibility) · `Privacy & Storage Posture` (ordinary Private Trackers visibility vs gated Private Vault `ARD-07` / `R-06`, removing stale `"deferred until M2"` copy, Vault restraint signal **OFF by default** per `OD-07`) · `Sync & Devices (M6–M7)` · `Backups & Export (M8)`.
 
 ---
 
 ## 4. Design System & Tailwind CSS v4 Tokens
 
-Configured CSS-first in `frontend/src/styles/theme.css` using Tailwind CSS v4 `@theme` (no `tailwind.config.js`).
+Configured CSS-first in `frontend/src/styles/theme.css` (`@theme`, no `tailwind.config.js`).
 
 ```css
 @import "tailwindcss";
@@ -148,22 +148,24 @@ Configured CSS-first in `frontend/src/styles/theme.css` using Tailwind CSS v4 `@
   --color-text-secondary: #9aa6b8;
   --color-text-muted: #6e7b8f;
 
-  /* Brand & Interactive Accent */
+  /* Interactive Accent */
   --color-accent: #6366f1;
   --color-accent-hover: #818cf8;
   --color-accent-soft: rgba(99, 102, 241, 0.14);
 
-  /* Score Band & Semantic Tokens */
-  --color-score-elite: #10b981;     /* 85 - 100 */
-  --color-score-strong: #38bdf8;    /* 70 - 84 */
-  --color-score-steady: #f59e0b;    /* 50 - 69 */
-  --color-score-drift: #f43f5e;     /* < 50 */
-  --color-score-missing: #475569;   /* missing / rest_exempt */
+  /* Canonical Calendar Status Tokens (customizable per tracker) */
+  --color-status-complete: #10b981;
+  --color-status-partial: #f59e0b;
+  --color-status-missed: #f43f5e;
+  --color-status-neutral: #475569;
+  --color-status-unlogged: #1f2631;
 
-  --color-success: #22c55e;
-  --color-warning: #f59e0b;
-  --color-danger: #ef4444;
-  --color-info: #38bdf8;
+  /* Score Band Tokens */
+  --color-score-elite: #10b981;
+  --color-score-strong: #38bdf8;
+  --color-score-steady: #f59e0b;
+  --color-score-drift: #f43f5e;
+  --color-score-missing: #475569;
 
   /* Typography */
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
@@ -177,60 +179,13 @@ Configured CSS-first in `frontend/src/styles/theme.css` using Tailwind CSS v4 `@
 }
 ```
 
-> **Contrast & Theme Scope (`OD-09`):** `--color-text-primary` (`#F3F5F8`) on `#0B0D10` ≈ `17.5:1`; `--color-text-secondary` (`#9AA6B8`) on `#12161C` ≈ `7.1:1`; `--color-text-muted` (`#6E7B8F`) on `#0B0D10` ≈ `4.7:1` — passing **WCAG 2.1 AA (`>= 4.5:1`)** for body text. **Dark-only Obsidian is approved for v1.0**; CSS custom properties remain cleanly tokenized so an optional light theme can be added post-v1 without touching component code.
-
-### Typography Scale
-| Role | Font / Size / Weight | Usage |
-| :--- | :--- | :--- |
-| Page Title | `Inter`, `22px` / `600`, `-0.02em` | Route headings |
-| Section Heading | `Inter`, `15px` / `600` | Card titles, tabs |
-| Body / Control | `Inter`, `14px` / `400–500` | Standard UI text, forms |
-| Caption / Label | `Inter`, `12px` / `500` | Metadata, pills, timestamps |
-| Hero Score / KPI | `JetBrains Mono`, `32px` / `600`, `tabular-nums` | Score ring, timer, headline totals |
-| Numeric Table Cell | `JetBrains Mono`, `13px` / `500`, `tabular-nums` | Currency, macros, minutes |
-
-### Spacing & Motion
-- **Grid:** `4px` base unit (`4, 8, 12, 16, 20, 24, 32, 48px`). Card padding `16px–20px`; page gutter `24px` desktop / `16px` mobile.
-- **Elevation:** Flat hairline borders (`1px solid #252d3a`) instead of muddy dark drop shadows. Use subtle shadow **only** on floating modals/popovers (`Cmd+K`, dropdowns).
-- **Motion:** Crisp `150ms–200ms ease-out` transitions for drawers, tabs, and bars. Strictly respect `@media (prefers-reduced-motion: reduce)`.
+> **WCAG 2.1 AA:** Body contrast passes `>= 4.5:1` (`#F3F5F8`/`#0B0D10` ≈ `17.5:1`; `#9AA6B8`/`#12161C` ≈ `7.1:1`; `#6E7B8F`/`#0B0D10` ≈ `4.7:1`). All numeric metrics, timers, currency, and scores use `JetBrains Mono` `tabular-nums`. Status colors are **always** paired with text labels/ARIA labels — never color alone.
 
 ---
 
-## 5. Core Reusable Component Inventory
+## 5. Core Reusable Components & Accessibility
 
-| Component | Behavior & Spec |
-| :--- | :--- |
-| `ScoreRing` | SVG radial progress ring showing score (`0–100`), band color, and mandatory `X/10 logged` coverage pill. Shows `—` + `In Progress` when `< 5/10` active |
-| `CategoryScoreBar` | Horizontal 0–10 bar with objective/subjective split indicator, `data_status` pill (**visible `partial` badge** for partial inputs per `OD-06`), and click-to-expand input provenance |
-| `CommandPalette` | `Cmd/Ctrl + K` modal offering route jumps + instant quick-log commands (never indexes Private Vault!) |
-| `QuickLogModal` | Compact keyboard-first forms (`Enter` submits, `Esc` closes) for Study, Water, Meal, Expense, Habit, Goal |
-| `FocusTimerPill` | Persistent top-bar running timer chip synchronized with backend `started_at_utc` |
-| `HabitStrengthRing` | Subtle circular indicator (`0–100%`) inspired by Loop Habit Tracker |
-| `ChartCard` | Standardized Recharts wrapper (`ResponsiveContainer`, `#1F2631` dashed grid, dark tooltip `#181E27`, accessible data table toggle) |
-| `SyncStatusBadge` | Shows `Online`, `Offline (N queued)`, `Syncing...`, or Android `Last sync 2h ago` / `Stale` |
-| `VaultGate` | Passcode unlock modal, inactivity countdown bar, and `document.hidden` privacy blur shield |
-
----
-
-## 6. Responsive Breakpoints, States & Accessibility
-
-### 6.1 Breakpoints
-| Breakpoint | Viewport | Layout Adaptation |
-| :--- | :--- | :--- |
-| Mobile | `< 768px` | Single-column cards, bottom nav + FAB, bottom-sheet modals, horizontal scroll for 30-day matrix |
-| Tablet | `768px – 1279px` | Collapsible icon-rail sidebar (`64px`), 2-column bento grid |
-| Desktop | `>= 1280px` | Full `240px` sidebar, max content width `1280px`, multi-column layouts |
-
-### 6.2 Loading, Empty, Error & Offline States
-- **Loading:** Structural dark shimmer skeletons matching final card dimensions (no jarring full-page spinners).
-- **Empty:** Concise explanation + single primary CTA (e.g., *"No expenses logged today — Log expense or Confirm ₹0 day"*).
-- **Error:** Inline calm banner with actionable retry button and `request_id` (zero raw stack traces).
-- **Offline:** Non-blocking amber strip (`Offline — changes queued locally (N)`) with automatic replay on reconnect; clearly disables Vault writes when backend unreachable.
-
-### 6.3 Keyboard Shortcuts & WCAG 2.1 AA Checklist
-- **Shortcuts:** `⌘K` / `Ctrl+K` Command Palette · `[` Toggle Sidebar · `G D` Dashboard · `G S` Study · `G H` Habits · `G F` Finance · `L` Lock Vault immediately · `Esc` Close modal.
-- **Accessibility:**
-  - All interactive controls reachable via `Tab` with visible `2px` `#818CF8` focus ring.
-  - Score bands **always** pair color with text label (`Elite`, `Strong`, `Steady`, `Drift`, `Missing`, `Rest`) — never color alone.
-  - Minimum `44×44px` tap targets on mobile.
-  - ARIA labels on icon-only buttons, dialogs (`role="dialog"`, focus trap), and live regions (`aria-live="polite"`) for quick-log confirmations.
+- **Components:** `ScoreRing`, `HeatmapGrid` (52–53w accessible SVG/grid), `TrackerEntryForm` (renders all 10 typed fields), `StatusBadge` (renders `complete`/`partial`/`missed`/`neutral`/`unlogged` + custom label), `WidgetCard` (`sm`/`md`/`lg` wrapper), `CommandPalette` (`Cmd/Ctrl + K`, active non-vault trackers, workspaces, date jumps), `ChartCard` (Recharts wrapper), `SyncStatusBadge`, `VaultGate` (gated).
+- **Breakpoints:** Mobile `< 768px` (bottom nav + `+` FAB, `44×44px` tap targets) · Tablet `768–1279px` (icon rail + 2-col grid) · Desktop `>= 1280px` (`240px` sidebar, `1280px` max content).
+- **Shortcuts:** `⌘K`/`Ctrl+K` Command Palette · `[` Toggle Sidebar · `G D` Dashboard · `G C` Calendar · `G T` Tracker Studio · `G A` Analytics · `L` Lock Vault · `Esc` Close modal.
+- **States:** Structural dark shimmer skeletons, calm empty states with single primary CTA, inline error banners with `request_id`, offline banner (M7), and full `@media (prefers-reduced-motion: reduce)` support.

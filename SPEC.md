@@ -1,26 +1,27 @@
 # SPEC.md — SANKALPA Product Requirements Specification
 
-> **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence System  
-> **Version:** 1.0.0 (M0 Finalized — Approved Baseline)  
+> **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
+> **Version:** 2.0.0 (**ARD Approved `ARD-01`–`ARD-15`, 2026-12-21**)  
+> **Supersedes:** M0 fixed 10-module baseline (`v1.0.0` scoring preserved historically)  
 > **Last Updated:** 2026-12-21  
-> **Related Docs:** [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md)
+> **Related Docs:** [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md)
 
 ---
 
 ## 1. Product Overview & Context
 
 ### 1.1 Vision & Mission
-SANKALPA (संकल्प — *resolve, disciplined intention*) is a local-first, privacy-first personal discipline and performance intelligence application. It consolidates daily execution across study/work, digital screen time, nutrition, fitness, sleep, finance, habits (including strictly private personal tracking), goals, and reflection into a single calm dark workspace—converting everyday behavior into objective, versioned analytics.
+SANKALPA (संकल्प — *resolve, disciplined intention*) is a local-first, privacy-first, **user-configurable** personal discipline and performance intelligence platform. Instead of forcing every user into fixed categories, users decide **what** they track (Custom Tracker Builder + optional Starter Templates), **how** they organize it (Workspaces → Categories → optional 1-level Subcategories + customizable Dashboard Widgets), **how** it reads over time (GitHub-style Yearly Heatmap, Month, Week, and Daily Inspector with customizable status labels/colors), and **whether and how** it feeds an objective, versioned Daily Performance Score (`v2.0.0`).
 
 ### 1.2 Operating Context
 | Attribute | Specification |
 | :--- | :--- |
 | **Primary Platforms** | Ubuntu Linux laptop (Web/PWA workspace + local backend) and Android smartphone (responsive PWA + personal sideloaded Kotlin companion APK for `UsageStatsManager`, `OD-04`) |
-| **Development Hardware** | CPU-only Intel i5-1334U, ~14 GiB usable RAM, VS Code, OpenAI Codex, Git/GitHub |
+| **Development Hardware** | CPU-only Intel i5-1334U, ~14 GiB usable RAM, VS Code, Antigravity / Codex, Git/GitHub |
 | **Product Evolution** | Single-user personal tool initially; multi-user isolated architecture ready for optional future public deployment |
-| **Data Ownership** | Local-first (SQLite on user machine), offline-capable, exportable (JSON/CSV), zero mandatory cloud |
-| **Tracking Model** | Hybrid — automatic wherever OS APIs allow (Android app usage), ultra-fast (<10-second) manual entry otherwise |
-| **Design Direction** | Premium dark-only Obsidian interface for v1.0 (`OD-09`), Notion-like workspace clarity, subtle gamification (XP, levels, non-punishing streaks, achievements) |
+| **Data Ownership** | Local-first (SQLite 3 WAL on user machine), offline-capable, exportable (JSON/CSV), zero mandatory cloud |
+| **Tracking Model** | Hybrid — automatic wherever OS APIs allow (Android app usage via `connector_key`), ultra-fast (<10-second) typed manual entry otherwise |
+| **Design Direction** | Dark-only Obsidian Minimal interface for v1.0 (`OD-09`), Notion-like workspace clarity, subtle decoupled gamification |
 
 ---
 
@@ -45,316 +46,153 @@ Research conducted on `2026-12-20` across habit tracking, productivity, screen-t
 | **Cashew** *(benchmark)* | Personal Finance | Clean expense/budget tracker, local-first storage, optional personal cloud drive | Privacy-first; modern minimal UI; affordable one-time/pro model | Limited automation; lacks deep forecasting and behavioral analytics | Isolated from overall personal discipline score and daily reflection context |
 
 ### 2.2 Market Gaps & Differentiation Opportunities
-1. **Fragmentation Tax:** Disciplined users currently juggle 5–7 disconnected apps (Loop + TickTick + Digital Wellbeing + Cronometer/MFP + Cashew + Daylio + Notion) and have no objective cross-domain view.
-2. **Volume vs. Quality Confusion:** Existing productivity apps reward raw hours logged or checkboxes ticked—failing to separate **effort/time**, **work accuracy/quality**, and **behavioral consistency**.
-3. **Punitive vs. Honest Metrics:** Habitica punishes missed days harshly; Notion templates rely on brittle manual streaks; almost none handle **missing data honestly** without counting unlogged days as failure (`0`).
-4. **Privacy Blind Spot:** Personal behavioral tracking (especially sensitive private habits) is poorly served by cloud-first SaaS tools.
+1. **Fragmentation Tax:** Disciplined users juggle 5–7 disconnected apps (Loop + TickTick + Digital Wellbeing + Cronometer/MFP + Cashew + Daylio + Notion) with no objective cross-domain view.
+2. **Rigid vs. Brittle Tools:** Fixed trackers force everyone into the same mold; Notion-style DIY workspaces lack native validation, fast heatmaps, Android telemetry, and versioned scoring.
+3. **Punitive vs. Honest Metrics:** Almost no tool handles **missing data honestly** without turning unlogged days into fake red `0` failures.
+4. **Privacy Blind Spot:** Sensitive personal behavioral tracking is poorly served by cloud-first SaaS tools.
 
 ### 2.3 SANKALPA Unique Value Proposition (UVP)
-> **SANKALPA unifies automatic Android screen-time telemetry with <10-second manual logging across study, health, finance, habits, and goals inside a single local-first, dark workspace—computing an objective, versioned Daily Performance Score (0–100) separately from Work Accuracy and Rolling Consistency, while keeping sensitive personal records encrypted and isolated in a Private Vault.**
+> **SANKALPA combines Notion-like tracker configurability with structured typed validation, GitHub-style activity heatmaps, optional automatic Android screen-time telemetry, and a declarative, versioned Performance Score (`v2.0.0`) inside a single local-first Obsidian workspace—where tracking, calendar status, and scoring remain independent, missing data never equals failure, and sensitive personal records stay encrypted and isolated in a gated Private Vault.**
 
 ---
 
-## 3. Product Modules (`M01`–`M10`)
+## 3. Core Platform Capabilities (`P01`–`P10`)
 
-Every module below maps 1:1 to architectural boundaries in [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md), database entities in [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md), and routes in [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md).
+Each capability maps directly to [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md), [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md), and [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md).
 
----
+### P01: Customizable Home Dashboard (`/` — `ARD-06`)
+- **Purpose:** Serve as a calm, user-curated daily landing page summarizing active widgets without clutter.
+- **Requirements:**
+  - `FR-P01-1`: Persist user-defined bento widgets in `dashboard_widgets` with **add, remove, pin, reorder**, and responsive size presets (`sm`, `md`, `lg`).
+  - `FR-P01-2`: Approved widget registry: `score_ring`, `calendar_heatmap`, `tracker_kpi`, `tracker_quick_log`, `workspace_summary`, `streak_xp`, `daily_notes`.
+  - `FR-P01-3`: Fresh installs seed 3 calm starter widgets (`score_ring`, `calendar_heatmap`, `streak_xp`) without forcing domain trackers.
+  - `FR-P01-4`: Strictly exclude Private Vault (`P09`) contents, counts, or existence from dashboard widgets and responses.
 
-### M01: Command Centre
-- **Route:** `/`
-- **Purpose:** Serve as the calm, high-signal daily starting point summarizing today's performance score, essential metrics, goals, and instant quick-log triggers without dashboard clutter.
-- **User Stories:**
-  - *US-M01-1:* As a user, I open SANKALPA in the morning and see today's active goals, habit status, and key targets within 1 second.
-  - *US-M01-2:* As a user, I log a meal, expense, water intake, study session, or habit check-in in <= 3 clicks/keystrokes via Quick Actions or `Cmd/Ctrl + K`.
-  - *US-M01-3:* As a user, I see my current Daily Performance Score alongside its data coverage badge (e.g., `6/10 categories logged`) so partial days never look falsely terrible.
-- **Functional Requirements:**
-  - `FR-M01-1`: Display today's `daily_scores.total_score` (0–100), score band label, coverage indicator (`X/10`), and top-level breakdown spark bar across the 10 categories.
-  - `FR-M01-2`: Render Today's Focus Goals (up to 5 pinned `daily` goals from M08) with inline check-off/progress increment.
-  - `FR-M01-3`: Provide Quick Action buttons and global Command Palette (`Cmd/Ctrl + K`) routing to quick-log modals for M02, M04, M05, M06, M07, M08, and M10.
-  - `FR-M01-4`: Show 4–6 key metric tiles: Study minutes, Distracting screen time (with last-synced timestamp), Calories/Protein vs target, Water vs target, Today's spend vs daily budget, Sleep duration.
-  - `FR-M01-5`: Display subtle gamification summary chip (Current Level, XP progress bar, active non-punishing streak).
-  - `FR-M01-6`: Strictly exclude Private Vault (`M07`) contents and counts from the dashboard when locked (and by default even when unlocked unless user explicitly navigates to `/habits`).
-- **Data Inputs:** Read-only aggregated snapshots from M02–M10; quick-action modal inputs dispatched directly to the owning module's API.
-- **Expected Outputs:** Single-view daily summary JSON (`GET /api/v1/command-centre/today`) and responsive dashboard UI.
-- **Tracking Method:** Hybrid (read aggregation of automatic M03 + manual M02/M04/M05/M06/M07/M08/M10).
-- **Dependencies:** M02–M09 read APIs; M01 renders gracefully with empty-state guidance during M1–M3 before Scoring Engine (M4) arrives.
-- **Acceptance Criteria:**
-  - Dashboard loads in `< 150ms` API p95 locally with zero N+1 queries.
-  - Any quick-log action updates the affected KPI tile immediately without a full page reload.
-  - Zero private vault titles, flags, or counts ever appear in Command Centre API responses or DOM.
-- **MVP vs Future:**
+### P02: User-Created Workspaces, Categories & 1-Level Subcategories (`/w/:slug` — `ARD-03`)
+- **Purpose:** Let users create their own modular organization cleanly separated from Core System modules.
+- **Requirements:**
+  - `FR-P02-1`: Full CRUD + reorder + soft-archive/restore for `workspaces` (URL slug `/w/:slug`, icon, color token).
+  - `FR-P02-2`: Enforce reserved core-slug guard (`calendar`, `daily`, `analytics`, `trackers`, `settings`, `vault`, `telemetry`, `login`, `setup`, `w`, `api`, `health`, `new`) so user workspaces never shadow Core System routes.
+  - `FR-P02-3`: Support `tracker_categories` inside each workspace with **optional 1-level subcategories** (`parent_category_id`; depth `> 1` and cycles strictly rejected).
+  - `FR-P02-4`: Verify `user_id` ownership across every cross-table FK (`workspace_id`, `category_id`, `parent_category_id`).
+  - `FR-P02-5` *(ARD-12)*: Expose **`+ Create Workspace`** and **`+ Add Tracker`** as two distinct, top-level discoverable actions in the app shell and Tracker Studio.
+  - `FR-P02-6` *(ARD-14 / `Q5`)*: Support safe category deletion (`DELETE /api/v1/categories/{id}` sets `trackers.category_id` and child `parent_category_id` to `NULL` without destroying records) and guarded workspace deletion (`DELETE /api/v1/workspaces/{id}` returns `409 WORKSPACE_NOT_EMPTY` while any tracker remains assigned — **no force deletion**; cleans workspace-bound dashboard widgets when empty).
 
-| MVP (v1.0) | Future (v1.1+) |
-| :--- | :--- |
-| Fixed uncluttered bento layout, score ring + coverage, 5 daily goals, quick-log palette, subtle XP/streak chip | Customizable/drag-reorder widgets, adaptive morning/evening briefing modes, desktop system tray quick-add |
+### P03: Custom Tracker Builder, 10 Typed Fields, Multi-Entry Aggregation & Private Trackers (`/trackers`, `/trackers/:id` — `ARD-01`, `ARD-02`, `ARD-09`, `ARD-11`, `ARD-14`, `ARD-15`)
+- **Purpose:** Enable users to define, evolve, archive, rate, isolate, and log arbitrary trackers with strict runtime validation.
+- **Requirements:**
+  - `FR-P03-1`: Guided **Add Tracker** creation experience covering custom name, description, whitelisted icon/color token, workspace/category/subcategory placement, `visibility` (`'standard'` | `'private'`), `entry_mode` (`single_daily` | `multi_entry`), `schedule_json`, `status_config_json`, `show_in_calendar`, optional `rating_enabled` (`false` default), optional `scoring_enabled` (`false` default), and optional `connector_key` (for M6+ Android telemetry).
+  - `FR-P03-2`: Support all **10 approved core field types (`ARD-02`)**: `boolean`, `number`, `duration`, `rating`, `checklist`, `text`, `select`, `multi_select`, `currency`, `time_of_day`.
+  - `FR-P03-3`: Validate every `tracker_entries.values_json` payload at runtime against active `tracker_fields` definitions via strict Pydantic v2 logic (`Decimal` for `number`/`currency`, max `20` active fields/tracker, `50` checklist items, `30` select options, `4,000` chars text, `32 KiB` total JSON, zero user regex or `eval()`).
+  - `FR-P03-4`: **Non-destructive evolution:** `field_key` is immutable once an entry exists; archiving a tracker or field (`is_archived = true`) hides it forward-only while keeping all historical entries, calendar summaries, and score snapshots intact and readable. Restoring re-enables archived trackers cleanly.
+  - `FR-P03-5`: Support idempotent `client_entry_id` and `source` (`manual` | `timer` | `telemetry` | `import`) for offline PWA outbox and Android sync readiness without schema redesign.
+  - `FR-P03-6` *(ARD-09)*: Support **independent per-tracker rating** (`rating_enabled`, `rating_config_json`) including declarative **`range_tiers`** brackets (e.g., Screen Time `0–60=10`, `61–120=8`, `121–180=6`, `181–240=3`, `>240=0`), configurable `scale_min`/`scale_max`, overlap/gap validation, missing-data neutrality (`NULL`, never `0`), and `rating_explanation_json` calculation explanations — completely decoupled from overall Daily Performance Score.
+  - `FR-P03-7` *(ARD-11 / `Q7`)*: Support **ordinary private user-created trackers** (`visibility = 'private'`, e.g., neutral personal habit tracking) using **session authentication, `hide_private_mode`, and strict backend authorization** (excluded from default `GET /trackers`, Overall Calendar, Dashboard widgets [`422` rejected], `Cmd/Ctrl + K`, Analytics, and Default Exports; dedicated separate calendar; `scoring_enabled = false` until explicit confirmation; log/error redaction). **Explicitly NOT encryption and NOT a separate security boundary** — distinct from the gated AES-256-GCM Private Vault (`P09` / `ARD-07`).
+  - `FR-P03-8` *(ARD-14)*: **Archive is the default reversible lifecycle operation.** Provide explicit confirmed permanent tracker deletion (`DELETE /api/v1/trackers/{id}`) with UI warning (entry count + recommending Archive first): cascades child fields, entries, daily summaries, and per-tracker marks; removes dashboard widgets targeting the tracker; preserves immutable `tracker_score_snapshots` (`ON DELETE SET NULL` + `tracker_name_snapshot`).
+  - `FR-P03-9` *(ARD-14 / `Q4`)*: Users must **not** be restricted to predefined categories, workspaces, or tracker types. Allow standalone custom trackers (`trackers.workspace_id = NULL`) and inline workspace/category creation inside the Add Tracker flow; Starter Templates remain 100% optional and editable.
+  - `FR-P03-10` *(Approved `ARD-15`, `Q10`–`Q12`, 2026-12-21)*: **Reusable Multi-Entry Tracking & Aggregation Engine** — Keep Expense (`starter.financial_discipline`) and Nutrition (`starter.nutrition`) strictly as configurable tracker templates rather than hardcoded modules. Support creating/editing/deleting multiple timestamped entries per day on `multi_entry` trackers (manual numeric input with zero external database dependency), configurable `SUM`, `AVERAGE`, `MIN`, `MAX`, and `COUNT` (plus `latest`) using **exact `Decimal` arithmetic** (zero floating-point arithmetic for currency or numeric aggregation), strict unit & aggregation-mode compatibility validation (`422 INCOMPATIBLE_AGGREGATION_MODE`), dynamic category/group-wise aggregation (`group_by_field_key` preserving `uncategorized`; single-valued disjoint partitions vs `multi_select` non-disjoint partitions with `is_disjoint_partition=false`, `share_pct=null`, and explicit `overlap_notice` warning not to sum overlapping totals [`Q11`]), and deterministic `daily`/`weekly` (`week_start_day`)/`monthly`/`custom` (`<= 400` days) date-range summaries grouped strictly by persisted `record_date`. Empty periods return `has_entries=false`, `entry_count=0`, `count=0`, `sum/avg/min/max=null`, while an explicit `0` entry remains valid (`Q12`). Enforces `user_id` ownership and `ARD-11` private-tracker authorization; stays completely separate from global scoring (`ARD-05`) and per-tracker ratings (`ARD-09`); preserves `occurred_at_utc`/`created_at_utc` on edits; recomputes both old and new dates on cross-date edits and resets on final-entry delete; enforces forward-only config evolution (never silently reinterpreting historical entries; `409 ENTRY_MODE_CONFLICT` on `multi_entry → single_daily` when multi-entry days exist [`Q10`]). Preserves the `25`-table canonical schema and `11` M2 tables (`0` new tables).
+  - `FR-P03-11` *(Approved `ARD-15` Clarification, 2026-12-21)*: **Universal Tracking Modes (`manual_input` & `yes_no`)** — Every user-created tracker (including all starter templates; zero domain-specific assumptions or hardcoded thresholds) supports one of two domain-agnostic modes orthogonal to `entry_mode`: **`manual_input`** (typed fields across all 10 `ARD-02` types, multi-entry support, compatible aggregations, optional non-forcing reference target) or **`yes_no`** supporting both **`simple_binary`** (nullable `target_config_json`, no numeric target required, e.g., *"Did I work out today?"*) and **`threshold_condition`** (declarative condition with 6 operators — `<`, `<=`, `>`, `>=`, `=`, `!=` — exact `Decimal` target value, unit, and optional prompt label; zero `eval()`). Entry payloads enforce the **single-authoritative-outcome XOR rule** (`simple_binary`: `achieved` only, rejecting `observed_value` w/ `422 OBSERVED_VALUE_UNSUPPORTED`; `threshold_condition`: either `achieved` alone or `observed_value` alone, rejecting both w/ `422 AMBIGUOUS_TARGET_INPUT`). Stores `observed_value` & `evaluation_source` in `values_json`, keeps `primary_boolean_value` as the canonical evaluated outcome, and freezes **only** target config & evaluation metadata in `target_snapshot_json` (editing `observed_value` re-evaluates strictly against the frozen snapshot). `multi_entry` `yes_no` preserves every timestamped entry and resolves conflicting answers deterministically with default `partial` (`mixed_achieved`, `A/N`). Locks `tracking_mode` once entries exist (`409 TRACKING_MODE_LOCKED`). Enforces `ARD-09` rating compatibility (`binary` only on `yes_no`, `422 INCOMPATIBLE_RATING_RULE`) and `ARD-11` log/error redaction of `target_config_json`/`target_snapshot_json`/`condition_label` (`0` new tables, `0` additional columns).
 
----
+### P04: Optional Starter Templates & User Templates (`/trackers?tab=templates` — `ARD-04`)
+- **Purpose:** Offer rapid setup for common workflows without forcing any mandatory domain module.
+- **Requirements:**
+  - `FR-P04-1`: **Blank-or-Template Onboarding:** After initial setup, users choose between starting with a **blank workspace** or cherry-picking from the 10 optional **Starter Templates** (`system_starter`).
+  - `FR-P04-2`: Ship all 10 classic SANKALPA domains as editable 1-click Starter Templates: `starter.study_productivity`, `starter.digital_discipline`, `starter.nutrition`, `starter.fitness_activity`, `starter.sleep_recovery`, `starter.personal_habits`, `starter.financial_discipline`, `starter.goal_completion` *(Goals begin here per `ARD-04`)*, `starter.time_management`, `starter.self_discipline_reflection`.
+  - `FR-P04-3`: Support **"Save as Template"** copying a tracker's fields, schedule, status colors, and default scoring/rating config into `tracker_templates` (`scope = 'user_custom'`) with **zero** personal entry data.
 
-### M02: Study & Work Tracker
-- **Route:** `/study`
-- **Purpose:** Track deep work, study sessions, DSA problem-solving practice, subject-wise hours, project milestones, work accuracy/quality, and spaced revisions.
-- **User Stories:**
-  - *US-M02-1:* As a student/engineer, I start a deep-work Pomodoro or freeform timer tagged to a subject or project and log my focus quality (1–5) when done.
-  - *US-M02-2:* As a learner preparing for interviews, I log DSA problems attempted, solved independently vs. with hints, difficulty, and time spent to measure real **accuracy**.
-  - *US-M02-3:* As a user, I schedule revision dates for completed topics and see overdue revisions highlighted.
-- **Functional Requirements:**
-  - `FR-M02-1`: Create, start, pause, complete, or manually backfill `study_sessions` with `subject`, `session_type` (`deep_work`, `dsa`, `project`, `revision`, `lecture`, `reading`), `planned_minutes`, `duration_minutes`, `distraction_count`, `quality_rating` (1–5), and optional `notes`.
-  - `FR-M02-2`: Support `study_tasks` covering regular tasks, project deliverables, and DSA problems (`difficulty`: `easy`/`medium`/`hard`, `outcome`: `solved_clean`/`solved_with_hint`/`unsolved`, `attempts`, `accuracy_pct`, `next_revision_date`, `revision_count`, `status`).
-  - `FR-M02-3`: Link study sessions optionally to a `study_tasks` item or `goals` item.
-  - `FR-M02-4`: Compute daily summaries: total focused minutes, deep-work ratio, subject-wise breakdown, DSA clean-solve accuracy rate, revision completion count, and task completion vs planned.
-  - `FR-M02-5`: Enforce valid midnight-crossing handling (attribute to session start date by default; see [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md)).
-- **Data Inputs:** Manual timers, quick session entry, DSA task/outcome forms, revision check-offs, optional `study_quality` notes.
-- **Expected Outputs:** Session log list, subject/project hours breakdown, Work Accuracy Index inputs, overdue revision queue, calendar/timeline feed.
-- **Tracking Method:** Manual with built-in stopwatch/Pomodoro timer assist.
-- **Dependencies:** `users`, `user_settings`, optional FK to `goals` (M08); feeds `study_productivity` and `time_management` in M09.
-- **Acceptance Criteria:**
-  - Timer survives browser tab refreshes via persisted `started_at` timestamp.
-  - Logging a DSA task computes `accuracy_pct` automatically from `outcome`/`attempts` (or accepts explicit override) in `[0, 100]`.
-  - Session creation rejects negative durations or `duration_minutes > 1440`.
-- **MVP vs Future:**
+### P05: Calendar & Activity Intelligence (`/calendar`, `/daily/:date` — `ARD-10`, `Q6`)
+- **Purpose:** Turn tracked history and manual daily status marks into fast, calm, honest visual summaries powered by materialized `tracker_daily_summaries`, `calendar_status_presets`, and `calendar_day_marks`.
+- **Requirements:**
+  - `FR-P05-1`: Four first-class views: **Yearly GitHub-style Heatmap (52–53 weeks, M3)**, **Monthly Calendar (M2)**, **Weekly Matrix (trackers × 7 days, M3)**, and **Daily Inspector (`/daily/:date`, M2)**.
+  - `FR-P05-2`: Support **both** individual per-tracker calendars (`/trackers/:id?tab=calendar`, including separate calendars for `visibility = 'private'` trackers) and an **Overall Activity Calendar** (`/calendar`, excluding private trackers).
+  - `FR-P05-3`: User-customizable status labels and colors via `status_config_json` (per-tracker) and `calendar_status_presets` (lazy-seeded `green`, `yellow`, `red`, `neutral`; max 20 active per user), mapped onto canonical `status_kind` buckets (`complete`, `partial`, `missed`, `neutral`, `unlogged`). Historical calendar cells retain label/color snapshots (`status_label_snapshot`, `ARD-14`) even after status config changes. Via `tracker_daily_summaries.status_source` *(`ARD-15` Clarification)*, calendars explicitly distinguish **achieved** (`entry`+`complete`), **not achieved** (`entry`+`missed`), **manually marked** (`manual_mark`), and **unlogged** (`unlogged`). Unlogged days never default to `missed`/red failures.
+  - `FR-P05-4`: **Manual Date Marking without unrelated trackers (`ARD-10`):** Users can manually mark any date on the Overall Calendar (`calendar_day_marks`, `scope_type = 'overall'`, `tracker_id = NULL`) or on a specific tracker's calendar (`scope_type = 'tracker'`) with Green, Yellow, Red, or custom status presets/colors and optional notes (`<= 4,000` chars), edit or clear marks anytime, and preserve label/color snapshots on historical dates.
+  - `FR-P05-5`: `tracker_daily_summaries` updates transactionally on every entry/mark/day-flag mutation and is **deterministically rebuildable** from canonical records (`POST /api/v1/calendar/rebuild`).
+  - `FR-P05-6`: Surface day-level context toggles (`is_rest_day`, `is_sick_or_travel_day`, `zero_spend_confirmed`) anchored on `daily_records`.
 
-| MVP (v1.0) | Future (v1.1+) |
-| :--- | :--- |
-| Focus timer, manual session CRUD, subjects, DSA accuracy tracking, basic revision queue (`next_revision_date`), project tasks | Automatic SM-2 spaced repetition intervals, GitHub commit/PR activity import, Linux window-title auto-tracker |
+### P06: Configurable Scoring Engine `v2.0.0` (`ARD-05` — 8 Mandatory Conditions, `ARD-09`)
+- **Purpose:** Provide transparent, opt-in, objective scoring while strictly separating tracking, calendar status, per-tracker ratings, and overall performance evaluation.
+- **Requirements:** All 8 `ARD-05` conditions enforced in [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md):
+  1. Activity tracking, calendar status, per-tracker rating, and overall performance scoring remain independent concepts.
+  2. Missing data never automatically means failure.
+  3. Coverage threshold (`user_settings.scoring_min_coverage_pct`, default `50.00%`) is user-configurable.
+  4. Historical score snapshots (`daily_scores`, `tracker_score_snapshots`) and formula versions remain immutable.
+  5. Tracker participation in scoring is optional (`scoring_enabled = false` by default).
+  6. Double counting is prevented (1 contribution/tracker, unique `field_key` in `composite_weighted` summing to `100%`, overlap warning on duplicate `template_key`/`connector_key`, zero cross-tracker score references).
+  7. Declarative rules only (**8 whitelisted rules** incl. approved `range_tiers`: `binary`, `threshold_linear`, `cap_decay`, `target_band`, `scale_linear`, `checklist_ratio`, `range_tiers`, `composite_weighted`) — never execute user code or `eval()`.
+  8. Scoring `v1.0.0` remains historically preserved in `scoring_formula_versions`.
 
----
+### P07: Core Daily & Period Reflection (`/daily/:date`, `/analytics` — `ARD-04`)
+- **Purpose:** Keep qualitative self-awareness as a lightweight Core System capability paired with quantitative records.
+- **Requirements:**
+  - `FR-P07-1`: Upsert one reflection per `(user_id, period_type, period_key)` (`daily` | `weekly` | `monthly`) storing mood/energy (1–5), wins, friction, structured missed-target reasons, next focus, Markdown notes, and `honesty_check_completed`.
+  - `FR-P07-2`: Exclude Private Vault contents completely from reflections and reflection search.
 
-### M03: Digital Discipline
-- **Route:** `/screen-time`
-- **Purpose:** Objectively monitor Android app foreground usage, flag distracting apps (Instagram, Snapchat, YouTube, games, custom list), enforce personal daily limits, and visualize screen-time trends.
-- **User Stories:**
-  - *US-M03-1:* As an Android user, I want my phone's per-app foreground time synced automatically without manually entering minutes.
-  - *US-M03-2:* As a user, I classify apps (e.g., Instagram, Snapchat, YouTube, Gaming) as `distracting`, `neutral`, or `productive` and set daily limits per app and overall.
-  - *US-M03-3:* As a user, I want to see which days I exceeded limits and whether late-night usage correlated with poor sleep or lower study output.
-- **Functional Requirements:**
-  - `FR-M03-1`: Maintain `tracked_apps` registry mapping `package_name` → `display_name`, `app_category` (`social`, `video`, `gaming`, `productivity`, `messaging`, `browser`, `other`), `classification` (`distracting`, `neutral`, `productive`), `daily_limit_minutes`, `is_tracked`.
-  - `FR-M03-2`: Ingest idempotent daily per-app foreground usage (`app_usage`) from the Android companion app (`UsageStatsManager.queryEvents()` aggregated locally to midnight boundaries).
-  - `FR-M03-3`: Allow manual fallback entry/adjustment on Linux/web before M6 Android companion is built (marked with `source = 'manual'`).
-  - `FR-M03-4`: Compute daily total screen time, total distracting minutes, per-app limit overages, launch count, and peak hour/late-night usage flag (when provided by Android event aggregation).
-  - `FR-M03-5`: Display 7-day / 30-day app-wise trends, limit-adherence heatmap, and device last-sync health indicator (warning if Android hasn't synced in `> 24h`).
-- **Data Inputs:** Automated Android `UsageStatsManager` daily aggregates (`package_name`, `foreground_ms`, `launch_count`, `late_night_ms`), user app classifications & limits, optional manual web entry.
-- **Expected Outputs:** Daily/weekly/monthly screen-time breakdowns, limit overage flags, `digital_discipline` score inputs, stale-sync alerts.
-- **Tracking Method:** Automatic on Android (M6+ via native Kotlin companion + `UsageStatsManager`), manual fallback supported from M1–M5 or for untracked devices.
-- **Dependencies:** `sync_devices`, `sync_batches` (M6–M7); feeds `digital_discipline` in M09.
-- **Acceptance Criteria:**
-  - Duplicate sync uploads of the same `(user_id, device_id, record_date, package_name)` upsert cleanly without double-counting minutes.
-  - Pre-seeded classification templates exist for Instagram (`com.instagram.android`), Snapchat (`com.snapchat.android`), YouTube (`com.google.android.youtube`), and custom Gaming apps.
-  - Missing sync data sets `data_status = missing` rather than `0` minutes used.
-- **MVP vs Future:**
+### P08: Performance Analytics & Subtle Gamification (`/analytics`, M5)
+- **Purpose:** Reveal cross-tracker trends, comparisons, correlations, and non-punishing momentum rewards.
+- **Requirements:**
+  - `FR-P08-1`: 7/30/90-day trends from `tracker_daily_summaries` and `daily_scores` with honest missing-day gaps.
+  - `FR-P08-2`: Period comparisons and pairwise **Pearson `r`** correlation explorer guarded by `n >= 14` (shows `Insufficient data` otherwise) + "Correlation ≠ causation" label.
+  - `FR-P08-3`: Idempotent `gamification_events` (XP, levels, non-punishing streaks with grace token, achievements) completely decoupled from `total_score`.
 
-| MVP (v1.0) | Future (v1.1+) |
-| :--- | :--- |
-| Native Android `UsageStatsManager` daily sync (M6), app classification & daily limits, 7/30-day trends, manual fallback, stale-sync warning | Desktop Ubuntu browser/window usage collector, optional in-app hard focus blocker/overlay prompts, URL-level YouTube productive vs distraction tagging |
+### P09: Strictly Isolated Private Vault (`/vault` — Gated per `ARD-07` / `R-06`)
+- **Purpose:** Store ultra-sensitive personal behavioral records behind dedicated application-layer encryption, zero cross-module leakage, and explicit storage validation. **Distinct from ordinary private user-created trackers (`P03` / `FR-P03-7`, `ARD-11` / `Q7`)**, which use session authentication, `hide_private_mode`, and strict backend authorization in standard SQLite tables (**NOT encryption and NOT a separate security boundary**).
+- **Requirements:**
+  - `FR-P09-1`: **Gated on encrypted-storage evaluation (`gocryptfs` or equivalent)** per `ARD-07` / `R-06` before implementation.
+  - `FR-P09-2`: Zero FKs to workspaces, trackers, entries, summaries, widgets, scores, or reflections — only `users.id`.
+  - `FR-P09-3`: Application-layer AES-256-GCM (fresh 12-byte nonce + AAD `user_id + entry_id`), dedicated Argon2id passcode, auto-lock TTL, `Hide Private Mode`, `423 Locked` when locked, independent export/wipe, never indexed by `Cmd/Ctrl + K`.
+  - `FR-P09-4`: Optional anonymized restraint boolean in scoring remains **OFF by default** and strictly opt-in (`OD-07`).
 
----
+### P10: Android Telemetry & Offline-First Synchronization (`/telemetry`, M6–M7)
+- **Purpose:** Feed automatic Android `UsageStatsManager` screen-time data and offline PWA/Android mutations into trackers without redesigning the data model.
+- **Requirements:**
+  - `FR-P10-1`: Native Kotlin companion APK (`minSdk = 29`, personal sideloaded APK per `OD-04`) syncing over **Tailscale HTTPS** (`OD-03`) using `queryEvents()` (`ACTIVITY_RESUMED`/`ACTIVITY_PAUSED`) clipped to local midnight boundaries.
+  - `FR-P10-2`: `sync_devices`, `sync_batches` (`payload_type`: `'app_usage'` | `'tracker_entries'`), `tracked_apps`, `app_usage` integrate with opted-in trackers via `trackers.connector_key` (e.g., `'android_app_usage'`).
+  - `FR-P10-3`: Manual fallback logging, stale-sync warning (`> 24h`), revocable hashed device tokens, and PWA IndexedDB outbox replaying idempotent `client_entry_id` payloads.
 
-### M04: Nutrition Tracker
-- **Route:** `/nutrition`
-- **Purpose:** Track daily calories, protein (plus optional carbs/fat/fiber), meals, water intake, and adherence to personal nutrition targets with minimal logging friction.
-- **User Stories:**
-  - *US-M04-1:* As a user, I log a recurring meal (e.g., eggs + oats, dal + rice + paneer) in 2 taps and track daily calories and protein against targets.
-  - *US-M04-2:* As a user, I tap quick `+250ml` / `+500ml` hydration buttons throughout the day.
-  - *US-M04-3:* As a user, I mark whether a meal was `home_cooked`, `healthy_out`, or `junk` so diet quality is measured alongside raw macros.
-- **Functional Requirements:**
-  - `FR-M04-1`: CRUD for `meals` (`meal_type`: `breakfast`/`lunch`/`dinner`/`snack`, `name`, `calories_kcal`, `protein_g`, `carbs_g`, `fat_g`, `fiber_g`, `quality_tag`, `consumed_at`, `record_date`).
-  - `FR-M04-2`: Save reusable meal templates (`is_template` flag or quick-copy from recent 14 days' meals) for <5-second repeat logging.
-  - `FR-M04-3`: CRUD + one-tap increment buttons (`+250ml`, `+500ml`, `+1000ml`) for `hydration_logs`.
-  - `FR-M04-4`: Daily progress bars vs configurable targets in `user_settings.targets_json` (calories target & tolerance band, protein grams target, water mL target, junk-meal cap).
-  - `FR-M04-5`: Daily rollups: total calories, protein, carbs, fat, fiber, hydration mL, junk-meal count, macro gap indicators.
-- **Data Inputs:** Manual meal entry, template copy-log, one-tap water logs, configurable nutrition targets.
-- **Expected Outputs:** Daily macro & hydration progress, weekly calorie/protein averages, `nutrition` score inputs.
-- **Tracking Method:** Manual (optimized with meal templates and recent-food autocomplete).
-- **Dependencies:** `user_settings` targets; feeds `nutrition` in M09.
-- **Acceptance Criteria:**
-  - Logging a saved meal template or water increment takes `<= 2` interactions.
-  - Negative calories/macros/water are rejected at API validation layer.
-  - Calorie target tolerance (e.g., `±10%`) supports bulk, cut, and maintenance goals cleanly.
-- **MVP vs Future:**
+### P11: Settings Experience & Backward Compatibility (`/settings` — `ARD-12`)
+- **Purpose:** Provide an unmistakable, safe, persistent settings UI reflecting the revised configurable platform while preserving backward compatibility with M1's `GET/PATCH /api/v1/settings` contract.
+- **Requirements:**
+  - `FR-P11-1`: Persistent sticky bottom action bar when changes exist showing **`Unsaved changes`**, **`Save Changes`**, and **`Discard Changes`**.
+  - `FR-P11-2`: Client-side inline validation matching backend constraints (`hard_cap > limit`, `HH:MM`, `Decimal` spend, `sleep_min_full_minutes`/`sleep_max_full_minutes`, ISO currency, IANA timezone), scroll-visible success/error feedback, and `409 VERSION_CONFLICT` reload recovery.
+  - `FR-P11-3`: Revised sections: `Profile & Regional`, `Calendar & Status Presets`, `Scoring Policy` (with collapsible **"Legacy v1.0.0 / Starter Default Targets"** accordion keeping `targets_json` API compatibility), `Privacy & Storage Posture` (separating ordinary Private Trackers from gated Private Vault `ARD-07`), and `Upcoming (M6/M8)`.
 
-| MVP (v1.0) | Future (v1.1+) |
-| :--- | :--- |
-| Meals CRUD, recent-meal copy/templates, kcal/protein/carbs/fat/fiber, quality tags, one-tap water tracking, targets | Local OpenFoodFacts/USDA food search DB, barcode scanner on Android, micronutrient tracking, meal-prep planner |
+### P12: Optional Email Password Recovery (`/forgot-password`, `/reset-password` — `ARD-13`, `Q2`, `Q3`)
+- **Purpose:** Offer secure, self-service email password reset from `/login` while preserving SANKALPA's local-first offline architecture and existing M1 emergency CLI recovery.
+- **Requirements:**
+  - `FR-P12-1`: Add a `Forgot password?` link on `/login` leading to `/forgot-password`, plus a `/reset-password` page for completing the reset.
+  - `FR-P12-2`: Use **Resend** as the initial transactional email provider behind a swappable `EmailProvider` abstraction (`backend/app/core/email.py`, HTTPS REST API via **`httpx` runtime dep [`Q2`]**).
+  - `FR-P12-3`: Issue cryptographically random, single-use, expiring password-reset tokens (`PASSWORD_RESET_TOKEN_EXPIRE_MINUTES=30` default [`Q3`], configurable `10..60`). Store **only** SHA-256 digests in `password_reset_tokens`; supersede prior active tokens on new requests; consume atomically on reset; revoke **all active `auth_sessions`** (`revoked_reason='password_changed'`) upon success.
+  - `FR-P12-4`: **Prevent email enumeration:** return `503 EMAIL_RECOVERY_UNAVAILABLE` before any DB lookup when `EMAIL_RECOVERY_ENABLED=false`; when enabled, always return uniform `202 Accepted` regardless of whether the email exists, is inactive, or hits a transient delivery outage; return uniform `400 INVALID_OR_EXPIRED_RESET_TOKEN` on invalid/expired/used/revoked tokens.
+  - `FR-P12-5`: Keep provider credentials (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `APP_PUBLIC_BASE_URL`) strictly outside source control in gitignored `.env` and scrubbed from logs/errors. Build reset links strictly from `APP_PUBLIC_BASE_URL` (never request `Host`/`Origin`).
+  - `FR-P12-6`: **Local-first & offline disclosure:** Core SANKALPA requires zero internet or Resend account. Email recovery is optional and requires outbound HTTPS internet access plus a configured Resend sender. When email delivery is unavailable or unconfigured, clearly guide local owners to the always-available M1 Emergency Recovery CLI (`python -m app.cli.recover_account --email <email>`). Resetting login password does **not** reset or unlock the separate Private Vault passcode (`ARD-07`).
 
 ---
 
-### M05: Fitness & Recovery
-- **Route:** `/fitness`
-- **Purpose:** Track gym/training sessions, physical activity (steps/cardio), body weight trends, sleep duration & quality, and subjective recovery.
-- **User Stories:**
-  - *US-M05-1:* As a lifter/athlete, I log a workout with type, duration, intensity (RPE 1–10), and structured exercises/sets/reps/weight.
-  - *US-M05-2:* As a user, I log my sleep start/wake times and quality rating (1–5) each morning; the app attributes it to my wake-up date.
-  - *US-M05-3:* As a user, I track morning body weight and daily steps to observe 7-day rolling averages rather than noisy single-day spikes.
-- **Functional Requirements:**
-  - `FR-M05-1`: CRUD for `workouts` (`workout_type`: `strength`, `cardio`, `mobility`, `sports`, `walk`, `hiit`, `rest_active`; `duration_minutes`, `intensity_rpe`, `calories_burned_est`, `exercises_json` for sets/reps/weight, `notes`, `record_date`).
-  - `FR-M05-2`: CRUD for `sleep_records` (`sleep_start_utc`, `sleep_end_utc`, `duration_minutes` auto-computed, `quality_rating` 1–5, `interruptions_count`, `recovery_score_subjective` 1–5, `wake_date` mapped to `record_date`).
-  - `FR-M05-3`: CRUD for `body_metrics` (`record_date`, `weight_kg`, `body_fat_pct`, `steps_count`, `resting_hr`, `energy_level` 1–5, `soreness_level` 1–5).
-  - `FR-M05-4`: Support marking scheduled **rest days** explicitly so `fitness_activity` awards `rest_exempt` (neither inflating nor penalizing the score).
-  - `FR-M05-5`: Compute 7-day rolling average body weight, weekly active minutes, workout frequency vs weekly target, and sleep consistency (bedtime/wake-time variance).
-- **Data Inputs:** Manual workout logs, sleep start/end + quality, morning weight, steps/activity, rest-day toggle.
-- **Expected Outputs:** Workout history, progressive-overload summary per exercise, sleep duration & regularity charts, `fitness_activity` and `sleep_recovery` score inputs.
-- **Tracking Method:** Manual in v1.0 (future Android Health Connect optional).
-- **Dependencies:** `user_settings` targets; feeds `fitness_activity` and `sleep_recovery` in M09.
-- **Acceptance Criteria:**
-  - `sleep_records` correctly computes duration across midnight (e.g., `23:30` to `07:00` = `450` min) and handles timezone offsets.
-  - Rest-day toggle sets `fitness_activity` to `rest_exempt` without marking the day as failed.
-  - 7-day rolling weight average displays clearly when `>= 3` weigh-ins exist in the window.
-- **MVP vs Future:**
+## 3.1 User Stories (`US-P1`–`US-P18`)
 
-| MVP (v1.0) | Future (v1.1+) |
-| :--- | :--- |
-| Workouts CRUD + JSON sets/reps/load, sleep start/end/quality/recovery, body weight, steps, rest-day toggle, 7-day rolling charts | Health Connect (Android) passive steps/sleep sync, workout split templates, PR progression analytics |
-
----
-
-### M06: Finance Tracker
-- **Route:** `/finance`
-- **Purpose:** Track daily expenses, spending categories, payment methods, monthly budgets, impulse vs planned spending, and financial discipline analytics.
-- **User Stories:**
-  - *US-M06-1:* As a user, I log a ₹180 lunch paid via UPI in under 5 seconds so I never fall behind on tracking.
-  - *US-M06-2:* As a user, I set an overall monthly budget plus per-category caps (e.g., Food, Transport, Shopping, Entertainment) and see remaining allowance.
-  - *US-M06-3:* As a user, I flag an expense as `need`, `want`, or `impulse` to separate essential spending from discipline leaks.
-- **Functional Requirements:**
-  - `FR-M06-1`: CRUD for `expenses` (`amount` as exact `Decimal` > 0, `currency` default `INR` configurable, `category`, `payment_method`: `upi`/`card`/`cash`/`netbanking`/`wallet`/`other`, `necessity_tag`: `need`/`want`/`impulse`, `merchant`, `notes`, `occurred_at`, `record_date`).
-  - `FR-M06-2`: CRUD for `budgets` (`month_key` `YYYY-MM`, `category` nullable for overall monthly budget, `limit_amount` `Decimal`, `rollover_enabled`).
-  - `FR-M06-3`: Support explicit **"Zero-spend day"** confirmation button so a day with no purchases registers `logged` (instead of ambiguous `missing`).
-  - `FR-M06-4`: Compute daily spend, daily safe allowance (`remaining_budget / remaining_days`), month-to-date burn rate vs elapsed month percentage, category pie/bar breakdown, payment-method distribution, and impulse-spend total.
-  - `FR-M06-5`: Warn softly when a category reaches `80%` and `100%` of monthly budget.
-- **Data Inputs:** Manual expense entry, monthly budget definitions, zero-spend day confirmation.
-- **Expected Outputs:** Transaction ledger with search/filter, budget burn gauges, spending analytics, `financial_discipline` score inputs.
-- **Tracking Method:** Manual (zero bank credentials stored in v1.0 for strict privacy).
-- **Dependencies:** `user_settings` currency & budget settings; feeds `financial_discipline` in M09.
-- **Acceptance Criteria:**
-  - All monetary math uses `Decimal` (`Numeric(12, 2)`) — zero floating-point drift (e.g., `0.10 + 0.20 == 0.30`).
-  - Zero-spend confirmation persists cleanly in `daily_records.zero_spend_confirmed`.
-  - Filtering by date range, category, payment method, and necessity tag executes in `< 100ms` locally.
-- **MVP vs Future:**
-
-| MVP (v1.0) | Future (v1.1+) |
-| :--- | :--- |
-| Expenses CRUD, zero-spend toggle, categories, payment methods, `need`/`want`/`impulse` tags, monthly overall & category budgets, CSV export | Recurring expense templates, CSV bank-statement importer, income/savings-rate ledger, multi-currency conversion |
-
----
-
-### M07: Habit & Private Tracker
-- **Route:** `/habits`
-- **Purpose:** Manage custom daily/weekly habits (both build habits and quit/avoidance habits) plus a strictly isolated, encrypted **Private Vault** for sensitive personal behavioral tracking (including optional private masturbation/frequency tracking).
-- **User Stories:**
-  - *US-M07-1:* As a user, I check off my daily habits in one tap and view each habit's non-punishing **Habit Strength** score and streak.
-  - *US-M07-2:* As a user, I optionally track sensitive personal behaviors (such as masturbation/relapse frequency or personal urges) privately behind a separate passcode so no one glancing at my screen or reading my raw database file can see them.
-  - *US-M07-3:* As a user, I can wipe or export my Private Vault independently of my main workspace.
-- **Functional Requirements:**
-  - `FR-M07-1`: CRUD + archive for standard `habits` (`name`, `habit_type`: `build`/`avoid`, `frequency_type`: `daily`/`weekdays`/`custom_per_week`, `target_count_per_period`, `target_days_json`, `is_core`, `reminder_time`, `sort_order`).
-  - `FR-M07-2`: Daily completion tracking in `habit_logs` (`status`: `completed`/`skipped_exempt`/`missed`/`partial`, `value_numeric`, `notes`).
-  - `FR-M07-3`: Compute non-punishing **Habit Strength** (`0–100%` exponential moving average inspired by Loop Habit Tracker) alongside current streak and best streak.
-  - `FR-M07-4`: **Private Vault** (`private_vault_entries`):
-    - Locked by default on every app launch and auto-locked after configurable inactivity timeout (default `5 min`).
-    - Protected by a **dedicated Vault Passcode** (Argon2id-hashed verifier; derived AES-256-GCM key held only in ephemeral server/session memory while unlocked—never persisted to disk).
-    - Supports structured private event logging (`entry_type`: `frequency_event`/`urge_resisted`/`note`/`custom_private`, optional `occurred_at`, optional `intensity`/`trigger` tags, encrypted JSON payload). Specifically accommodates **optional private masturbation/frequency tracking** without putting any descriptive label in unencrypted tables, URLs, logs, or UI when locked.
-    - Offers a **"Hide Private Mode"** setting that completely hides the Private Vault tab from navigation until re-enabled in `/settings`.
-    - Strictly excluded from standard exports, dashboard summaries, notifications, browser tab titles, and search/Command Palette (`Cmd/Ctrl + K`).
-    - Independent `DELETE /api/v1/vault/wipe` permanently purges all `private_vault_entries`.
-    - Optional opt-in (approved per `OD-07` / `SC-03`: **OFF by default**, explicitly opt-in): expose only a single anonymized daily boolean (`restraint_adherence_met`) in-memory during scoring if the user explicitly enables it in `/settings` (see [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md)).
-- **Data Inputs:** One-tap habit completions, custom habit definitions, optional encrypted vault entries when unlocked.
-- **Expected Outputs:** Habit checklist, 30-day habit matrix, Habit Strength gauges; inside unlocked vault: frequency counter, days-since-event timer, private trigger trend chart.
-- **Tracking Method:** Manual.
-- **Dependencies:** `vault` service (Argon2id + AES-256-GCM crypto primitives); standard `habits`/`habit_logs` feed `personal_habits` in M09.
-- **Acceptance Criteria:**
-  - Inspecting raw SQLite rows of `private_vault_entries` reveals only ciphertext, 12-byte random nonce, opaque `entry_type` code (or encrypted type), and timestamps—zero readable descriptions or counts of sensitive behaviors.
-  - Calling any `/api/v1/vault/*` data endpoint while locked returns `423 Locked`.
-  - Searching in `Cmd/Ctrl + K` or opening `/` (Command Centre) never leaks vault existence, labels, or counts.
-  - Archiving a habit preserves all historical `habit_logs`.
-- **MVP vs Future:**
-
-| MVP (v1.0) | Future (v1.1+) |
-| :--- | :--- |
-| Custom `build`/`avoid` habits, daily/weekly schedules, habit matrix, Habit Strength %, full AES-256-GCM Private Vault (passcode, auto-lock, hide toggle, frequency/urge tracker, wipe) | Android biometric prompt wrapping vault key, client-side E2EE vault key (zero-knowledge cloud mode), decoy/cover labels |
-
----
-
-### M08: Goals & Planning
-- **Route:** `/goals`
-- **Purpose:** Connect long-term direction to monthly, weekly, and daily executable goals with deadlines, measurable milestones, and progress logs.
-- **User Stories:**
-  - *US-M08-1:* As a user, I define a long-term goal (e.g., "Solve 300 DSA problems by June"), break it into monthly/weekly milestones, and pick up to 5 daily goals each morning.
-  - *US-M08-2:* As a user, I update a goal's numeric progress or mark it complete and immediately see progress propagate up to its parent goal.
-  - *US-M08-3:* As a user, I see overdue goals and deadlines clearly so I can reprioritize honestly instead of carrying stale zombie tasks.
-- **Functional Requirements:**
-  - `FR-M08-1`: CRUD for `goals` (`horizon`: `daily`/`weekly`/`monthly`/`long_term`, `parent_goal_id` self-FK for hierarchy, `domain_tag`, `title`, `description`, `priority`: `p1`/`p2`/`p3`, `metric_type`: `boolean`/`numeric`/`percentage`, `target_value`, `current_value`, `unit`, `start_date`, `due_date`, `status`: `active`/`completed`/`paused`/`missed`/`cancelled`).
-  - `FR-M08-2`: Record incremental progress updates in `goal_logs` (`delta_value`, `new_value`, `note`, `record_date`).
-  - `FR-M08-3`: Support daily goal pinning (maximum recommended `5` daily goals surfaced on Command Centre M01).
-  - `FR-M08-4`: Calculate completion percentage, deadline countdown, overdue warnings, and parent-goal rollup previews.
-  - `FR-M08-5`: Support carrying over or consciously deferring incomplete daily/weekly goals with optional reason (links to M10 reflections).
-- **Data Inputs:** Manual goal creation, hierarchy linking, progress increments, completion toggles.
-- **Expected Outputs:** Daily/weekly/monthly/long-term views, deadline tracker, completion rates, `goal_completion` score inputs.
-- **Tracking Method:** Manual (optional display link to `study_tasks` in M02 without double-counting in M09).
-- **Dependencies:** Self-referencing hierarchy; feeds `goal_completion` in M09; read by M01.
-- **Acceptance Criteria:**
-  - Circular `parent_goal_id` references are rejected.
-  - Daily goals cap warnings appear gently if > 5 active daily goals are pinned.
-  - Completing a goal logs an immutable timestamp and `goal_logs` entry.
-- **MVP vs Future:**
-
-| MVP (v1.0) | Future (v1.1+) |
-| :--- | :--- |
-| 4-horizon goals (`daily`/`weekly`/`monthly`/`long_term`), parent-child hierarchy, numeric/boolean progress, `goal_logs`, deadlines, overdue flags | Gantt/timeline roadmap view, automatic progress rules from M02/M05 metrics (guarded against double-counting), goal review templates |
-
----
-
-### M09: Performance Intelligence
-- **Routes:** `/daily` (and `/daily/:date`), `/analytics`
-- **Purpose:** Transform raw behavioral logs from M02–M08 into an objective **Daily Performance Score (0–100)**, **10 category scores (0–10)**, separate **Work Accuracy** and **Consistency** indices, rolling trends, behavioural correlations, and period comparisons.
-- **User Stories:**
-  - *US-M09-1:* As a user, I inspect any day's score breakdown to see *exactly* which inputs produced each of the 10 category scores and which formula version was used.
-  - *US-M09-2:* As a user, I compare this week vs. last week and this month vs. last month across every category without manually exporting spreadsheets.
-  - *US-M09-3:* As a user, I discover honest correlations (e.g., Pearson `r` between sleep duration and next-day study quality, or distracting screen time and score).
-- **Functional Requirements:**
-  - `FR-M09-1`: Execute versioned Scoring Engine (`v1.0.0`, defined in [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md)) persisting immutable snapshots in `daily_scores` and `category_scores` (`formula_version`, `target_snapshot_json`, `inputs_snapshot_json`, `data_status`, `is_current`). All personal targets must be loaded as editable configurable starting values from `user_settings.targets_json`—never hardcoded (`OD-08`).
-  - `FR-M09-2`: Strictly separate three top-level metrics: **Daily Performance Score (0–100)**, **Work Accuracy Index (0–100%)**, and **Consistency Index (0–100%)**.
-  - `FR-M09-3`: Render `/daily/:date` showing 10 category score bars (0–10), input provenance tooltips, missing/rest badges, coverage %, and daily reflection panel (M10).
-  - `FR-M09-4`: Render `/analytics` with 7/30/90-day line/area trends, 10-axis radar chart (current period vs previous period), weekly/monthly averages, consistency heatmap, and pairwise correlation matrix / scatter plots (using Pearson `r` with minimum sample guard `n >= 14` and explicit "correlation != causation" label).
-  - `FR-M09-5`: Calculate subtle gamification rewards (`gamification_events`: XP, levels, non-punishing streaks, objective achievements) decoupled from the raw 0–100 score.
-  - `FR-M09-6`: Expose scoring formula version comparison without silently rewriting historical scores when user targets or formulas change.
-- **Data Inputs:** Daily read summaries from M02–M08 + `scoring_formula_versions` + `user_settings.targets_json`.
-- **Expected Outputs:** Daily/category score records, rolling averages, period comparisons, correlation coefficients, XP/level/achievement events.
-- **Tracking Method:** Automatic computation triggered on relevant log updates or explicit "Recalculate Day" action.
-- **Dependencies:** M02–M08 data services; strictly specified by [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md).
-- **Acceptance Criteria:**
-  - Changing a target in `/settings` applies forward-only; previously finalized days retain their original `target_snapshot_json` and score (formula versioning preserved per `OD-08`).
-  - Missing data uses `normalize_active` (`OD-05`, `>= 5/10` active categories for valid day) and never silently computes as `0/10`; `partial` categories are included immediately with a visible `partial` badge (`OD-06`).
-  - Correlations display `Insufficient data (n < 14)` instead of noisy coefficients on small samples.
-- **MVP vs Future:**
-
-| MVP (v1.0) | Future (v1.1+) |
-| :--- | :--- |
-| Formula `v1.0.0` engine, 10 category snapshots, Coverage badge, Work Accuracy & Consistency indices, 7/30/90-day trends, period comparison, Pearson `r` correlations (`n >= 14`), XP/levels/streaks/achievements | Lagged correlations (e.g., sleep t-1 → focus t), anomaly detection, PDF quarterly report generator, opt-in formula A/B backtest view |
-
----
-
-### M10: Review & Reflection
-- **Routes:** Embedded on `/daily/:date` (daily journal & missed-target explanations) and `/analytics` (weekly/monthly reviews tab)
-- **Purpose:** Pair cold quantitative metrics with structured qualitative self-awareness: daily journaling, missed-target root-cause explanations, weekly/monthly reviews, and personal observations.
-- **User Stories:**
-  - *US-M10-1:* As a user, I spend 2 minutes at night writing wins, friction points, and selecting a reason tag for any missed target (e.g., `low_sleep`, `poor_planning`, `distraction`, `unplanned_event`, `burnout`, `over_scoped`).
-  - *US-M10-2:* As a user, I complete a guided weekly review summarizing score trend, best/worst category, top obstacle, and next week's single focus adjustment.
-- **Functional Requirements:**
-  - `FR-M10-1`: CRUD for `reflections` (`period_type`: `daily`/`weekly`/`monthly`, `period_key` e.g. `2026-12-20` / `2026-W51` / `2026-12`, `mood_rating` 1–5, `energy_rating` 1–5, `wins_text`, `friction_text`, `missed_targets_json` with structured category + reason code + note, `next_focus_text`, `freeform_markdown`, `honesty_check_completed`).
-  - `FR-M10-2`: Surface auto-populated context prompts on weekly/monthly reviews (average score, best/lowest category, top missed-target reason codes from the period).
-  - `FR-M10-3`: Full-text local search across non-private reflections (excluding `M07` vault entries completely).
-  - `FR-M10-4`: Keep `reflections.honesty_check_completed` available as an input signal for Category 10 (`self_discipline_consistency`) in [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md).
-- **Data Inputs:** Manual structured prompts, Markdown notes, missed-target reason tags, mood/energy ratings.
-- **Expected Outputs:** Saved reflections, missed-target frequency analytics, chronological review archive.
-- **Tracking Method:** Manual (auto-assisted with quantitative summaries from M09).
-- **Dependencies:** M09 daily/period summaries (optional read); feeds `honesty_check_completed` signal to Category 10.
-- **Acceptance Criteria:**
-  - Only one reflection per `(user_id, period_type, period_key)` (idempotent upsert prevents duplicates).
-  - Weekly/monthly reviews auto-pull accurate aggregated stats for the exact date range.
-  - Missed-target reason distribution aggregates cleanly across a 30-day window.
-- **MVP vs Future:**
-
-| MVP (v1.0) | Future (v1.1+) |
-| :--- | :--- |
-| Daily/weekly/monthly reflections, missed-target reason tagging, Markdown editor, mood/energy ratings, period summary prompts, local search | Custom reflection prompt templates, tag clouds, encrypted reflection entries inside Private Vault |
+| ID | User Story | Acceptance Criteria |
+| :--- | :--- | :--- |
+| **US-P1** | Start with a blank workspace **or** pick only desired starter templates. | Fresh install creates zero mandatory domain trackers; instantiating a template creates an editable tracker and workspace/category. |
+| **US-P2** | Build a custom tracker with typed fields without touching code. | Saves with typed field validation, logs entries immediately, persists across reloads. |
+| **US-P3** | Archive a tracker or remove a field without losing history. | Archiving hides forward-only while keeping entries, calendar history, and past score snapshots intact. |
+| **US-P4** | Organize trackers into Workspaces, Categories, and optional 1-level Subcategories. | Dynamic `/w/:slug` nav separated from Core System routes; depth `> 1` rejected. |
+| **US-P5** | Customize Home Dashboard by adding, removing, pinning, reordering, and resizing (`sm`/`md`/`lg`). | Persists in `dashboard_widgets` and restores across reloads/devices. |
+| **US-P6** | Save any custom tracker as a reusable template. | Creates `user_custom` template with schema/status/scoring defaults and zero personal entries. |
+| **US-P7** | Inspect a GitHub-style yearly heatmap for one tracker or overall activity. | 52–53 week grid renders in `< 150ms` locally from `tracker_daily_summaries`. |
+| **US-P8** | Switch between Yearly, Monthly, Weekly, and Daily views and click any date to inspect/edit. | Opens `/daily/:date` with entries, notes, day flags, core reflection, and quick-add. |
+| **US-P9** | Customize status labels and colors (`complete`/`partial`/`missed`/`neutral`/`unlogged`). | Unlogged days default to neutral slate and never render as red failures. |
+| **US-P10** | Track activity purely for history without affecting Daily Performance Score. | `scoring_enabled = false` appears in calendars/trends/streaks with `0` score weight. |
+| **US-P11** | Opt trackers into scoring with custom weights/targets without rewriting history. | Changes apply forward-only; past snapshots stay frozen (`v1.0.0` preserved). |
+| **US-P12** | Quick-log any active non-vault tracker in `< 10s` via `Cmd/Ctrl + K`. | Dynamic Command Palette indexes active standard trackers only (never private trackers or Vault) and submits in `<= 3` interactions. |
+| **US-P13** *(ARD-09)* | Define custom range-based rating brackets (e.g., Screen Time `0–60=10`, `61–120=8`, `121–180=6`, `181–240=3`, `>240=0`) on my own scale and see how a rating was calculated. | Engine rejects overlapping/contradictory ranges, treats missing data as `NULL` (never `0`), shows `rating_explanation_json`, and stays independent of overall Daily Performance Score. |
+| **US-P14** *(ARD-10)* | Manually mark any calendar date with green, yellow, red, or custom status labels/colors and notes without creating an unrelated tracker. | `calendar_day_marks` persists overall/per-tracker marks independently, preserves historical label/color snapshots, and distinguishes `unlogged` from explicit `missed`. |
+| **US-P15** *(ARD-11 / `Q7`)* | Track a sensitive personal habit in an ordinary private user-created tracker with its own separate calendar and optional notes. | Session auth + `hide_private_mode` + backend authz exclude it by default from `/trackers`, Overall Calendar, Dashboard widgets (`422`), `Cmd/Ctrl + K`, Analytics, and Default Exports (not encryption or a separate security boundary). |
+| **US-P16** *(ARD-12)* | Clearly see unsaved changes, validate inputs, discard edits, and save Settings reliably at any scroll position. | Sticky bottom Save/Discard bar stays visible while scrolled, dirty badge tracks changes, Discard restores loaded server state, and edits persist across browser reloads without breaking legacy `targets_json`. |
+| **US-P17** *(ARD-13)* | Request a password reset via `Forgot password?` on `/login` using Resend, reset my password securely, and fall back to the local CLI if email delivery is disabled or offline. | Single-use expiring `30m` hashed token revokes all existing `auth_sessions`; uniform `202`/`503` responses prevent email enumeration; zero credentials in source control; clear internet/email disclosure. |
+| **US-P18** *(ARD-14)* | Create standalone custom trackers without predefined categories/workspaces, track custom statuses in Calendar, and safely delete trackers/categories/workspaces when no longer needed. | Standalone tracker saves with `workspace_id=NULL`; historical custom status labels stay intact; Archive is default while confirmed `DELETE /trackers/{id}` cascades cleanly and preserves immutable `tracker_score_snapshots`; non-empty workspace delete returns `409` (no force delete). |
+| **US-P19** *(Approved `ARD-15`, `Q10`–`Q12`)* | Record, edit, and delete multiple timestamped entries per day (e.g., expenses with amount/category/description, meals with manual calories and optional macros, study sessions, water intake) and view `SUM`/`AVG`/`MIN`/`MAX`/`COUNT`, group-wise, and daily/weekly/monthly/custom summaries using one reusable engine. | Individual entries preserve timestamps & update derived summaries (incl. cross-date edit & last-entry delete); exact `Decimal` (zero float) & validated units/modes; manual values require zero external databases; summaries stay independent of global scoring; non-disjoint `multi_select` groups display overlap notice (`Q11`); config edits never silently reinterpret historical entries; empty buckets return `null` while explicit `0` stays valid (`Q12`). |
+| **US-P20** *(Approved `ARD-15` Clarification)* | Create any tracker in **`Manual Input`** mode (typed fields + optional non-forcing target) or **`Yes/No`** mode — either simple binary (no numeric target required) or threshold-based (`<`/`<=`/`>`/`>=`/`=`/`!=` + exact `Decimal` target + unit) — without hardcoded domain assumptions. | Works identically across custom & starter trackers; `Yes/No` enforces XOR direct answer vs numeric observation (`422` on ambiguity), stores `observed_value`/`evaluation_source` in `values_json` and frozen target metadata in `target_snapshot_json` (`primary_boolean_value` canonical), preserves all `multi_entry` answers with `partial` conflict rollup, locks `tracking_mode` once entries exist (`409`), redacts private `condition_label`, and distinguishes `achieved`/`partial`/`not_achieved`/`manually_marked`/`unlogged`. |
 
 ---
 
@@ -362,25 +200,24 @@ Every module below maps 1:1 to architectural boundaries in [ARCHITECTURE.md](fil
 
 | Category | Requirement | Target / Verification |
 | :--- | :--- | :--- |
-| **Performance** | Local API response time (FastAPI + SQLite on i5-1334U) | p95 `< 150ms` for CRUD & dashboard read; `< 400ms` for 90-day analytics |
-| **Entry Speed** | Friction for common daily logs (water, habit, expense, template meal) | `<= 3` interactions / `< 10 seconds` |
-| **Resource Budget** | Runtime footprint leaving headroom for VS Code + Android Studio | Backend + DB + production frontend `<= 500 MiB` RAM, idle CPU `< 2%` |
-| **Reliability & Offline** | App shell & core reads/writes work without internet | PWA caches shell; IndexedDB + Android Room outbox queue mutations offline |
-| **Data Integrity** | Exact math for finance & scores; referential integrity | `Decimal`/`Numeric`, `PRAGMA foreign_keys = ON`, `WAL`, `Connection.backup()` |
-| **Security & Privacy** | Credential safety, private tracker isolation, tenant readiness | Argon2id, AES-256-GCM (unique 12B nonce + AAD), `user_id` scoping on all queries |
-| **Portability** | Zero vendor lock-in | One-click JSON/CSV export; documented SQLite → PostgreSQL migration path |
-| **Accessibility** | Keyboard navigation, contrast, screen readers | WCAG 2.1 AA contrast (`>= 4.5:1` body text), full keyboard support, `prefers-reduced-motion` |
-| **Maintainability** | Clear modular monolith boundaries & testability | `ruff`, `mypy --strict`, `tsc --noEmit`, `pytest` golden scoring tests |
+| **Performance** | Local API response time (FastAPI + SQLite WAL on i5-1334U) | p95 `< 150ms` CRUD/dashboard/heatmap; `< 400ms` 90-day analytics |
+| **Entry Speed** | Friction for common daily logs | `<= 3` interactions / `< 10 seconds` |
+| **Resource Budget** | Runtime footprint leaving headroom for VS Code + Android Studio | Backend + DB + production frontend `<= 500 MiB` RAM (M1 measured `125.9 MiB` RSS) |
+| **Reliability & Offline** | App shell & core mutations work offline (M7) | PWA caches shell; IndexedDB + Android Room outbox queue idempotent `client_entry_id` payloads |
+| **Data Integrity** | Exact `Decimal` math, FK safety, rebuildable summaries | `Numeric(p,s)`, `PRAGMA foreign_keys = ON`, `WAL`, `sqlite3.Connection.backup()`, deterministic summary rebuild |
+| **Security & Privacy** | Credential safety, IDOR prevention, Vault isolation | Argon2id, `SEC-M1`/`L1`–`L4`, cross-FK `user_id` checks, zero `eval()`, gated AES-256-GCM Vault |
+| **Portability** | Zero vendor lock-in | One-click JSON/CSV export; documented SQLite → PostgreSQL 16+ path |
+| **Accessibility** | Keyboard navigation, contrast, non-color-only cues | WCAG 2.1 AA (`>= 4.5:1`), text labels paired with status colors, `prefers-reduced-motion` |
+| **Maintainability** | Modular monolith boundaries & strict static checks | `ruff`, `mypy --strict`, `tsc --noEmit`, `eslint`, `pytest`, `Vitest` |
 
 ---
 
 ## 5. Explicit Out-of-Scope Items (v1.0)
 
-To protect delivery velocity on a solo-developer hardware budget, the following are **explicitly out of scope** for v1.0:
-- Direct bank-account/UPI API scraping or storing banking credentials.
-- Social feeds, public profiles, leaderboards, or competitive multiplayer RPG mechanics.
-- Cloud-hosted AI coaching chatbots or LLM API integrations.
-- Native iOS application (iOS users can access the responsive PWA in future cloud deployments, without OS screen-time ingestion).
-- Third-party SaaS telemetry or analytics trackers inside the application.
-- Light theme UI toggle (deferred post-v1 per `OD-09`; CSS tokens stay ready).
-- Google Play Store distribution (personal sideloaded Android APK for v1.0 per `OD-04`).
+- Arbitrary-depth nested workspace/category trees (capped at 1-level subcategory per `ARD-03`).
+- Freeform pixel-exact drag-and-drop dashboard canvas (using `sm`/`md`/`lg` presets per `ARD-06`).
+- User-written formula scripts, code execution, or `eval()` expressions (`ARD-05`).
+- File/image attachments, rich-text block editors per field, GPS fields, barcode lookups (deferred to v1.1+).
+- Public/community template marketplace or collaborative shared trackers.
+- Microservices, Redis, Celery, Kubernetes, GraphQL, or cloud LLM integrations.
+- Direct bank/UPI scraping, social feeds, native iOS app, third-party SaaS telemetry, light theme toggle (`OD-09`), Google Play Store release (`OD-04`).

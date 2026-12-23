@@ -1,0 +1,572 @@
+import { ApiError } from './errors';
+import type {
+  AggregationPeriod,
+  CalendarMonthRead,
+  CategoryCreate,
+  CategoryRead,
+  CategoryUpdate,
+  DashboardWidgetRead,
+  DayFlagsRead,
+  DayInspectorSummariesRead,
+  DayMarkRead,
+  DayMarkUpsert,
+  ForgotPasswordResponse,
+  PaginatedEntriesRead,
+  PresetStatusKind,
+  RatingPreviewRequest,
+  RatingPreviewResponse,
+  RecoveryStatusResponse,
+  ResetPasswordResponse,
+  StatusPresetRead,
+  TemplateRead,
+  TrackerAggregationsResponse,
+  TrackerCreate,
+  TrackerEntryCreate,
+  TrackerEntryRead,
+  TrackerEntryUpdate,
+  TrackerFieldCreate,
+  TrackerFieldRead,
+  TrackerFieldUpdate,
+  TrackerRead,
+  TrackerUpdate,
+  Visibility,
+  WorkspaceCreate,
+  WorkspaceRead,
+  WorkspaceUpdate,
+} from './platformTypes';
+
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1';
+const CSRF_HEADER_VALUE = 'sankalpa-web';
+const REFRESH_LOCK_NAME = 'sankalpa_auth_refresh';
+
+export interface HealthResponse {
+  status: string;
+  db: string;
+  sqlite_journal_mode: string | null;
+  sqlite_foreign_keys: boolean | null;
+  schema_revision: string | null;
+  app_version: string;
+}
+
+export interface UserPublic {
+  id: string;
+  email: string;
+  display_name: string;
+  role: string;
+  is_active: boolean;
+  last_login_at_utc: string | null;
+  created_at_utc: string;
+}
+
+export interface AuthTokenResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  user: UserPublic;
+}
+
+export interface SetupStatusResponse {
+  initialized: boolean;
+}
+
+export type MissingPolicy = 'normalize_active' | 'neutral_baseline' | 'zero_unlogged';
+
+export interface ScoringTargets {
+  study_productivity: {
+    study_target_minutes: number;
+    deep_work_ratio_target: number;
+  };
+  digital_discipline: {
+    distracting_daily_limit_min: number;
+    distracting_hard_cap_min: number;
+    late_night_limit_min: number;
+  };
+  nutrition: {
+    calories_target: number;
+    calories_tolerance_pct: number;
+    protein_target_g: number;
+    water_target_ml: number;
+    junk_meals_max: number;
+  };
+  fitness_activity: {
+    workout_target_minutes: number;
+    steps_target: number;
+  };
+  sleep_recovery: {
+    sleep_target_minutes: number;
+    sleep_min_full_minutes: number;
+    sleep_max_full_minutes: number;
+    target_bedtime_local: string;
+    bedtime_tolerance_min: number;
+  };
+  personal_habits: {
+    core_habit_weight: number;
+  };
+  financial_discipline: {
+    daily_spend_target: string;
+  };
+  goal_completion: {
+    max_pinned_daily_goals: number;
+  };
+  time_management: {
+    morning_plan_cutoff_local: string;
+    max_distractions_per_hour: number;
+  };
+  self_discipline_consistency: {
+    min_valid_categories: number;
+  };
+}
+
+export interface SettingsRead {
+  user_id: string;
+  display_name: string;
+  email: string;
+  timezone: string;
+  currency: string;
+  week_start_day: number;
+  targets_json: ScoringTargets;
+  active_formula_version: string;
+  scoring_missing_policy: MissingPolicy;
+  hide_private_mode: boolean;
+  vault_enabled: boolean;
+  vault_autolock_seconds: number;
+  vault_include_restraint_signal: boolean;
+  updated_at_utc: string;
+  version: number;
+}
+
+export interface SettingsUpdate {
+  version: number;
+  display_name?: string;
+  timezone?: string;
+  currency?: string;
+  week_start_day?: number;
+  targets_json?: ScoringTargets;
+  scoring_missing_policy?: MissingPolicy;
+  hide_private_mode?: boolean;
+  vault_autolock_seconds?: number;
+  vault_include_restraint_signal?: boolean;
+}
+
+export interface SetupRequest {
+  email: string;
+  display_name: string;
+  password: string;
+  timezone: string;
+  currency: string;
+  week_start_day: number;
+  targets_json?: ScoringTargets;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+// Access token lives strictly in JS memory — never localStorage or sessionStorage.
+let inMemoryAccessToken: string | null = null;
+let refreshInFlight: Promise<AuthTokenResponse | null> | null = null;
+let onSessionExpiredCallback: (() => void) | null = null;
+
+export function setAccessToken(token: string | null): void {
+  inMemoryAccessToken = token;
+}
+
+export function getAccessToken(): string | null {
+  return inMemoryAccessToken;
+}
+
+export function registerSessionExpiredHandler(handler: (() => void) | null): void {
+  onSessionExpiredCallback = handler;
+}
+
+interface RequestOptions extends Omit<RequestInit, 'body'> {
+  body?: unknown;
+  skipAuth?: boolean;
+  skipRefresh?: boolean;
+}
+
+async function parseErrorResponse(response: Response): Promise<ApiError> {
+  const headerReqId = response.headers.get('X-Request-ID');
+  try {
+    const data = (await response.json()) as {
+      error?: {
+        code?: string;
+        message?: string;
+        details?: Record<string, unknown>;
+        request_id?: string;
+      };
+    };
+    if (data.error) {
+      return new ApiError({
+        status: response.status,
+        code: data.error.code ?? `HTTP_${response.status}`,
+        message: data.error.message ?? 'Request failed.',
+        details: data.error.details ?? {},
+        requestId: data.error.request_id ?? headerReqId,
+      });
+    }
+  } catch {
+    // Non-JSON error body
+  }
+  return new ApiError({
+    status: response.status,
+    code: `HTTP_${response.status}`,
+    message: `Request failed with status ${response.status}.`,
+    requestId: headerReqId,
+  });
+}
+
+async function executeRefreshFetch(): Promise<AuthTokenResponse | null> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'X-Requested-With': CSRF_HEADER_VALUE,
+      },
+    });
+    if (!response.ok) {
+      setAccessToken(null);
+      return null;
+    }
+    const data = (await response.json()) as AuthTokenResponse;
+    setAccessToken(data.access_token);
+    return data;
+  } catch {
+    setAccessToken(null);
+    return null;
+  }
+}
+
+async function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && typeof navigator.locks?.request === 'function') {
+    let result!: T;
+    try {
+      await navigator.locks.request(REFRESH_LOCK_NAME, async () => {
+        result = await task();
+      });
+      return result;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'SecurityError') {
+        return task();
+      }
+      throw err;
+    }
+  }
+  return task();
+}
+
+async function performSilentRefresh(): Promise<AuthTokenResponse | null> {
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    try {
+      return await withRefreshLock(executeRefreshFetch);
+    } catch {
+      setAccessToken(null);
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { body, skipAuth = false, skipRefresh = false, headers: customHeaders, ...rest } = options;
+
+  const headers = new Headers(customHeaders);
+  headers.set('X-Requested-With', CSRF_HEADER_VALUE);
+  if (body !== undefined) {
+    headers.set('Content-Type', 'application/json');
+  }
+  const tokenUsed = !skipAuth ? inMemoryAccessToken : null;
+  if (tokenUsed) {
+    headers.set('Authorization', `Bearer ${tokenUsed}`);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...rest,
+      credentials: 'include',
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError({
+      status: 0,
+      code: 'NETWORK_ERROR',
+      message: 'Unable to reach the local SANKALPA API. Ensure the backend server is running.',
+    });
+  }
+
+  if (response.status === 401 && !skipAuth && !skipRefresh) {
+    if (inMemoryAccessToken && inMemoryAccessToken !== tokenUsed) {
+      return request<T>(path, { ...options, skipRefresh: true });
+    }
+    const refreshed = await performSilentRefresh();
+    if (refreshed) {
+      return request<T>(path, { ...options, skipRefresh: true });
+    }
+    onSessionExpiredCallback?.();
+  }
+
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return (await response.json()) as T;
+}
+
+export const apiClient = {
+  getHealth: () => request<HealthResponse>('/health', { skipAuth: true, skipRefresh: true }),
+  getSetupStatus: () =>
+    request<SetupStatusResponse>('/setup/status', { skipAuth: true, skipRefresh: true }),
+  runSetup: (payload: SetupRequest) =>
+    request<AuthTokenResponse>('/setup', {
+      method: 'POST',
+      body: payload,
+      skipAuth: true,
+      skipRefresh: true,
+    }),
+  login: (payload: LoginRequest) =>
+    request<AuthTokenResponse>('/auth/login', {
+      method: 'POST',
+      body: payload,
+      skipAuth: true,
+      skipRefresh: true,
+    }),
+  refresh: () => performSilentRefresh(),
+  logout: () =>
+    request<void>('/auth/logout', {
+      method: 'POST',
+      skipAuth: true,
+      skipRefresh: true,
+    }),
+  getMe: () => request<UserPublic>('/auth/me'),
+  getSettings: () => request<SettingsRead>('/settings'),
+  updateSettings: (payload: SettingsUpdate) =>
+    request<SettingsRead>('/settings', { method: 'PATCH', body: payload }),
+
+  // Optional Email Password Recovery (ARD-13)
+  getRecoveryStatus: () =>
+    request<RecoveryStatusResponse>('/auth/recovery-status', {
+      skipAuth: true,
+      skipRefresh: true,
+    }),
+  requestPasswordReset: (email: string) =>
+    request<ForgotPasswordResponse>('/auth/forgot-password', {
+      method: 'POST',
+      body: { email },
+      skipAuth: true,
+      skipRefresh: true,
+    }),
+  confirmPasswordReset: (token: string, new_password: string) =>
+    request<ResetPasswordResponse>('/auth/reset-password', {
+      method: 'POST',
+      body: { token, new_password },
+      skipAuth: true,
+      skipRefresh: true,
+    }),
+
+  // Workspaces & Categories (ARD-03, ARD-14)
+  listWorkspaces: (includeArchived = false) =>
+    request<WorkspaceRead[]>(`/workspaces?include_archived=${includeArchived}`),
+  getWorkspace: (id: string) => request<WorkspaceRead>(`/workspaces/${id}`),
+  createWorkspace: (payload: WorkspaceCreate) =>
+    request<WorkspaceRead>('/workspaces', { method: 'POST', body: payload }),
+  updateWorkspace: (id: string, payload: WorkspaceUpdate) =>
+    request<WorkspaceRead>(`/workspaces/${id}`, { method: 'PATCH', body: payload }),
+  archiveWorkspace: (id: string) =>
+    request<WorkspaceRead>(`/workspaces/${id}/archive`, { method: 'POST' }),
+  restoreWorkspace: (id: string) =>
+    request<WorkspaceRead>(`/workspaces/${id}/restore`, { method: 'POST' }),
+  deleteWorkspace: (id: string) => request<void>(`/workspaces/${id}`, { method: 'DELETE' }),
+  listCategories: (workspaceId: string, includeArchived = false) =>
+    request<CategoryRead[]>(
+      `/workspaces/${workspaceId}/categories?include_archived=${includeArchived}`,
+    ),
+  createCategory: (workspaceId: string, payload: CategoryCreate) =>
+    request<CategoryRead>(`/workspaces/${workspaceId}/categories`, {
+      method: 'POST',
+      body: payload,
+    }),
+  updateCategory: (id: string, payload: CategoryUpdate) =>
+    request<CategoryRead>(`/categories/${id}`, { method: 'PATCH', body: payload }),
+  archiveCategory: (id: string) =>
+    request<CategoryRead>(`/categories/${id}/archive`, { method: 'POST' }),
+  restoreCategory: (id: string) =>
+    request<CategoryRead>(`/categories/${id}/restore`, { method: 'POST' }),
+  deleteCategory: (id: string) => request<void>(`/categories/${id}`, { method: 'DELETE' }),
+
+  // Trackers, Fields, Entries, Ratings & Aggregations (ARD-02, 09, 11, 14, 15)
+  listTrackers: (params?: {
+    workspaceId?: string;
+    includeArchived?: boolean;
+    includePrivate?: boolean;
+    visibility?: Visibility;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.workspaceId) qs.set('workspace_id', params.workspaceId);
+    if (params?.includeArchived) qs.set('include_archived', 'true');
+    if (params?.includePrivate) qs.set('include_private', 'true');
+    if (params?.visibility) qs.set('visibility', params.visibility);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<TrackerRead[]>(`/trackers${suffix}`);
+  },
+  getTracker: (id: string) => request<TrackerRead>(`/trackers/${id}`),
+  createTracker: (payload: TrackerCreate) =>
+    request<TrackerRead>('/trackers', { method: 'POST', body: payload }),
+  updateTracker: (id: string, payload: TrackerUpdate) =>
+    request<TrackerRead>(`/trackers/${id}`, { method: 'PATCH', body: payload }),
+  archiveTracker: (id: string) =>
+    request<TrackerRead>(`/trackers/${id}/archive`, { method: 'POST' }),
+  restoreTracker: (id: string) =>
+    request<TrackerRead>(`/trackers/${id}/restore`, { method: 'POST' }),
+  deleteTracker: (id: string) => request<void>(`/trackers/${id}`, { method: 'DELETE' }),
+  previewRating: (payload: RatingPreviewRequest) =>
+    request<RatingPreviewResponse>('/trackers/rating-preview', { method: 'POST', body: payload }),
+  addTrackerField: (trackerId: string, payload: TrackerFieldCreate) =>
+    request<TrackerFieldRead>(`/trackers/${trackerId}/fields`, { method: 'POST', body: payload }),
+  updateTrackerField: (trackerId: string, fieldId: string, payload: TrackerFieldUpdate) =>
+    request<TrackerFieldRead>(`/trackers/${trackerId}/fields/${fieldId}`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+  archiveTrackerField: (trackerId: string, fieldId: string) =>
+    request<TrackerFieldRead>(`/trackers/${trackerId}/fields/${fieldId}/archive`, {
+      method: 'POST',
+    }),
+  listEntries: (
+    trackerId: string,
+    params?: { from?: string; to?: string; limit?: number; cursor?: string },
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.cursor) qs.set('cursor', params.cursor);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<PaginatedEntriesRead>(`/trackers/${trackerId}/entries${suffix}`);
+  },
+  createEntry: (trackerId: string, payload: TrackerEntryCreate) =>
+    request<TrackerEntryRead>(`/trackers/${trackerId}/entries`, { method: 'POST', body: payload }),
+  updateEntry: (entryId: string, payload: TrackerEntryUpdate) =>
+    request<TrackerEntryRead>(`/entries/${entryId}`, { method: 'PATCH', body: payload }),
+  deleteEntry: (entryId: string) => request<void>(`/entries/${entryId}`, { method: 'DELETE' }),
+  getTrackerAggregations: (
+    trackerId: string,
+    params: {
+      period: AggregationPeriod;
+      from: string;
+      to: string;
+      fields?: string;
+      aggregation?: string;
+      groupByFieldKey?: string;
+    },
+  ) => {
+    const qs = new URLSearchParams({
+      period: params.period,
+      from: params.from,
+      to: params.to,
+    });
+    if (params.fields) qs.set('fields', params.fields);
+    if (params.aggregation) qs.set('aggregation', params.aggregation);
+    if (params.groupByFieldKey) qs.set('group_by_field_key', params.groupByFieldKey);
+    return request<TrackerAggregationsResponse>(`/trackers/${trackerId}/aggregations?${qs}`);
+  },
+
+  // Templates
+  listTemplates: (scope?: 'system_starter' | 'user_custom') =>
+    request<TemplateRead[]>(scope ? `/templates?scope=${scope}` : '/templates'),
+  saveAsTemplate: (payload: {
+    tracker_id: string;
+    name: string;
+    description?: string | null;
+    icon?: string;
+    suggested_workspace_name?: string | null;
+  }) => request<TemplateRead>('/templates', { method: 'POST', body: payload }),
+  instantiateTemplate: (
+    templateId: string,
+    payload: {
+      workspace_id?: string | null;
+      create_suggested_workspace?: boolean;
+      category_id?: string | null;
+      name_override?: string | null;
+      visibility?: Visibility;
+    },
+  ) =>
+    request<TrackerRead>(`/templates/${templateId}/instantiate`, {
+      method: 'POST',
+      body: payload,
+    }),
+  archiveTemplate: (templateId: string) =>
+    request<TemplateRead>(`/templates/${templateId}/archive`, { method: 'POST' }),
+
+  // Calendar Presets, Marks, Month/Day & Rebuild (ARD-10)
+  listStatusPresets: (includeArchived = false) =>
+    request<StatusPresetRead[]>(`/calendar/status-presets?include_archived=${includeArchived}`),
+  createStatusPreset: (payload: {
+    status_key: string;
+    label: string;
+    status_kind: PresetStatusKind;
+    color_token: string;
+    sort_order?: number;
+  }) => request<StatusPresetRead>('/calendar/status-presets', { method: 'POST', body: payload }),
+  updateStatusPreset: (
+    id: string,
+    payload: {
+      version: number;
+      label?: string;
+      status_kind?: PresetStatusKind;
+      color_token?: string;
+      sort_order?: number;
+    },
+  ) =>
+    request<StatusPresetRead>(`/calendar/status-presets/${id}`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+  archiveStatusPreset: (id: string) =>
+    request<StatusPresetRead>(`/calendar/status-presets/${id}/archive`, { method: 'POST' }),
+  upsertOverallMark: (dateStr: string, payload: DayMarkUpsert) =>
+    request<DayMarkRead>(`/calendar/marks/${dateStr}`, { method: 'PUT', body: payload }),
+  deleteOverallMark: (dateStr: string) =>
+    request<void>(`/calendar/marks/${dateStr}`, { method: 'DELETE' }),
+  upsertTrackerMark: (trackerId: string, dateStr: string, payload: DayMarkUpsert) =>
+    request<DayMarkRead>(`/trackers/${trackerId}/calendar/marks/${dateStr}`, {
+      method: 'PUT',
+      body: payload,
+    }),
+  deleteTrackerMark: (trackerId: string, dateStr: string) =>
+    request<void>(`/trackers/${trackerId}/calendar/marks/${dateStr}`, { method: 'DELETE' }),
+  getOverallMonth: (year: number, month: number) =>
+    request<CalendarMonthRead>(`/calendar/month?year=${year}&month=${month}`),
+  getTrackerMonth: (trackerId: string, year: number, month: number) =>
+    request<CalendarMonthRead>(`/trackers/${trackerId}/calendar/month?year=${year}&month=${month}`),
+  getDaySummaries: (dateStr: string) =>
+    request<DayInspectorSummariesRead>(`/calendar/day/${dateStr}/summaries`),
+  updateDayFlags: (
+    dateStr: string,
+    payload: {
+      is_rest_day: boolean;
+      is_sick_or_travel_day: boolean;
+      zero_spend_confirmed: boolean;
+    },
+  ) => request<DayFlagsRead>(`/calendar/day/${dateStr}/flags`, { method: 'PUT', body: payload }),
+  rebuildSummaries: (payload: { from_date: string; to_date: string; tracker_id?: string | null }) =>
+    request<{ from_date: string; to_date: string; tracker_count: number; rebuilt_rows: number }>(
+      '/calendar/rebuild',
+      { method: 'POST', body: payload },
+    ),
+
+  // Dashboard Widgets
+  listDashboardWidgets: () => request<DashboardWidgetRead[]>('/dashboard/widgets'),
+};
