@@ -5,6 +5,7 @@ import time
 import uuid
 from collections import defaultdict, deque
 from datetime import timedelta
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from fastapi import status
@@ -186,6 +187,7 @@ def run_setup(
         targets_json=targets.model_dump(mode="json"),
         active_formula_version="v1.0.0",
         scoring_missing_policy="normalize_active",
+        scoring_min_coverage_pct=Decimal("50.00"),
         hide_private_mode=False,
         vault_enabled=False,
         vault_autolock_seconds=300,

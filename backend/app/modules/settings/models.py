@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -9,8 +10,10 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     LargeBinary,
+    Numeric,
     String,
     Uuid,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -27,6 +30,10 @@ class UserSettings(Base):
         CheckConstraint(
             "scoring_missing_policy IN ('normalize_active','neutral_baseline','zero_unlogged')",
             name="missing_policy",
+        ),
+        CheckConstraint(
+            "scoring_min_coverage_pct >= 0 AND scoring_min_coverage_pct <= 100",
+            name="min_coverage_pct",
         ),
         CheckConstraint(
             "vault_autolock_seconds BETWEEN 30 AND 3600",
@@ -46,6 +53,12 @@ class UserSettings(Base):
     )
     scoring_missing_policy: Mapped[str] = mapped_column(
         String(30), nullable=False, default="normalize_active"
+    )
+    scoring_min_coverage_pct: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2),
+        nullable=False,
+        default=Decimal("50.00"),
+        server_default=text("50.00"),
     )
     hide_private_mode: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     vault_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

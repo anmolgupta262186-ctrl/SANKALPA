@@ -9,7 +9,12 @@ from app.modules.calendar.models import (
     TrackerDailySummary,
 )
 from app.modules.dashboard.models import DashboardWidget
-from app.modules.scoring.models import ScoringFormulaVersion
+from app.modules.reflections.models import Reflection
+from app.modules.scoring.models import (
+    DailyScore,
+    ScoringFormulaVersion,
+    TrackerScoreSnapshot,
+)
 from app.modules.settings.models import UserSettings
 from app.modules.templates.models import TrackerTemplate
 from app.modules.trackers.models import Tracker, TrackerEntry, TrackerField
@@ -21,14 +26,17 @@ __all__ = [
     "CalendarDayMark",
     "CalendarStatusPreset",
     "DailyRecord",
+    "DailyScore",
     "DashboardWidget",
     "PasswordResetToken",
+    "Reflection",
     "ScoringFormulaVersion",
     "Tracker",
     "TrackerCategory",
     "TrackerDailySummary",
     "TrackerEntry",
     "TrackerField",
+    "TrackerScoreSnapshot",
     "TrackerTemplate",
     "User",
     "UserSettings",
