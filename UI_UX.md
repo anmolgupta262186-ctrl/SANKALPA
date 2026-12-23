@@ -2,7 +2,7 @@
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
 > **Design Language:** Obsidian Minimal Platform UI/UX v2.0 — **Dark-Only v1.0 (`OD-09`)**, Notion-Like Calm Precision (`ARD-01`–`ARD-15` approved, 2026-12-21)  
-> **Last Updated:** 2026-12-23  
+> **Last Updated:** 2026-12-23 *(M4 live: `/scoring` Studio, live `ScoreRing` & coverage on `/`, Core `DailyReflectionCard` & `ReflectionHistoryPanel` on `/daily/:date`, editable `scoring_min_coverage_pct` on `/settings`)*  
 > **Related Docs:** [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md)
 
 ---
