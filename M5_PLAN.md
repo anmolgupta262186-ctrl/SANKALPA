@@ -2,7 +2,7 @@
 
 > **Milestone:** M5 (`milestone/m5-analytics-gamification` branched from `master` @ `b127159700b96089a92a106b258a53f8c90cad3a`)  
 > **Schema Target:** `0004_gamification_events` (`down_revision = "0003_scoring_v2_and_reflections"`, **`20` active tables**)  
-> **Status:** Implemented & Verified (awaiting review/merge approval; not merged, not tagged, not pushed)
+> **Status:** Completed & Integrated on `master` @ `82a59e9b7d7fdf235238874c1d0a39337d9c73c6` (`milestone/m5-analytics-gamification` preserved @ `e114084`; no tag created, not pushed)
 
 ---
 
