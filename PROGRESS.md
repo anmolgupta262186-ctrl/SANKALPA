@@ -1,11 +1,12 @@
 # PROGRESS.md — SANKALPA Project Status & Decision Log
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Active State:** **M5 — Analytics, Trends, Correlations & Gamification — Completed & Integrated on `master` @ `82a59e9` (`119` pytest, `43` Vitest, ruff/ruff-format `134` files, mypy strict `128` source files, eslint `0`/`0`, prettier/tsc/vite build `478ms`, Alembic round-trip `20` tables, real Chrome `159.0.8154.58` CDP `21/21` desktop & mobile — NO M3/M4/M5 tags yet; not pushed; M6 not started)**  
+> **Active State:** **M5 completed & integrated on `master` @ `82a59e9` (docs @ `9609a3d`). M6 plan finalized on `milestone/m6-desktop-sovereignty-pwa` ([M6_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M6_PLAN.md)) — awaiting explicit user approval to begin implementation (NO M3/M4/M5 tags yet; not pushed)**  
 > **M0 Checkpoint:** `af0b0e825ce7cf4af3ffb70a5acf8bc62cc6ec4b` (tag `m0-complete` on `master`)  
-> **Integrated Baseline (`master`):** `82a59e9b7d7fdf235238874c1d0a39337d9c73c6` (`merge: integrate verified M5 analytics, correlations, and gamification`; `m2-complete` preserved unchanged @ `d84a02d`; `milestone/m5-analytics-gamification` preserved @ `e114084`; `milestone/m4-scoring-reflection` preserved @ `85574d8`; `milestone/m3-dashboard-calendar` preserved @ `25861e5`; `milestone/m1-foundation` preserved @ `26f243e`; `reconcile/m1-m2-integration` preserved @ `bf05a58`)  
+> **Integrated Baseline (`master`):** `9609a3df4d21dcac2a7e2b8596423759a76ada47` (`docs(m5): record M5 integration on master and post-merge verification`; M5 merge @ `82a59e9`; `m2-complete` preserved unchanged @ `d84a02d`; `milestone/m5-analytics-gamification` preserved @ `e114084`; `milestone/m4-scoring-reflection` preserved @ `85574d8`; `milestone/m3-dashboard-calendar` preserved @ `25861e5`; `milestone/m1-foundation` preserved @ `26f243e`; `reconcile/m1-m2-integration` preserved @ `bf05a58`)  
 > **M4 Branch:** `milestone/m4-scoring-reflection` (preserved @ `85574d8`, merged via `--no-ff` into `master` @ `619528f`)  
 > **M5 Branch:** `milestone/m5-analytics-gamification` (preserved @ `e114084`, merged via `--no-ff` into `master` @ `82a59e9`)  
+> **M6 Branch:** `milestone/m6-desktop-sovereignty-pwa` (branched from `master` @ `9609a3d`; planning only — zero implementation yet)  
 > **Last Updated:** 2026-12-23
 
 ---
@@ -20,9 +21,9 @@
 | **M3** | Full calendar suite & dashboard widgets | **Completed & Integrated on `master` (`51118b8`)** | Original `milestone/m3-dashboard-calendar` preserved at `25861e5`. Integrated via `--no-ff` merge at `51118b8c9310a0530d57818de61e7472fdb89797` (no M3 tag created). Post-merge checks passed: `98` pytest, `32` Vitest, ruff/mypy/eslint/prettier/tsc/build, Alembic round-trip, real Chrome CDP desktop & mobile (`0` errors, `390/390`). |
 | **M4** | Scoring `v2.0.0` & reflections (`0003`) | **Completed & Integrated on `master` (`619528f`)** | Original `milestone/m4-scoring-reflection` preserved at `85574d8` (6 feature/test/doc commits + pre-merge hardening commit). Integrated via `--no-ff` merge at `619528f7ae53946fcc1b43953bddf0c959e436c0` (no M4 tag created). Migration `0003_scoring_v2_and_reflections` (`19` active tables, `v1.0.0` preserved + `v2.0.0` seeded). Post-merge verified: `110` pytest, `38` Vitest, ruff/ruff-format/mypy strict (`85` files), eslint (`0` errors/`0` warnings)/prettier/tsc/vite build, Alembic `upgrade -> downgrade -> upgrade`, real Chrome `159.0.8154.58` CDP `19/19` desktop & mobile (`0` errors, `390/390`, real DB untouched). |
 | **M5** | Analytics & intelligence (`0004`) | **Completed & Integrated on `master` (`82a59e9`)** | Original `milestone/m5-analytics-gamification` preserved at `e114084` (incl. route/tab/chart lazy code splitting). Integrated via `--no-ff` merge at `82a59e9b7d7fdf235238874c1d0a39337d9c73c6` (no M5 tag created, not pushed). Migration `0004_gamification_events` (`20` active tables). Post-merge verified: `119` pytest, `43` Vitest (`16` files), ruff/ruff-format (`134` files)/mypy strict (`128` source files), eslint (`0`/`0`)/prettier/tsc/vite build (`478ms`), Alembic `upgrade -> downgrade -> upgrade` (`20` tables, `quick_check: ok`), real Chrome `159.0.8154.58` CDP `21/21` desktop & mobile (`0` errors, `390/390`, real DB untouched). |
-| **M6** | Android companion & telemetry (`0005`) | Not Started | Kotlin `minSdk 29`, sideloaded APK (`OD-04`), Tailscale HTTPS (`OD-03`), `connector_key` |
-| **M7** | Notifications, PWA offline & sync | Not Started | WorkManager, IndexedDB outbox (`client_entry_id`), quiet-hours reminders |
-| **M8** | Security, backups, E2E & release `v1.0.0` | Not Started | `sqlite3.backup()`, portable export, Playwright E2E, PG 16+ dry-run |
+| **M6** | Desktop, backups, export, account & read-only PWA | **Planned (`M6_PLAN.md`)** | Zero DB migrations (`0004` stays head); single-origin FastAPI + `systemd --user` + Chrome app icon (`127.0.0.1`), CLI-only restore, JSON/CSV export, account self-service, self-hosted fonts & read-only PWA |
+| **M7** | Security audit, E2E, PG dry-run & desktop `v1.0.0` | Not Started | OWASP headers/CSP, auth rate limits, IDOR sweep, Playwright E2E, RAM/p95 profiling, PG 16+ dry-run, `v1.0.0` release |
+| **M8** | Android companion, telemetry & sync (`0005`, `v1.1.0`) | Not Started | Kotlin `minSdk 29`, sideloaded APK (`OD-04`), Tailscale HTTPS (`OD-03`), `connector_key`, deferred offline mutation outbox & WorkManager sync |
 | **Gate** | Private Vault (`000x_private_vault`) | **Gated (`ARD-07` / `R-06`)** | Blocked until separate `gocryptfs`/encrypted-storage evaluation is approved |
 
 ---
@@ -43,6 +44,7 @@
 | [M1_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M1_PLAN.md) | Preserved | Executed M1 foundation checkpoint reference (unmodified) |
 | [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | Executed | Executed 8-stage M2 plan (`0002a`/`0002b`, `ARD-01`–`ARD-15`, `Q1`–`Q12`; tagged `m2-complete` at `d84a02d`, integrated on `master` @ `66ec757`) |
 | [M5_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M5_PLAN.md) | Executed | Executed M5 Analytics, Trends, Correlations & Gamification plan (`0004_gamification_events`, `milestone/m5-analytics-gamification` preserved @ `e114084`, integrated on `master` @ `82a59e9`) |
+| [M6_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M6_PLAN.md) | **Planned** | Finalized M6 plan (zero migrations): Ubuntu desktop (`systemd --user` + Chrome `--app=`), online backups + CLI restore, Decimal/formula-safe export, account self-service, self-hosted fonts & read-only PWA |
 | [docs/ACCOUNT_RECOVERY.md](file:///home/anmol-gupta/Projects/SANKALPA/docs/ACCOUNT_RECOVERY.md) | **Ported & Updated** | Local-only CLI recovery (`backend/app/cli/recover_account.py`), WAL-aware backup, Argon2id update, atomic session & reset-token revocation, M1-only compatibility, and optional M2 Resend email recovery (`ARD-13`, `EMAIL_RECOVERY_ENABLED=false` default) |
 
 ---
@@ -139,12 +141,12 @@
   - Migration `0004_gamification_events` (`20` active tables, `uq_gamification_user_code`, `milestone_bonus`, `user_settings.gamification_enabled`, `dashboard_widgets` `'analytics_trend'`, `idx_tss_user_daily_score`).
   - Read-only exact-`Decimal` Analytics & Pearson `r` (`n >= 14`) engine, decoupled append-only Gamification engine (`XP`, levels, non-punishing streaks w/ 1/7d grace token, 22 catalog rewards), `/analytics` (6 tabs), live Dashboard `streak_xp` & `analytics_trend` widgets, Settings `gamification_enabled` toggle, route/tab/chart lazy code splitting (`e114084`), and 3 M4 UI polish fixes.
   - Post-merge verification on `master` @ `82a59e9`: `119` pytest, `43` Vitest (`16` files), ruff/ruff-format (`134` files)/mypy strict (`128` source files: `app` + `tests`), eslint (`0` errors/`0` warnings)/prettier/tsc/vite build (`478ms`), isolated Alembic single-head `upgrade → downgrade → upgrade` (`20` tables, `quick_check: ok`), and real Chrome `159.0.8154.58` CDP `21/21` desktop (`1440×900`) & mobile (`390×844`) (`0` console/page/HTTP errors, `390/390` overflow-free, real `backend/data/sankalpa.db` untouched).
-- [ ] **Remaining Gate:** Explicit user approval before creating M3/M4/M5 tags, pushing, or starting M6.
+- [ ] **Remaining Gate:** Explicit user approval before implementing M6, creating M3/M4/M5 tags, or pushing.
 
 ---
 
 ## 6. Next Steps
 
-1. **M6 Planning (Next, awaiting explicit approval):** Android companion & `UsageStatsManager` telemetry (`0005_telemetry_and_sync`).
+1. **M6 Implementation (Next, awaiting explicit approval):** Execute Stages 1–6 of [M6_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M6_PLAN.md) on `milestone/m6-desktop-sovereignty-pwa` (zero DB migrations).
 2. **Independent Vault Gate (`ARD-07` / `R-06` / `Q9`):** Evaluate `gocryptfs` independently before designing `000x_private_vault`.
 3. **Optional Tagging / Push:** Awaiting explicit user approval to create M3/M4/M5 tags or push `master` to GitHub.

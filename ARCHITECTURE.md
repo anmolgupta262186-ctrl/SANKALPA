@@ -304,7 +304,7 @@ sequenceDiagram
 
 | Group | Base Path(s) | Key Operations |
 | :--- | :--- | :--- |
-| Health, Setup, Auth & Settings *(M1 Live; Reset `ARD-13` & Settings UI redesign M2)* | `/health`, `/setup/*`, `/auth/*` (`recovery-status`, `forgot-password`, `reset-password`), `/settings` | Liveness, first-run wizard, Argon2id + persistent rotating refresh, optional Resend email password recovery (disabled by default; `httpx`; `30m` TTL; CLI fallback), editable `scoring_min_coverage_pct` & privacy (**backward-compatible `targets_json` & `version` contract preserved**) |
+| Health, Setup, Auth & Settings *(M1 Live; Reset `ARD-13` M2; Self-Service M6)* | `/health`, `/setup/*`, `/auth/*` (`recovery-status`, `forgot-password`, `reset-password`, `change-password`, `sessions`, `sessions/revoke-others`), `/account`, `/settings` | Liveness, first-run wizard, Argon2id + persistent rotating refresh, optional Resend email recovery, password change, active session view/revoke, confirmed hard account delete (`CASCADE` + `VACUUM`), editable settings (**backward-compatible `targets_json` & `version` contract preserved**) |
 | Workspaces & Categories *(M2)* | `/workspaces`, `/workspaces/{id}/categories`, `/categories/{id}` | User module CRUD, reorder, archive/restore (default), safe delete (`ARD-14`: `DELETE /categories/{id}` `SET NULL`, `DELETE /workspaces/{id}` `409` if non-empty, **no force delete [`Q5`]**), reserved-slug guard, max 1-level subcategories |
 | Trackers, Fields & Rating Preview *(M2)* | `/trackers`, `/trackers/{id}/fields`, `/trackers/rating-preview` | Custom Tracker Builder CRUD (nullable `workspace_id` [`Q4`] & confirmed `DELETE /trackers/{id}` [`ARD-14`]; `visibility`: `'standard'` default \| `'private'` explicit), archive/restore, immutable `field_key`, status/rating (`range_tiers`)/scoring config, live rating preview |
 | Entries & Aggregations *(M2)* | `/trackers/{id}/entries`, `/entries/{id}`, `/trackers/{id}/aggregations` *(Approved `ARD-15`)* | Dynamic runtime-validated entry CRUD, `client_entry_id` idempotency, transactional rollup + rating evaluation, deterministic read-only period (`daily`/`weekly`/`monthly`/`custom`) & `group_by_field_key` aggregation |
@@ -314,7 +314,8 @@ sequenceDiagram
 | Scoring `v2.0.0` *(M4 Live)* | `/scoring/daily/{date}`, `/scoring/daily/{date}/history`, `/scoring/range`, `/scoring/formulas`, `/scoring/formulas/{version}/activate`, `/scoring/recalculate`, `/scoring/validate-rule` | Immutable snapshots (`v1.0.0` preserved + `v2.0.0` + custom versions), 8 declarative rules, scoped explicit recalculation, private masking |
 | Reflections *(M4 Live)* | `/reflections`, `/reflections/search`, `/reflections/{period_type}/{period_key}` | Core daily/weekly/monthly lookup/upsert/delete, missed-target standard tracker validation, search, log redaction (zero Vault leakage) |
 | Analytics & Gamification *(M5 Live)* | `/analytics/overview`, `/analytics/trends`, `/analytics/breakdown`, `/analytics/compare`, `/analytics/correlations`, `/analytics/gamification`, `/gamification/profile`, `/gamification/history`, `/gamification/achievements`, `/gamification/sync` | Read-only exact-`Decimal` trends (`daily`/`weekly`/`monthly`/`yearly`), workspace/category/tracker breakdown, period comparison, Pearson `r` (`n >= 14`, zero-variance safe, non-causation disclaimer), decoupled append-only XP ledger, levels, non-punishing streaks w/ 1/7d grace token, 22 catalog rewards, idempotent sync |
-| Telemetry & Sync *(M6–M7)* | `/sync/devices`, `/sync/app-usage`, `/sync/tracker-entries`, `/backups`, `/export` | Device pairing/revocation, idempotent batches, verified backups, full portable export |
+| Backups & Export *(M6 Planned)* | `/backups`, `/backups/{filename}/verify`, `/export` | Online SQLite backups (`sqlite3.Connection.backup()`, SHA-256 manifest, retention, CLI-only restore), Decimal-exact JSON & formula-safe CSV ZIP export (`ARD-11` private exclusion by default) |
+| Telemetry & Sync *(M8 Planned)* | `/sync/devices`, `/sync/app-usage`, `/sync/tracker-entries` | Device pairing/revocation, idempotent batches, `connector_key` telemetry bridge |
 | Private Vault *(Gated `ARD-07`)* | `/vault/unlock`, `/vault/lock`, `/vault/entries`, `/vault/wipe` | Separate passcode, `X-Vault-Token`, `423 Locked` default, independent wipe |
 
 ---
@@ -377,24 +378,26 @@ Full table-by-table design lives in [DATABASE.md](file:///home/anmol-gupta/Proje
 
 | Client | Static Shell Caching | Dynamic Read Cache | Offline Write Outbox | Sync Trigger |
 | :--- | :--- | :--- | :--- | :--- |
-| **Web / PWA (Ubuntu & Mobile Browser)** | `vite-plugin-pwa` (Workbox `generateSW` precaches JS/CSS/fonts/icons) | IndexedDB snapshot of last 30 days (excluding Private Vault plaintext!) | IndexedDB mutation queue (`outbox` store with UUID, endpoint, method, payload, retry count) | Browser `online` event, periodic retry, manual "Sync Now" badge |
-| **Android Companion (M6–M7)** | Native Kotlin APK | Room SQLite local tables | Room `sync_outbox` table | `WorkManager` periodic (15–60 min) + expedited manual sync |
+| **Web / PWA (Ubuntu & Mobile Browser — M6 Read-Only)** | `vite-plugin-pwa` (Workbox `generateSW` precaches JS/CSS/self-hosted fonts/icons) | Read-only Cache API allowlist of safe non-private `GET` endpoints (excludes `/auth/*`, `/backups*`, `/export*`, `/trackers/:id*`, private queries, & Vault; purged on logout/expiry/delete) | **Deferred beyond M6** (strictly read-only offline in M6; zero offline entry creation/editing) | N/A in M6 (mutations require live local server) |
+| **Android Companion (M8 Planned, `v1.1.0`)** | Native Kotlin APK | Room SQLite local tables | Room `sync_outbox` table | `WorkManager` periodic (15–60 min) + expedited manual sync |
 
-> **Security Rule for Offline Caches:** Decrypted Private Vault payloads are **never** written to browser `localStorage`, `sessionStorage`, service worker Cache API, or unencrypted IndexedDB.
+> **Security Rule for Offline Caches:** Decrypted Private Vault payloads, ordinary private tracker payloads, auth/session responses, backups, and exports are **never** written to browser `localStorage`, `sessionStorage`, service worker Cache API, or unencrypted IndexedDB.
 
 ---
 
 ## 10. Data Ownership, Backup, Export & Future Deployment
 
-### 10.1 Backups
-- Automated daily local backup (via script + optional systemd user timer or in-app trigger) using Python `sqlite3.Connection.backup()` into a timestamped directory (default retention: 14 daily + 6 monthly backups).
-- Every backup runs `PRAGMA quick_check;` and verifies checksum before marking healthy.
+### 10.1 Backups & CLI-First Restore (M6 Planned)
+- Automated daily local backup (via `app.cli.backup` + optional `systemd --user` timer `sankalpa-backup.timer`) or manual in-app trigger (`POST /api/v1/backups`) using Python `sqlite3.Connection.backup()` into `backend/data/backups/` (`0o700` dir / `0o600` files; default retention: 14 daily + 6 monthly).
+- Every backup runs `PRAGMA quick_check;` and `PRAGMA foreign_key_check;`, computes a SHA-256 digest, and updates `manifest.json` atomically.
+- **Restore is intentionally CLI-only (`python -m app.cli.restore --backup <file> --confirm`)** while the backend service is stopped — never via an HTTP database-replacement endpoint — and creates an automatic `pre_restore_*.db` safety backup first.
 - Optional user-managed encrypted backup copy (e.g., `age` / GPG / Syncthing folder).
 
-### 10.2 Export & Hard Deletion
-- **Standard Export:** `GET /api/v1/export?format=json|csv` outputs all user-owned non-vault tables.
-- **Vault Export:** Separate endpoint requiring active `X-Vault-Token`; exports encrypted or explicitly decrypted JSON on user confirmation only.
-- **Account Deletion:** Deletes `users` row (`ON DELETE CASCADE` removes all child rows) followed by `VACUUM;` on SQLite to reclaim disk pages.
+### 10.2 Export & Hard Deletion (M6 Planned)
+- **Standard Export:** `GET /api/v1/export?format=json|csv` exports user-owned non-vault tables with exact `Decimal` strings and CSV formula-injection protection; ordinary `visibility = 'private'` trackers are excluded by default (`ARD-11`) unless `include_private=true&confirm_private=true` is explicitly supplied. Auth credentials/tokens are always excluded.
+- **Vault Export:** Separate gated endpoint (`ARD-07`) requiring active `X-Vault-Token`; exports encrypted or explicitly decrypted JSON on user confirmation only.
+- **Account Deletion (`DELETE /api/v1/account`):** Requires Argon2id password re-verification, matching email, and exact confirmation phrase. Deletes `users` row (`ON DELETE CASCADE` removes owned child rows), then runs `PRAGMA wal_checkpoint(TRUNCATE);` + `VACUUM;` on SQLite.
+  - *Realistic SQLite erasure limitation:* `DELETE` + `VACUUM` removes rows from active DB pages and compacts the file, but does **not** guarantee forensic/cryptographic erasure on SSD/NVMe wear-leveling blocks or unencrypted `ext4` journals (`R-06`). Existing files in `backend/data/backups/` and previously downloaded exports are not automatically erased.
 
 ### 10.3 Future Public Multi-User Deployment Strategy
 When evolving from personal tool to public SaaS (no rewrite required):
@@ -403,3 +406,8 @@ When evolving from personal tool to public SaaS (no rewrite required):
 3. Move static frontend build to CDN or reverse-proxy static root.
 4. Enable strict registration, rate limiting, email verification, and client-side E2EE for Private Vault.
 5. Only split components or introduce Redis if measured concurrency/latency bottlenecks actually emerge.
+
+### 10.4 Ubuntu Desktop Local App Packaging (M6 Planned)
+- **Single-Origin Serving:** FastAPI optionally serves the built `frontend/dist/` SPA alongside `/api/v1/*` (`SERVE_FRONTEND_DIST=true`, strict path-traversal guard, JSON `404` boundary on `/api/*`), bound strictly to `127.0.0.1:8000` (zero Electron/Tauri overhead).
+- **Managed Lifecycle:** `systemd --user` service (`sankalpa.service`) manages startup (`ExecStartPre` Alembic upgrade), restarts, and `journald` logging; optional `sankalpa-backup.timer` runs daily backups.
+- **GNOME Launcher:** `sankalpa.desktop` invokes `scripts/sankalpa-desktop.sh`, ensures the backend passes `/api/v1/health`, and launches Chrome `--app=http://127.0.0.1:8000` with dedicated `StartupWMClass=sankalpa-app` (fallback chain: `chromium` → `xdg-open`), plus right-click `Stop SANKALPA Backend` action. Uninstall removes units/icon/`.desktop` while preserving `backend/data/` and `.env`.
