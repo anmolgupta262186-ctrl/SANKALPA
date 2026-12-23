@@ -5,7 +5,12 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.errors import AppError
-from app.core.logging import SensitiveDataFilter, redact_sensitive_text, safe_log_extra
+from app.core.logging import (
+    SensitiveDataFilter,
+    redact_sensitive_text,
+    safe_log_extra,
+    safe_tracker_log_context,
+)
 
 
 class _SamplePayload(BaseModel):
@@ -316,3 +321,159 @@ def test_validation_and_app_errors_do_not_echo_sensitive_inputs(
     assert "do not expose" not in app_err_resp.text
     assert "hidden condition" not in app_err_resp.text
     assert "simple_binary" not in app_err_resp.text
+
+
+def test_logging_preserves_color_token_fields_and_redacts_real_tokens() -> None:
+    sample = (
+        'color_token="indigo" '
+        '"color_token": "emerald", '
+        "status_color_token=#10b981 "
+        '"status_color_token": "#10b981", '
+        'color_token_snapshot="#f59e0b" '
+        "token=real_secret_token_abc "
+        '"token": "quoted_secret_token_xyz" '
+        "reset_token=rst_123456 "
+        "access_token=acc_987654"
+    )
+    redacted = redact_sensitive_text(sample)
+    assert 'color_token="indigo"' in redacted
+    assert '"color_token": "emerald"' in redacted
+    assert "status_color_token=#10b981" in redacted
+    assert '"status_color_token": "#10b981"' in redacted
+    assert 'color_token_snapshot="#f59e0b"' in redacted
+    assert "real_secret_token_abc" not in redacted
+    assert "quoted_secret_token_xyz" not in redacted
+    assert "rst_123456" not in redacted
+    assert "acc_987654" not in redacted
+
+
+def test_logging_redacts_multiline_and_unclosed_quoted_sensitive_values() -> None:
+    multiline_double = 'notes="line 1\nline 2\nsecret_line_3" status_color_token=#10b981'
+    r1 = redact_sensitive_text(multiline_double)
+    assert "line 1" not in r1
+    assert "secret_line_3" not in r1
+    assert 'notes="[REDACTED]"' in r1
+    assert "status_color_token=#10b981" in r1
+
+    multiline_single = "notes='a\r\nb\\'c\nd_secret' color_token=indigo"
+    r2 = redact_sensitive_text(multiline_single)
+    assert "d_secret" not in r2
+    assert "notes='[REDACTED]'" in r2
+    assert "color_token=indigo" in r2
+
+    json_multiline = '{"condition_label": "line1\nline2_secret", "color_token": "indigo"}'
+    r3 = redact_sensitive_text(json_multiline)
+    assert "line1" not in r3
+    assert "line2_secret" not in r3
+    assert '"color_token": "indigo"' in r3
+
+    unclosed = 'notes="secret1\nsecret2_truncated'
+    r4 = redact_sensitive_text(unclosed)
+    assert "secret1" not in r4
+    assert "secret2_truncated" not in r4
+    assert "[REDACTED]" in r4
+
+
+def test_validation_error_short_inputs_do_not_corrupt_messages(
+    app: FastAPI, client: TestClient
+) -> None:
+    class _ShortInputPayload(BaseModel):
+        count: int
+        password: str = Field(..., min_length=10)
+        notes: str = Field(..., min_length=5)
+
+    @app.post("/api/v1/_test/short-validate")
+    def _short_validate(payload: _ShortInputPayload) -> dict[str, int]:
+        return {"count": payload.count}
+
+    resp = client.post(
+        "/api/v1/_test/short-validate",
+        json={"count": "in", "password": "a", "notes": "in"},
+    )
+    assert resp.status_code == 422
+    issues = {i["field"]: i["message"] for i in resp.json()["error"]["details"]["issues"]}
+    assert (
+        issues["count"] == "Input should be a valid integer, unable to parse string as an integer"
+    )
+    assert issues["password"] == "String should have at least 10 characters"
+    assert issues["notes"] == "String should have at least 5 characters"
+    assert "[REDACTED]" not in issues["count"]
+    assert "[REDACTED]" not in issues["password"]
+    assert "[REDACTED]" not in issues["notes"]
+
+
+def test_sensitive_literal_error_does_not_leak_input(app: FastAPI, client: TestClient) -> None:
+    from typing import Literal
+
+    class _SensitiveEnumPayload(BaseModel):
+        notes: Literal["safe_a", "safe_b"]
+
+    @app.post("/api/v1/_test/sensitive-enum")
+    def _sensitive_enum(payload: _SensitiveEnumPayload) -> dict[str, str]:
+        return {"ok": payload.notes}
+
+    resp = client.post("/api/v1/_test/sensitive-enum", json={"notes": "ultra_secret_literal_val"})
+    assert resp.status_code == 422
+    assert "ultra_secret_literal_val" not in resp.text
+    assert resp.json()["error"]["details"]["issues"][0]["message"] == "Invalid value"
+
+
+def test_safe_tracker_log_context_and_filter_extra_scrubbing() -> None:
+    class _FakeTracker:
+        def __init__(self, visibility: str | None, name: str) -> None:
+            self.id = "trk-123"
+            self.visibility = visibility
+            self.tracking_mode = "yes_no"
+            self.entry_mode = "multi_entry"
+            self.name = name
+
+    priv = safe_tracker_log_context(
+        _FakeTracker("private", "Secret Habit"),
+        name="Secret Habit",
+        description="Should hide",
+        nested={"label": "Nested Secret", "color_token": "indigo"},
+        color_token="indigo",
+    )
+    assert priv["visibility"] == "private"
+    assert priv["name"] == "[REDACTED]"
+    assert priv["description"] == "[REDACTED]"
+    assert priv["nested"]["label"] == "[REDACTED]"
+    assert priv["nested"]["color_token"] == "indigo"
+    assert priv["color_token"] == "indigo"
+
+    unknown = safe_tracker_log_context(
+        _FakeTracker(None, "Unknown Visibility"),
+        name="Unknown Visibility",
+    )
+    assert unknown["visibility"] == "private"
+    assert unknown["name"] == "[REDACTED]"
+
+    std = safe_tracker_log_context(
+        _FakeTracker("standard", "Study"),
+        name="Study",
+        color_token="emerald",
+    )
+    assert std["visibility"] == "standard"
+    assert std["name"] == "Study"
+    assert std["color_token"] == "emerald"
+
+    # SensitiveDataFilter scrubs extra attributes on LogRecord
+    log_filter = SensitiveDataFilter()
+    record = logging.LogRecord(
+        name="sankalpa.test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg="Tracker updated",
+        args=(),
+        exc_info=None,
+    )
+    record.visibility = "private"
+    record.name_override = "ok"
+    record.tracker_name = "Hidden Tracker"
+    record.notes = "My private diary"
+    record.color_token = "indigo"
+    assert log_filter.filter(record) is True
+    assert record.__dict__["tracker_name"] == "[REDACTED]"
+    assert record.__dict__["notes"] == "[REDACTED]"
+    assert record.__dict__["color_token"] == "indigo"

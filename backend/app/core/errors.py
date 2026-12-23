@@ -39,18 +39,38 @@ _SENSITIVE_VALIDATION_FIELDS: frozenset[str] = frozenset(
 )
 
 
-def _collect_string_leaves(value: Any, *, min_len: int) -> list[str]:
-    leaves: list[str] = []
-    if isinstance(value, str):
-        if len(value) >= min_len:
-            leaves.append(value)
-    elif isinstance(value, dict):
-        for item in value.values():
-            leaves.extend(_collect_string_leaves(item, min_len=min_len))
-    elif isinstance(value, (list, tuple, set)):
-        for item in value:
-            leaves.extend(_collect_string_leaves(item, min_len=min_len))
-    return leaves
+_SAFE_NON_ECHO_PYDANTIC_TYPES: frozenset[str] = frozenset(
+    {
+        "missing",
+        "string_type",
+        "string_too_short",
+        "string_too_long",
+        "int_type",
+        "int_parsing",
+        "float_type",
+        "float_parsing",
+        "decimal_type",
+        "decimal_parsing",
+        "bool_type",
+        "bool_parsing",
+        "dict_type",
+        "list_type",
+        "too_short",
+        "too_long",
+        "greater_than",
+        "greater_than_equal",
+        "less_than",
+        "less_than_equal",
+        "extra_forbidden",
+        "none_required",
+        "date_type",
+        "date_parsing",
+        "datetime_type",
+        "datetime_parsing",
+        "uuid_type",
+        "uuid_parsing",
+    }
+)
 
 
 class AppError(Exception):
@@ -119,6 +139,11 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
         request.state.request_id = request_id
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
+        if request.url.path in (
+            "/api/v1/auth/forgot-password",
+            "/api/v1/auth/reset-password",
+        ):
+            response.headers["Referrer-Policy"] = "no-referrer"
         return response
 
 
@@ -164,20 +189,13 @@ def register_exception_handlers(app: FastAPI) -> None:
             is_sensitive_field = any(
                 part.lower() in _SENSITIVE_VALIDATION_FIELDS for part in loc_parts
             )
-            if is_sensitive_field and err_type in ("value_error", "assertion_error"):
-                msg = "Invalid value"
+            if is_sensitive_field:
+                if err_type in _SAFE_NON_ECHO_PYDANTIC_TYPES:
+                    msg = redact_sensitive_text(str(err.get("msg", "Invalid value")))
+                else:
+                    msg = "Invalid value"
             else:
                 msg = redact_sensitive_text(str(err.get("msg", "Invalid value")))
-                raw_input = err.get("input")
-                if raw_input is not None:
-                    min_len = 1 if is_sensitive_field else 2
-                    for leaf in sorted(
-                        set(_collect_string_leaves(raw_input, min_len=min_len)),
-                        key=len,
-                        reverse=True,
-                    ):
-                        if leaf in msg:
-                            msg = msg.replace(leaf, "[REDACTED]")
             issues.append(
                 {
                     "field": loc or "request",
