@@ -12,9 +12,13 @@ import { extractErrorMessage } from '../../lib/errors';
 import { formatTimeShort, getLocalTodayIso, shiftIsoDate } from '../../lib/format';
 import {
   resolveColorHex,
+  type DailyScoreRead,
   type DayInspectorSummariesRead,
   type StatusPresetRead,
 } from '../../lib/platformTypes';
+import { DailyReflectionCard } from '../reflections/DailyReflectionCard';
+import { ReflectionHistoryPanel } from '../reflections/ReflectionHistoryPanel';
+import { ScoreBreakdownCard } from '../scoring/ScoreBreakdownCard';
 import { ManualMarkPopover } from './ManualMarkPopover';
 
 export function DailyInspectorPage() {
@@ -25,7 +29,10 @@ export function DailyInspectorPage() {
   const dateStr = date ?? todayIso;
 
   const [data, setData] = useState<DayInspectorSummariesRead | null>(null);
+  const [dailyScore, setDailyScore] = useState<DailyScoreRead | null>(null);
   const [presets, setPresets] = useState<StatusPresetRead[]>([]);
+  const [reflectionRefreshKey, setReflectionRefreshKey] = useState(0);
+  const [showReflectionHistory, setShowReflectionHistory] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [markOpen, setMarkOpen] = useState(false);
@@ -36,12 +43,14 @@ export function DailyInspectorPage() {
     setLoading(true);
     setError(null);
     try {
-      const [dayRes, presetRes] = await Promise.all([
+      const [dayRes, presetRes, scoreRes] = await Promise.all([
         apiClient.getDaySummaries(dateStr, true),
         apiClient.listStatusPresets(false),
+        apiClient.getDailyScore(dateStr),
       ]);
       setData(dayRes);
       setPresets(presetRes);
+      setDailyScore(scoreRes);
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
@@ -53,13 +62,15 @@ export function DailyInspectorPage() {
     let active = true;
     const run = async () => {
       try {
-        const [dayRes, presetRes] = await Promise.all([
+        const [dayRes, presetRes, scoreRes] = await Promise.all([
           apiClient.getDaySummaries(dateStr, true),
           apiClient.listStatusPresets(false),
+          apiClient.getDailyScore(dateStr),
         ]);
         if (!active) return;
         setData(dayRes);
         setPresets(presetRes);
+        setDailyScore(scoreRes);
         setError(null);
       } catch (err) {
         if (!active) return;
@@ -181,6 +192,7 @@ export function DailyInspectorPage() {
       ) : data ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="flex flex-col gap-4 lg:col-span-8">
+            {dailyScore && <ScoreBreakdownCard score={dailyScore} compact={true} />}
             <Card className="flex flex-col gap-3 p-4">
               <h3 className="text-text-primary text-sm font-semibold">Day Context Flags</h3>
               <div className="flex flex-wrap gap-2">
@@ -309,12 +321,22 @@ export function DailyInspectorPage() {
               )}
             </Card>
 
-            <Card className="flex flex-col gap-2 p-4">
-              <h3 className="text-text-primary text-sm font-semibold">Daily Reflection</h3>
-              <p className="text-text-muted text-xs leading-relaxed">
-                Structured mood/energy, wins, friction, and honesty check land in Milestone M4.
-              </p>
-            </Card>
+            <DailyReflectionCard
+              dateStr={dateStr}
+              onSaved={() => setReflectionRefreshKey((k) => k + 1)}
+            />
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowReflectionHistory((prev) => !prev)}
+            >
+              {showReflectionHistory ? 'Hide Reflection History' : 'View Reflection History'}
+            </Button>
+
+            {showReflectionHistory && (
+              <ReflectionHistoryPanel refreshKey={reflectionRefreshKey} activeDate={dateStr} />
+            )}
           </div>
         </div>
       ) : null}

@@ -3,6 +3,7 @@ import {
   BarChart3,
   Calendar,
   CalendarCheck,
+  Gauge,
   LayoutDashboard,
   Layers,
   Radio,
@@ -86,6 +87,20 @@ export const APP_ROUTES: RouteMeta[] = [
       'All 10 field types',
       'Yes/No & Manual Input modes',
       '10 Starter Templates',
+    ],
+  },
+  {
+    path: '/scoring',
+    label: 'Scoring',
+    group: 'Core System',
+    icon: Gauge,
+    milestone: 'M4 Live',
+    description:
+      'Configurable Scoring v2.0.0 breakdown, per-tracker rules, formula versions, and safe recalculation.',
+    plannedCapabilities: [
+      '8 declarative scoring rules',
+      'Immutable formula snapshots',
+      'Coverage & partial-data transparency',
     ],
   },
   {

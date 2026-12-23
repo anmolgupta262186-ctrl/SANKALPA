@@ -5,6 +5,14 @@ interface ScoreRingProps {
   loggedCount: number;
   totalCategories?: number;
   label?: string;
+  coveragePct?: number | null;
+  minCoveragePct?: number | null;
+  isValidDay?: boolean;
+  formulaVersion?: string | null;
+  partialCount?: number;
+  hasScoredTrackers?: boolean;
+  missingPolicy?: string | null;
+  compact?: boolean;
 }
 
 interface BandInfo {
@@ -13,10 +21,23 @@ interface BandInfo {
   stroke: string;
 }
 
-function getScoreBand(score: number | null, loggedCount: number): BandInfo {
-  if (score === null || loggedCount < 5) {
+function getScoreBand(params: {
+  score: number | null;
+  isValid: boolean;
+  hasScoredTrackers: boolean;
+  coverageMode: boolean;
+}): BandInfo {
+  const { score, isValid, hasScoredTrackers, coverageMode } = params;
+  if (!hasScoredTrackers) {
     return {
-      label: 'In Progress',
+      label: 'Not Configured',
+      tone: 'neutral',
+      stroke: 'var(--color-score-missing)',
+    };
+  }
+  if (score === null || !isValid) {
+    return {
+      label: coverageMode ? 'Insufficient Data' : 'In Progress',
       tone: 'missing',
       stroke: 'var(--color-score-missing)',
     };
@@ -38,29 +59,46 @@ export function ScoreRing({
   loggedCount,
   totalCategories = 10,
   label = 'Daily Performance Score',
+  coveragePct = null,
+  minCoveragePct = null,
+  isValidDay,
+  formulaVersion = null,
+  partialCount = 0,
+  hasScoredTrackers = true,
+  missingPolicy = null,
+  compact = false,
 }: ScoreRingProps) {
-  const size = 148;
-  const strokeWidth = 10;
+  const size = compact ? 120 : 148;
+  const strokeWidth = compact ? 9 : 10;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const band = getScoreBand(score, loggedCount);
-  const clamped = score === null || loggedCount < 5 ? 0 : Math.max(0, Math.min(100, score));
+  const coverageMode = isValidDay !== undefined || coveragePct !== null;
+  const isValid = isValidDay !== undefined ? isValidDay : loggedCount >= 5;
+  const hasNumericScore = hasScoredTrackers && score !== null && isValid;
+
+  const band = getScoreBand({ score, isValid, hasScoredTrackers, coverageMode });
+  const clamped = hasNumericScore ? Math.max(0, Math.min(100, score)) : 0;
   const offset = circumference - (clamped / 100) * circumference;
+
+  const ariaLabel = !hasScoredTrackers
+    ? `${label}: Not Configured`
+    : !hasNumericScore
+      ? `${label}: ${band.label}, ${loggedCount} of ${totalCategories} logged`
+      : `${label}: ${clamped.toFixed(1)} out of 100 (${band.label}), ${loggedCount} of ${totalCategories} logged`;
 
   return (
     <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-6">
-      <div className="relative flex h-[148px] w-[148px] shrink-0 items-center justify-center">
+      <div
+        className="relative flex shrink-0 items-center justify-center"
+        style={{ width: size, height: size }}
+      >
         <svg
           width={size}
           height={size}
           viewBox={`0 0 ${size} ${size}`}
           className="-rotate-90"
           role="img"
-          aria-label={
-            score === null || loggedCount < 5
-              ? `${label}: In Progress, ${loggedCount} of ${totalCategories} logged`
-              : `${label}: ${clamped.toFixed(1)} out of 100 (${band.label}), ${loggedCount} of ${totalCategories} logged`
-          }
+          aria-label={ariaLabel}
         >
           <circle
             cx={size / 2}
@@ -84,8 +122,12 @@ export function ScoreRing({
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="metric-value text-text-primary text-[30px] leading-none font-semibold">
-            {score === null || loggedCount < 5 ? '—' : clamped.toFixed(1)}
+          <span
+            className={`metric-value text-text-primary leading-none font-semibold ${
+              compact ? 'text-[24px]' : 'text-[30px]'
+            }`}
+          >
+            {hasNumericScore ? clamped.toFixed(1) : '—'}
           </span>
           <span className="text-text-muted mt-1 text-[11px] font-medium">/ 100</span>
         </div>
@@ -95,17 +137,30 @@ export function ScoreRing({
         <p className="text-text-secondary text-xs font-medium tracking-wide uppercase">{label}</p>
         <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
           <Badge tone={band.tone}>{band.label}</Badge>
-          <Badge tone="neutral">
-            <span className="metric-value">
-              {loggedCount}/{totalCategories}
-            </span>
-            logged
-          </Badge>
+          {hasScoredTrackers && (
+            <Badge tone="neutral">
+              <span className="metric-value">
+                {loggedCount}/{totalCategories}
+              </span>
+              logged
+            </Badge>
+          )}
+          {coveragePct !== null && hasScoredTrackers && (
+            <Badge tone="neutral">
+              <span className="metric-value">{coveragePct.toFixed(1)}%</span> cov
+            </Badge>
+          )}
+          {partialCount > 0 && <Badge tone="steady">{partialCount} partial</Badge>}
+          {formulaVersion && <Badge tone="accent">{formulaVersion}</Badge>}
         </div>
         <p className="text-text-muted max-w-xs text-xs leading-relaxed">
-          {score === null || loggedCount < 5
-            ? 'Requires at least 5 active categories for a valid daily score. Missing data never defaults to zero.'
-            : 'Normalized across active categories only (normalize_active policy, formula v1.0.0).'}
+          {!hasScoredTrackers
+            ? 'Opt one or more trackers into scoring to compute your daily score.'
+            : !hasNumericScore
+              ? minCoveragePct !== null
+                ? `Requires at least ${minCoveragePct.toFixed(0)}% coverage for a valid daily score. Missing data never defaults to zero.`
+                : 'Requires at least 5 active categories for a valid daily score. Missing data never defaults to zero.'
+              : `Calculated using ${missingPolicy ?? 'normalize_active'} policy${formulaVersion ? ` (${formulaVersion})` : ''}.`}
         </p>
       </div>
     </div>

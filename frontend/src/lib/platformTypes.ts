@@ -786,4 +786,166 @@ export interface DashboardTodayRead {
   recent_heatmap: CalendarHeatmapDay[];
   tracker_heatmaps: Record<string, CalendarHeatmapDay[]>;
   recent_notes: DashboardRecentNote[];
+  today_score?: DailyScoreRead | null;
+  today_reflection?: ReflectionSummaryRead | null;
+}
+
+// ---------- M4: Scoring v2.0.0 & Formula Versioning ----------
+
+export type ScoringDataStatus = 'logged' | 'partial' | 'rest_exempt' | 'missing' | 'not_scheduled';
+
+export interface FormulaVersionRead {
+  version: string;
+  name: string;
+  description: string;
+  rubric_definition_json: Record<string, unknown>;
+  is_system: boolean;
+  is_active: boolean;
+  is_deprecated: boolean;
+  released_at_utc: string;
+}
+
+export interface FormulaVersionCreate {
+  version: string;
+  name: string;
+  description: string;
+  rubric_definition_json: Record<string, unknown>;
+  activate?: boolean;
+}
+
+export interface GroupScoreSummaryRead {
+  group_id: string | null;
+  group_name: string;
+  score: string | null;
+  coverage_pct: string;
+  active_count: number;
+  scheduled_count: number;
+  is_valid: boolean;
+}
+
+export interface TrackerScoreSnapshotRead {
+  id: string | null;
+  tracker_id: string | null;
+  tracker_name_snapshot: string;
+  weight_snapshot: string;
+  rule_type_snapshot: string;
+  score: string | null;
+  data_status: ScoringDataStatus;
+  inputs_snapshot_json: Record<string, unknown>;
+}
+
+export interface DailyScoreRead {
+  id: string | null;
+  persisted: boolean;
+  record_date: string;
+  formula_version: string;
+  total_score: string | null;
+  coverage_pct: string;
+  min_coverage_pct_snapshot: string;
+  active_trackers_count: number;
+  scheduled_scored_count: number;
+  partial_count: number;
+  opted_in_trackers_count: number;
+  is_valid_day: boolean;
+  output_quality_index: string | null;
+  consistency_index_14d: string | null;
+  missing_policy_used: string;
+  config_snapshot_json: Record<string, unknown>;
+  workspace_summaries: GroupScoreSummaryRead[];
+  category_summaries: GroupScoreSummaryRead[];
+  tracker_snapshots: TrackerScoreSnapshotRead[];
+  is_current: boolean;
+  computed_at_utc: string | null;
+}
+
+export interface RecalculateRequest {
+  from_date: string;
+  to_date: string;
+  formula_version?: string | null;
+}
+
+export interface RecalculateResponse {
+  from_date: string;
+  to_date: string;
+  formula_version: string;
+  recalculated_dates: number;
+  superseded_count: number;
+  created_count: number;
+  scores: DailyScoreRead[];
+}
+
+export interface ValidateScoringRuleRequest {
+  tracker_id?: string | null;
+  tracking_mode?: TrackingMode;
+  scoring_rule_type: ScoringRuleType;
+  scoring_config_json: Record<string, unknown>;
+  test_values?: Record<string, unknown> | null;
+}
+
+export interface ValidateScoringRuleResponse {
+  valid: boolean;
+  normalized_config: Record<string, unknown>;
+  preview_score: string | null;
+  preview_status: string | null;
+  preview_explanation: string | null;
+  overlap_warnings: string[];
+}
+
+// ---------- M4: Core Reflections ----------
+
+export type ReflectionPeriodType = 'daily' | 'weekly' | 'monthly';
+
+export interface MissedTargetItem {
+  tracker_id?: string | null;
+  tracker_label?: string | null;
+  reason_code: string;
+  note?: string | null;
+}
+
+export interface ReflectionRead {
+  id: string;
+  user_id: string;
+  period_type: ReflectionPeriodType;
+  period_key: string;
+  mood_rating: number | null;
+  energy_rating: number | null;
+  wins_text: string | null;
+  friction_text: string | null;
+  next_focus_text: string | null;
+  missed_targets_json: MissedTargetItem[] | null;
+  freeform_markdown: string | null;
+  honesty_check_completed: boolean;
+  created_at_utc: string;
+  updated_at_utc: string;
+  version: number;
+}
+
+export interface ReflectionLookupRead {
+  exists: boolean;
+  period_type: ReflectionPeriodType;
+  period_key: string;
+  reflection: ReflectionRead | null;
+}
+
+export interface ReflectionUpsert {
+  version?: number | null;
+  mood_rating?: number | null;
+  energy_rating?: number | null;
+  wins_text?: string | null;
+  friction_text?: string | null;
+  next_focus_text?: string | null;
+  missed_targets_json?: MissedTargetItem[] | null;
+  freeform_markdown?: string | null;
+  honesty_check_completed?: boolean;
+}
+
+export interface ReflectionSummaryRead {
+  period_key: string;
+  exists: boolean;
+  mood_rating: number | null;
+  energy_rating: number | null;
+  honesty_check_completed: boolean;
+  has_wins: boolean;
+  has_friction: boolean;
+  updated_at_utc: string | null;
 }

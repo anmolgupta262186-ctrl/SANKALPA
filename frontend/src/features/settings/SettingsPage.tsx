@@ -25,6 +25,7 @@ function validateSettingsDraft(
   profile: ProfileDraft,
   targets: ScoringTargets,
   privacy: PrivacyDraft,
+  minCoveragePct: string,
 ): string | null {
   if (!profile.display_name.trim()) return 'Display name cannot be blank.';
   if (!ISO_CURRENCY_RE.test(profile.currency.trim().toUpperCase())) {
@@ -58,6 +59,15 @@ function validateSettingsDraft(
   if (privacy.vault_autolock_seconds < 30 || privacy.vault_autolock_seconds > 3600) {
     return 'Auto-lock timeout must be between 30 and 3600 seconds.';
   }
+  const covNum = Number(minCoveragePct);
+  if (
+    !/^\d+(?:\.\d{1,2})?$/.test(minCoveragePct.trim()) ||
+    !Number.isFinite(covNum) ||
+    covNum < 0 ||
+    covNum > 100
+  ) {
+    return 'Minimum coverage % must be between 0.00 and 100.00.';
+  }
   return null;
 }
 
@@ -69,6 +79,7 @@ export function SettingsPage() {
   const [profile, setProfile] = useState<ProfileDraft | null>(null);
   const [targets, setTargets] = useState<ScoringTargets | null>(null);
   const [missingPolicy, setMissingPolicy] = useState<MissingPolicy>('normalize_active');
+  const [minCoveragePct, setMinCoveragePct] = useState('50.00');
   const [privacy, setPrivacy] = useState<PrivacyDraft | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -91,6 +102,7 @@ export function SettingsPage() {
     });
     setTargets(data.targets_json);
     setMissingPolicy(data.scoring_missing_policy);
+    setMinCoveragePct(data.scoring_min_coverage_pct ?? '50.00');
     setPrivacy({
       hide_private_mode: data.hide_private_mode,
       vault_autolock_seconds: data.vault_autolock_seconds,
@@ -150,9 +162,10 @@ export function SettingsPage() {
       JSON.stringify(profile) !== JSON.stringify(loadedProfile) ||
       JSON.stringify(targets) !== JSON.stringify(loaded.targets_json) ||
       missingPolicy !== loaded.scoring_missing_policy ||
+      minCoveragePct !== (loaded.scoring_min_coverage_pct ?? '50.00') ||
       JSON.stringify(privacy) !== JSON.stringify(loadedPrivacy)
     );
-  }, [loaded, profile, targets, missingPolicy, privacy]);
+  }, [loaded, profile, targets, missingPolicy, minCoveragePct, privacy]);
 
   const handleDiscard = () => {
     if (!loaded) return;
@@ -165,7 +178,7 @@ export function SettingsPage() {
     event.preventDefault();
     if (!loaded || !profile || !targets || !privacy) return;
 
-    const inlineErr = validateSettingsDraft(profile, targets, privacy);
+    const inlineErr = validateSettingsDraft(profile, targets, privacy, minCoveragePct);
     if (inlineErr) {
       setValidationError(inlineErr);
       setSaveSuccess(false);
@@ -185,6 +198,7 @@ export function SettingsPage() {
         week_start_day: profile.week_start_day,
         targets_json: targets,
         scoring_missing_policy: missingPolicy,
+        scoring_min_coverage_pct: minCoveragePct.trim(),
         hide_private_mode: privacy.hide_private_mode,
         vault_autolock_seconds: privacy.vault_autolock_seconds,
         vault_include_restraint_signal: privacy.vault_include_restraint_signal,
@@ -280,9 +294,15 @@ export function SettingsPage() {
       <ScoringTargetsSection
         formulaVersion={loaded.active_formula_version}
         missingPolicy={missingPolicy}
+        minCoveragePct={minCoveragePct}
         targets={targets}
         onPolicyChange={(policy) => {
           setMissingPolicy(policy);
+          setSaveSuccess(false);
+          setValidationError(null);
+        }}
+        onMinCoverageChange={(val) => {
+          setMinCoveragePct(val);
           setSaveSuccess(false);
           setValidationError(null);
         }}

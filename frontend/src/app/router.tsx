@@ -10,6 +10,7 @@ import { CalendarPage } from '../features/calendar/CalendarPage';
 import { DailyInspectorPage } from '../features/calendar/DailyInspectorPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { ModulePlaceholderPage } from '../features/placeholders/ModulePlaceholderPage';
+import { ScoringPage } from '../features/scoring/ScoringPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { TrackerDetailPage } from '../features/trackers/TrackerDetailPage';
 import { TrackersStudioPage } from '../features/trackers/TrackersStudioPage';
@@ -103,6 +104,7 @@ export function AppRouter() {
         <Route path="/trackers" element={<TrackersStudioPage />} />
         <Route path="/trackers/new" element={<TrackersStudioPage />} />
         <Route path="/trackers/:id" element={<TrackerDetailPage />} />
+        <Route path="/scoring" element={<ScoringPage />} />
         <Route path="/w/:slug" element={<WorkspacePage />} />
         {analyticsRoute && (
           <Route path="/analytics" element={<ModulePlaceholderPage route={analyticsRoute} />} />
