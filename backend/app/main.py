@@ -10,6 +10,7 @@ from app.core.email import build_email_provider
 from app.core.errors import RequestIDMiddleware, register_exception_handlers
 from app.core.health import router as health_router
 from app.core.logging import configure_logging
+from app.modules.analytics.router import router as analytics_router
 from app.modules.auth.router import router as auth_router
 from app.modules.auth.service import SlidingWindowRateLimiter
 from app.modules.calendar.router import router as calendar_router
@@ -74,5 +75,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(dashboard_router, prefix="/api/v1")
     app.include_router(scoring_router, prefix="/api/v1")
     app.include_router(reflections_router, prefix="/api/v1")
+    app.include_router(analytics_router, prefix="/api/v1")
 
     return app
