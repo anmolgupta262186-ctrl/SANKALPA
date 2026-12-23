@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { RefreshCw } from 'lucide-react';
 import { usePlatform } from '../../app/providers/PlatformProvider';
@@ -21,12 +21,26 @@ import type {
   GamificationHistoryRead,
   GamificationProfileRead,
 } from '../../lib/platformTypes';
-import { AnalyticsBreakdownTab } from './AnalyticsBreakdownTab';
-import { AnalyticsCompareTab, type CustomCompareDates } from './AnalyticsCompareTab';
-import { AnalyticsCorrelationsTab } from './AnalyticsCorrelationsTab';
-import { AnalyticsOverviewTab } from './AnalyticsOverviewTab';
-import { AnalyticsTrendsTab } from './AnalyticsTrendsTab';
-import { GamificationProgressionTab } from './GamificationProgressionTab';
+import type { CustomCompareDates } from './AnalyticsCompareTab';
+
+const AnalyticsBreakdownTab = lazy(() =>
+  import('./AnalyticsBreakdownTab').then((m) => ({ default: m.AnalyticsBreakdownTab })),
+);
+const AnalyticsCompareTab = lazy(() =>
+  import('./AnalyticsCompareTab').then((m) => ({ default: m.AnalyticsCompareTab })),
+);
+const AnalyticsCorrelationsTab = lazy(() =>
+  import('./AnalyticsCorrelationsTab').then((m) => ({ default: m.AnalyticsCorrelationsTab })),
+);
+const AnalyticsOverviewTab = lazy(() =>
+  import('./AnalyticsOverviewTab').then((m) => ({ default: m.AnalyticsOverviewTab })),
+);
+const AnalyticsTrendsTab = lazy(() =>
+  import('./AnalyticsTrendsTab').then((m) => ({ default: m.AnalyticsTrendsTab })),
+);
+const GamificationProgressionTab = lazy(() =>
+  import('./GamificationProgressionTab').then((m) => ({ default: m.GamificationProgressionTab })),
+);
 
 type AnalyticsTab =
   'overview' | 'trends' | 'breakdown' | 'compare' | 'correlations' | 'progression';
@@ -445,7 +459,15 @@ export function AnalyticsPage() {
           <Skeleton className="h-60 w-full md:col-span-2" />
         </div>
       ) : (
-        <>
+        <Suspense
+          fallback={
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Skeleton className="h-32 w-full" />
+              <Skeleton className="h-32 w-full" />
+              <Skeleton className="h-60 w-full md:col-span-2" />
+            </div>
+          }
+        >
           {tab === 'overview' && overview && <AnalyticsOverviewTab data={overview} />}
           {tab === 'trends' && (
             <AnalyticsTrendsTab
@@ -491,7 +513,7 @@ export function AnalyticsPage() {
               onHistoryFilterChange={setHistoryFilter}
             />
           )}
-        </>
+        </Suspense>
       )}
     </div>
   );

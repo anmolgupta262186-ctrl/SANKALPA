@@ -1,17 +1,10 @@
+import { lazy, Suspense } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ArrowRight, Plus, ShieldCheck } from 'lucide-react';
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { ScoreRing } from '../../components/ScoreRing';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { Skeleton } from '../../components/ui/Skeleton';
 import {
   resolveColorHex,
   type DashboardTodayRead,
@@ -19,6 +12,8 @@ import {
   type TrackerRead,
 } from '../../lib/platformTypes';
 import { HeatmapGrid } from '../calendar/HeatmapGrid';
+
+const DashboardTrendChart = lazy(() => import('./DashboardTrendChart'));
 
 export function getWidgetTitle(widget: DashboardWidgetRead, data: DashboardTodayRead): string {
   if (widget.title_override && widget.title_override.trim()) {
@@ -427,45 +422,9 @@ function WidgetBodyInner({
             </p>
           </div>
         ) : (
-          <div className="h-40 w-full">
-            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={160}>
-              <LineChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: -24 }}>
-                <CartesianGrid stroke="#1f2631" strokeDasharray="3 3" vertical={false} />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fill: '#6e7b8f', fontSize: 10 }}
-                  axisLine={{ stroke: '#252d3a' }}
-                  tickLine={false}
-                  minTickGap={16}
-                />
-                <YAxis
-                  domain={[0, 100]}
-                  tick={{ fill: '#6e7b8f', fontSize: 10 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#181e27',
-                    borderColor: '#252d3a',
-                    borderRadius: 8,
-                    fontSize: 11,
-                    color: '#f3f5f8',
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="score"
-                  name="Score"
-                  stroke="#6366f1"
-                  strokeWidth={2}
-                  dot={{ r: 2.5, fill: '#818cf8' }}
-                  connectNulls={false}
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+            <DashboardTrendChart data={chartData} />
+          </Suspense>
         )}
         <div className="flex items-center justify-between text-[11px]">
           <span className="text-text-muted metric-value">{validCount} valid days</span>

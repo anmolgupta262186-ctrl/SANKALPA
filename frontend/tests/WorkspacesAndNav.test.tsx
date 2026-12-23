@@ -43,6 +43,7 @@ describe('WorkspacesAndNav', () => {
         screen.getAllByRole('heading', { name: 'Tracker Studio' }).length,
       ).toBeGreaterThanOrEqual(1);
     });
-    expect(screen.getByRole('tab', { name: 'Templates' })).toHaveAttribute('aria-selected', 'true');
+    const templatesTab = await screen.findByRole('tab', { name: 'Templates' });
+    expect(templatesTab).toHaveAttribute('aria-selected', 'true');
   });
 });
