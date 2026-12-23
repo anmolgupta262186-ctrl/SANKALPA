@@ -6,7 +6,12 @@ import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { apiClient } from '../../lib/apiClient';
 import { extractErrorMessage } from '../../lib/errors';
-import { resolveColorHex, type CalendarMonthRead } from '../../lib/platformTypes';
+import {
+  resolveColorHex,
+  type CalendarHeatmapRead,
+  type CalendarMonthRead,
+} from '../../lib/platformTypes';
+import { HeatmapGrid } from '../calendar/HeatmapGrid';
 
 interface PrivateTrackerCalendarViewProps {
   trackerId: string;
@@ -18,9 +23,11 @@ export function PrivateTrackerCalendarView({
   isPrivate,
 }: PrivateTrackerCalendarViewProps) {
   const today = new Date();
+  const [mode, setMode] = useState<'month' | 'year'>('month');
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth() + 1);
   const [data, setData] = useState<CalendarMonthRead | null>(null);
+  const [heatmap, setHeatmap] = useState<CalendarHeatmapRead | null>(null);
   const [loading, setLoading] = useState(true);
   const [blurred, setBlurred] = useState(false);
   const [error, setError] = useState<{ message: string; requestId: string | null } | null>(null);
@@ -36,23 +43,30 @@ export function PrivateTrackerCalendarView({
 
   useEffect(() => {
     let active = true;
-    apiClient
-      .getTrackerMonth(trackerId, year, month)
-      .then((res) => {
-        if (!active) return;
-        setData(res);
-        setError(null);
-      })
-      .catch((err) => {
+    const run = async () => {
+      try {
+        if (mode === 'month') {
+          const res = await apiClient.getTrackerMonth(trackerId, year, month);
+          if (!active) return;
+          setData(res);
+          setError(null);
+        } else {
+          const res = await apiClient.getTrackerHeatmap(trackerId, year);
+          if (!active) return;
+          setHeatmap(res);
+          setError(null);
+        }
+      } catch (err) {
         if (active) setError(extractErrorMessage(err));
-      })
-      .finally(() => {
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+    void run();
     return () => {
       active = false;
     };
-  }, [trackerId, year, month]);
+  }, [trackerId, year, month, mode]);
 
   const shiftMonth = (delta: number) => {
     const d = new Date(year, month - 1 + delta, 1);
@@ -79,31 +93,56 @@ export function PrivateTrackerCalendarView({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => shiftMonth(-1)}
-            aria-label="Previous month"
+            onClick={() => (mode === 'month' ? shiftMonth(-1) : setYear((y) => y - 1))}
+            aria-label={mode === 'month' ? 'Previous month' : 'Previous year'}
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
-          <h3 className="text-text-primary text-sm font-semibold">{monthLabel}</h3>
+          <h3 className="text-text-primary text-sm font-semibold">
+            {mode === 'month' ? monthLabel : String(year)}
+          </h3>
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => shiftMonth(1)}
-            aria-label="Next month"
+            onClick={() => (mode === 'month' ? shiftMonth(1) : setYear((y) => y + 1))}
+            aria-label={mode === 'month' ? 'Next month' : 'Next year'}
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
-        {isPrivate && blurred && (
-          <Button variant="secondary" size="sm" onClick={() => setBlurred(false)}>
-            Reveal
-          </Button>
-        )}
+
+        <div className="flex items-center gap-2">
+          <div className="bg-surface-elevated border-border-subtle inline-flex rounded-[var(--radius-sm)] border p-0.5">
+            <button
+              type="button"
+              onClick={() => setMode('month')}
+              className={`rounded-[var(--radius-sm)] px-2.5 py-1 text-[11px] font-medium ${
+                mode === 'month' ? 'bg-accent text-white' : 'text-text-secondary'
+              }`}
+            >
+              Month
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('year')}
+              className={`rounded-[var(--radius-sm)] px-2.5 py-1 text-[11px] font-medium ${
+                mode === 'year' ? 'bg-accent text-white' : 'text-text-secondary'
+              }`}
+            >
+              Year
+            </button>
+          </div>
+          {isPrivate && blurred && (
+            <Button variant="secondary" size="sm" onClick={() => setBlurred(false)}>
+              Reveal
+            </Button>
+          )}
+        </div>
       </div>
 
       {error && (
@@ -116,6 +155,15 @@ export function PrivateTrackerCalendarView({
 
       {loading ? (
         <Skeleton className="h-48 w-full" />
+      ) : mode === 'year' && heatmap ? (
+        <div className={`transition-all ${blurred ? 'blur-md select-none' : ''}`}>
+          <HeatmapGrid
+            days={heatmap.days}
+            weekStartDay={heatmap.week_start_day}
+            today={heatmap.today}
+            ariaLabel={`${heatmap.year} tracker heatmap`}
+          />
+        </div>
       ) : data ? (
         <div
           className={`grid grid-cols-7 gap-1.5 transition-all ${blurred ? 'blur-md select-none' : ''}`}

@@ -16,7 +16,14 @@ import { TrackersStudioPage } from '../features/trackers/TrackersStudioPage';
 import { WorkspacePage } from '../features/workspaces/WorkspacePage';
 import { AppShell } from './layout/AppShell';
 import { useAuth } from './providers/AuthProvider';
+import { usePlatform } from './providers/PlatformProvider';
+import { getLocalTodayIso } from '../lib/format';
 import { APP_ROUTES, LEGACY_REDIRECT_ROUTES } from './routes';
+
+function DailyTodayRedirect() {
+  const { userTimezone } = usePlatform();
+  return <Navigate to={`/daily/${getLocalTodayIso(userTimezone)}`} replace />;
+}
 
 function BootstrapLoadingScreen() {
   return (
@@ -34,7 +41,6 @@ export function AppRouter() {
   const { status, user, connectionStatus, bootstrapError, retryBootstrap, logout } = useAuth();
   const analyticsRoute = APP_ROUTES.find((r) => r.path === '/analytics');
   const telemetryRoute = APP_ROUTES.find((r) => r.path === '/telemetry');
-  const todayIso = new Date().toISOString().slice(0, 10);
 
   if (status === 'loading') {
     return <BootstrapLoadingScreen />;
@@ -91,7 +97,7 @@ export function AppRouter() {
         }
       >
         <Route path="/" element={<DashboardPage />} />
-        <Route path="/daily" element={<Navigate to={`/daily/${todayIso}`} replace />} />
+        <Route path="/daily" element={<DailyTodayRedirect />} />
         <Route path="/daily/:date" element={<DailyInspectorPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/trackers" element={<TrackersStudioPage />} />

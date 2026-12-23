@@ -123,6 +123,27 @@ class DayMarkRead(BaseModel):
     version: int
 
 
+class DayEntrySnippet(BaseModel):
+    id: uuid.UUID
+    tracker_id: uuid.UUID
+    record_date: date
+    occurred_at_utc: datetime
+    values_json: dict[str, Any]
+    primary_numeric_value: Decimal | None
+    primary_boolean_value: bool | None
+    computed_status_key: str
+    status_override_key: str | None
+    notes: str | None
+    source: str
+    version: int
+
+    @field_serializer("primary_numeric_value")
+    def serialize_decimal(self, value: Decimal | None) -> str | None:
+        if value is None:
+            return None
+        return f"{value:f}"
+
+
 class DailySummaryRead(BaseModel):
     id: uuid.UUID
     user_id: uuid.UUID
@@ -148,6 +169,7 @@ class DailySummaryRead(BaseModel):
     rating_scale_max: Decimal | None
     rating_explanation_json: dict[str, Any] | None
     updated_at_utc: datetime
+    entries: list[DayEntrySnippet] = Field(default_factory=list)
 
     @field_serializer(
         "aggregated_value",
@@ -186,6 +208,8 @@ class CalendarMonthDay(BaseModel):
     status_kind: SummaryStatusKind
     status_source: str
     status_color_token: str
+    entry_count: int = 0
+    aggregated_value: str | None = None
     logged_tracker_count: int = 0
     scheduled_tracker_count: int = 0
     has_manual_mark: bool = False
@@ -203,7 +227,106 @@ class CalendarMonthRead(BaseModel):
     month: int
     scope: str  # 'overall' | 'tracker'
     tracker_id: uuid.UUID | None = None
+    today: date | None = None
+    timezone: str | None = None
+    week_start_day: int = 1
     days: list[CalendarMonthDay]
+
+
+class CalendarHeatmapDay(BaseModel):
+    record_date: date
+    status_key: str
+    status_label: str
+    status_kind: SummaryStatusKind
+    status_source: str
+    status_color_token: str
+    intensity: int = Field(default=0, ge=0, le=4)
+    entry_count: int = 0
+    logged_tracker_count: int = 0
+    scheduled_tracker_count: int = 0
+    has_manual_mark: bool = False
+    has_notes: bool = False
+    is_rest_day: bool = False
+    is_sick_or_travel_day: bool = False
+    computed_rating: str | None = None
+    rating_scale_max: str | None = None
+
+
+class HeatmapStats(BaseModel):
+    active_days: int = 0
+    complete_days: int = 0
+    partial_days: int = 0
+    missed_days: int = 0
+    exempt_days: int = 0
+    manual_mark_days: int = 0
+    unlogged_days: int = 0
+    total_entries: int = 0
+
+
+class CalendarHeatmapRead(BaseModel):
+    year: int
+    is_leap_year: bool
+    total_days: int
+    week_start_day: int = 1
+    timezone: str
+    today: date
+    scope: Literal["overall", "tracker"]
+    tracker_id: uuid.UUID | None = None
+    tracker_name: str | None = None
+    available_years: list[int]
+    stats: HeatmapStats
+    days: list[CalendarHeatmapDay]
+
+
+class CalendarWeekDayHeader(BaseModel):
+    record_date: date
+    day_of_week: int  # 0=Mon..6=Sun
+    is_today: bool
+    is_rest_day: bool = False
+    is_sick_or_travel_day: bool = False
+    overall_mark: DayMarkRead | None = None
+
+
+class CalendarWeekCell(BaseModel):
+    record_date: date
+    is_scheduled: bool
+    is_exempt: bool = False
+    entry_count: int = 0
+    aggregated_value: str | None = None
+    status_key: str
+    status_label: str
+    status_kind: SummaryStatusKind
+    status_source: str
+    status_color_token: str
+    has_manual_mark: bool = False
+    has_notes: bool = False
+    computed_rating: str | None = None
+    rating_scale_max: str | None = None
+
+
+class CalendarWeekTrackerRow(BaseModel):
+    tracker_id: uuid.UUID
+    tracker_name: str
+    tracker_icon: str
+    tracker_color_token: str
+    tracking_mode: str
+    entry_mode: str
+    workspace_id: uuid.UUID | None = None
+    workspace_name: str | None = None
+    is_archived: bool = False
+    cells: list[CalendarWeekCell]
+    week_logged_days: int = 0
+    week_complete_days: int = 0
+    week_total_entries: int = 0
+
+
+class CalendarWeekRead(BaseModel):
+    start_date: date
+    end_date: date
+    today: date
+    timezone: str
+    days: list[CalendarWeekDayHeader]
+    rows: list[CalendarWeekTrackerRow]
 
 
 class DayInspectorSummariesRead(BaseModel):

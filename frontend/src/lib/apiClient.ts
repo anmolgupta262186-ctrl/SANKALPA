@@ -1,10 +1,13 @@
 import { ApiError } from './errors';
 import type {
   AggregationPeriod,
+  CalendarHeatmapRead,
   CalendarMonthRead,
+  CalendarWeekRead,
   CategoryCreate,
   CategoryRead,
   CategoryUpdate,
+  DashboardTodayRead,
   DashboardWidgetRead,
   DayFlagsRead,
   DayInspectorSummariesRead,
@@ -30,6 +33,8 @@ import type {
   TrackerRead,
   TrackerUpdate,
   Visibility,
+  WidgetCreate,
+  WidgetUpdate,
   WorkspaceCreate,
   WorkspaceRead,
   WorkspaceUpdate,
@@ -551,8 +556,28 @@ export const apiClient = {
     request<CalendarMonthRead>(`/calendar/month?year=${year}&month=${month}`),
   getTrackerMonth: (trackerId: string, year: number, month: number) =>
     request<CalendarMonthRead>(`/trackers/${trackerId}/calendar/month?year=${year}&month=${month}`),
-  getDaySummaries: (dateStr: string) =>
-    request<DayInspectorSummariesRead>(`/calendar/day/${dateStr}/summaries`),
+  getOverallHeatmap: (year?: number, trackerId?: string) => {
+    const qs = new URLSearchParams();
+    if (year !== undefined) qs.set('year', String(year));
+    if (trackerId) qs.set('tracker_id', trackerId);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<CalendarHeatmapRead>(`/calendar/heatmap${suffix}`);
+  },
+  getTrackerHeatmap: (trackerId: string, year?: number) => {
+    const suffix = year !== undefined ? `?year=${year}` : '';
+    return request<CalendarHeatmapRead>(`/trackers/${trackerId}/calendar/heatmap${suffix}`);
+  },
+  getWeekMatrix: (dateStr?: string, includeArchived = false) => {
+    const qs = new URLSearchParams();
+    if (dateStr) qs.set('date', dateStr);
+    if (includeArchived) qs.set('include_archived', 'true');
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<CalendarWeekRead>(`/calendar/week${suffix}`);
+  },
+  getDaySummaries: (dateStr: string, includeEntries = false) =>
+    request<DayInspectorSummariesRead>(
+      `/calendar/day/${dateStr}/summaries${includeEntries ? '?include_entries=true' : ''}`,
+    ),
   updateDayFlags: (
     dateStr: string,
     payload: {
@@ -567,6 +592,23 @@ export const apiClient = {
       { method: 'POST', body: payload },
     ),
 
-  // Dashboard Widgets
+  // Dashboard Widgets & Batched Today Read (ARD-06, ARD-11)
+  getDashboardToday: () => request<DashboardTodayRead>('/dashboard/today'),
   listDashboardWidgets: () => request<DashboardWidgetRead[]>('/dashboard/widgets'),
+  createDashboardWidget: (payload: WidgetCreate) =>
+    request<DashboardWidgetRead>('/dashboard/widgets', { method: 'POST', body: payload }),
+  updateDashboardWidget: (widgetId: string, payload: WidgetUpdate) =>
+    request<DashboardWidgetRead>(`/dashboard/widgets/${widgetId}`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+  deleteDashboardWidget: (widgetId: string) =>
+    request<void>(`/dashboard/widgets/${widgetId}`, { method: 'DELETE' }),
+  reorderDashboardWidgets: (orderedIds: string[]) =>
+    request<DashboardWidgetRead[]>('/dashboard/widgets/reorder', {
+      method: 'PUT',
+      body: { ordered_ids: orderedIds },
+    }),
+  resetDashboardWidgets: () =>
+    request<DashboardWidgetRead[]>('/dashboard/widgets/reset', { method: 'POST' }),
 };

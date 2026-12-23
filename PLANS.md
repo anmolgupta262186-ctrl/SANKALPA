@@ -3,7 +3,7 @@
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
 > **Strategy:** Milestone-Gated Vertical Slices (Solo Developer, CPU-Only Ubuntu Laptop + Android)  
 > **Architecture Baseline:** Platform Revision v2.0 (`ARD-01`–`ARD-15` & `Q1`–`Q12` approved, `2026-12-21`)  
-> **Last Updated:** 2026-12-21  
+> **Last Updated:** 2026-12-23  
 > **Related Docs:** [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) · [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) · [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md)
 
 ---
@@ -41,20 +41,15 @@ flowchart LR
 - **Summary:** Initial research, feasibility validation, competitor analysis, baseline docs, and `OD-01`–`OD-09` approvals. Zero application code.
 
 ### M1: Project Foundation and Core Application
-- **Status:** **Implemented on `milestone/m1-foundation` (`8f21e00`) — NOT YET MERGED OR TAGGED (`ARD-08` Modified Gate)**
-- **Completed Work on Branch:**
+- **Status:** **Completed & Integrated on `master` (`66ec757`)**
+- **Completed Work:**
   - `0001_initial_core_tables` (`users`, `auth_sessions`, `user_settings`, `daily_records`, `scoring_formula_versions` + `v1.0.0` seed), SQLite WAL + `FK=1` + `0o700`/`0o600` permissions.
-  - Setup wizard, Argon2id auth, HS256 JWT + persistent `auth_sessions` rotating refresh cookie, `SEC-M1`/`SEC-L1`–`SEC-L4` security hardening (`837a846`), frontend Web Locks cross-tab refresh coordination (`8f21e00`).
-  - Obsidian dark-only shell (`OD-09`), live `/settings`, sample-data `/` preview, `scripts/dev.sh`.
-- **Mandatory `ARD-08` Modified Pre-Merge Gate (Before ANY Merge to `master` or `m1-complete` Tag):**
-  1. Complete pending **manual browser verification** of M1.
-  2. Resolve any issues discovered during verification.
-  3. Verify clean working tree and branch history.
-  4. Present the final **M1 readiness report**.
-  5. **Wait for explicit user approval** before merging `milestone/m1-foundation` into `master` or creating tag `m1-complete`.
+  - Setup wizard, Argon2id auth, HS256 JWT + persistent `auth_sessions` rotating refresh cookie, `SEC-M1`/`SEC-L1`–`SEC-L4` security hardening (`837a846`), frontend Web Locks cross-tab refresh coordination (`8f21e00`), offline local CLI recovery (`app.cli.recover_account` + atomic reset-token revocation fix `997a3ae`), SVG favicon (`11f5c84`), and `docs/ACCOUNT_RECOVERY.md`.
+  - Obsidian dark-only shell (`OD-09`), live `/settings`, `scripts/dev.sh`.
+  - Original branch `milestone/m1-foundation` preserved at `26f243e`.
 
 ### M2: Core Platform Engine (`0002a_password_reset_tokens` [`1`] + `0002b_configurable_platform_core` [`10`] = `11` M2 Tables; `25` Canonical Total)
-- **Status:** **Architecture Approved (`ARD-01`–`ARD-15` & `Q1`–`Q12`) — Pre-Implementation Only in [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) (Awaiting `ARD-08` M1 Gate & Explicit Start Approval)**
+- **Status:** **Completed, Tagged `m2-complete` (`d84a02d`), & Integrated on `master` (`66ec757`)**
 - **Approved M2 Scope (`ARD-01`–`ARD-15`):**
   - Additive linear migrations `0002a_password_reset_tokens` (`down_revision = "0001_initial_core_tables"`, `1` table: `password_reset_tokens`) → `0002b_configurable_platform_core` (`down_revision = "0002a_password_reset_tokens"`, `10` tables: `workspaces`, `tracker_categories`, `trackers`, `tracker_fields`, `tracker_entries`, `tracker_daily_summaries`, `tracker_templates` + `10` starter seeds incl. `starter.goal_completion`, `dashboard_widgets`, `calendar_status_presets`, `calendar_day_marks`).
   - Workspaces, Categories, and optional **1-level** Subcategories (`ARD-03`) with reserved core-slug protection (incl. `forgot-password`, `reset-password`).
@@ -78,9 +73,17 @@ flowchart LR
   - Multi-entry, universal modes & reusable aggregation (`ARD-15`, `Q10`–`Q12`): `manual_input` & `yes_no` (`simple_binary` nullable + `threshold_condition`) work domain-agnostically (`422 INVALID_TARGET_CONFIG`, `422 AMBIGUOUS_TARGET_INPUT`, `422 OBSERVED_VALUE_UNSUPPORTED`, `422 RESERVED_FIELD_KEY`, `409 TRACKING_MODE_LOCKED`, `observed_value`/`evaluation_source` in `values_json`, frozen target metadata only in `target_snapshot_json`, `primary_boolean_value` canonical, `multi_entry` `yes_no` `partial`/`mixed_achieved` default rollup, `422 INCOMPATIBLE_RATING_RULE`, `condition_label` redaction, `status_source` distinguishing achieved/partial/not achieved/manually marked/unlogged); exact `Decimal` (zero float for currency), unit/mode compatibility `422`, `unit_snapshot` & zero silent historical reinterpretation, `multi_entry → single_daily` returns `409` when multi-entry days exist, non-disjoint `multi_select` emits `overlap_notice`, empty periods return `null` while explicit `0` stays valid, deterministic reports respect `user_id`/private authz/timezone boundaries, and Expense/Nutrition remain templates only.
 
 ### M3: Full Calendar Intelligence Suite & Dashboard Customization
-- **Scope:** 52–53 week **Yearly GitHub-style Heatmap** (overall + per-tracker, `< 150ms`), **Weekly Matrix** (trackers × 7 days inline rapid logging), interactive `dashboard_widgets` bento grid (`add`/`remove`/`pin`/`reorder`/`sm`/`md`/`lg` per `ARD-06`, rejecting private trackers), and dynamic `Cmd/Ctrl + K` palette indexing active standard trackers + workspaces + date jumps only (never private trackers or Vault).
-- **Dependencies:** `M2`.
-- **Acceptance Criteria:** Yearly heatmap renders `< 150ms` locally from `tracker_daily_summaries` + `calendar_day_marks`; unlogged days render neutral slate (never red); dashboard layout persists cleanly across reloads.
+- **Status:** **Implemented & Verified on `milestone/m3-dashboard-calendar` — Awaiting Merge Approval (No Tag Yet)**
+- **Migrations:** **Zero new database migrations** (`0002b_configurable_platform_core` remains head).
+- **Implemented Scope:**
+  - **Yearly Activity Heatmap** (`GET /api/v1/calendar/heatmap`, `GET /api/v1/trackers/{id}/calendar/heatmap`): 365/366-day leap-year-aware GitHub-style grid, overall & per-tracker views, year switcher, hover/focus tooltip readout, click-to-inspect daily detail panel, keyboard arrow navigation, clear legend, unlogged ≠ missed, private tracker exclusion (`422` on overall endpoint; owner-only dedicated tab with blur shield).
+  - **Weekly Tracking Matrix** (`GET /api/v1/calendar/week`): Monday–Sunday rows × 7 days, prev/next/Today navigation, workspace filter, `include_archived` toggle (never shows private trackers), clickable cells opening `WeeklyCellModal` with existing entries + entry creation + manual override, responsive desktop table & mobile stacked cards.
+  - **Monthly Calendar Enhancements:** Unified `Month | Year | Week` tabs synced with URL (`?view=`), widened `Calendar view` selector, Today shortcut, multi-entry counts, timezone-aware today (`local_today`), and responsive `SelectedDayDetailPanel` with batched entries (`include_entries=true`), day flags, and inline manual mark editor.
+  - **Dashboard Widget Customization** (`GET /api/v1/dashboard/today`, `POST /api/v1/dashboard/widgets/reset` + existing widget CRUD/reorder): Responsive `sm`/`md`/`lg` bento presets, Customize mode (add/remove/pin/unpin/resize/reorder/restore defaults), single batched read (no duplicate per-widget requests), `MAX_WIDGETS_PER_USER = 24`, strict server/UI private-tracker & private-note exclusion.
+  - **Dynamic `Cmd/Ctrl + K` Palette:** Indexes active standard trackers, workspaces, calendar views, Today/Yesterday, and valid `YYYY-MM-DD` jumps; strictly excludes private trackers and Private Vault.
+  - **M2 UX Polish Fixes:** Inline category rename + restore (`CategoryManagerModal`), exact `%` formatting for Achievement Rate (`TrackerAggregationSummary`), widened Calendar view selector, and single sticky bottom `Save Changes` bar (`SettingsPage` duplicate top-bar Save removed).
+- **Dependencies:** `M2` (integrated at `66ec757`).
+- **Verification Results:** `98` pytest, `32` Vitest, ruff/ruff-format/mypy strict, eslint (`0` errors, `0` warnings)/prettier/tsc/vite build, Alembic round-trip, real Chrome `159.0.8154.58` desktop `1440×900` & mobile `390×844` (`0` console/page/network errors, `390/390` zero horizontal overflow). Latency (10 trackers × 365 days = 3,650 summaries): heatmap `73.8ms`, week matrix `68.3ms`, dashboard today `31.8ms` (`< 150ms` target met).
 
 ### M4: Configurable Scoring Engine (`v2.0.0`) & Core Reflections (`0003_scoring_v2_and_reflections`)
 - **Scope:** Migration `0003` (batch-add `user_settings.scoring_min_coverage_pct DEFAULT 50.00`, seed `'v2.0.0'` preserving `'v1.0.0'` untouched, create `daily_scores`, `tracker_score_snapshots`, `reflections`). Implement overall weighted `normalize_active` engine covering all **8 declarative rules** (incl. `range_tiers` normalized from custom scale to `[0.00, 10.00]` + `composite_weighted`), all 8 `ARD-05` conditions, anti-double-counting guardrails & overlap warnings, Core Daily/Weekly/Monthly Reflections (`/daily/:date`), configurable coverage editor in `/settings`, and live `score_ring` widget.

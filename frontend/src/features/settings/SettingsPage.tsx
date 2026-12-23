@@ -253,9 +253,6 @@ export function SettingsPage() {
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Reload
           </Button>
-          <Button type="submit" variant="primary" size="sm" isLoading={saving}>
-            Save changes
-          </Button>
         </div>
       </div>
 

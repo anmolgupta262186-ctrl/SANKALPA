@@ -70,7 +70,7 @@ describe('AppShell', () => {
 
     const searchInput = within(dialog).getByRole('textbox', { name: 'Search routes' });
     await user.type(searchInput, 'Private Vault');
-    expect(within(dialog).getByText('No matching routes.')).toBeInTheDocument();
+    expect(within(dialog).getByText('No matching items.')).toBeInTheDocument();
 
     await user.clear(searchInput);
     await user.type(searchInput, 'Calendar');

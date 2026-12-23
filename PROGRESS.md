@@ -1,10 +1,10 @@
 # PROGRESS.md — SANKALPA Project Status & Decision Log
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Active State:** **M1/M2 Integration Reconciliation — Completed & Verified on `reconcile/m1-m2-integration` (`93` pytest, `25` Vitest, ruff/ruff-format/mypy strict, eslint/prettier/tsc/vite build, Alembic `0001 -> 0002a -> 0002b`, live API + CLI recovery regression, real Chrome `159.0.8154.58` `/favicon.svg` `200` / `0` `/favicon.ico` `404`s — NO merge into `master` / NO `m1-complete` tag yet)**  
+> **Active State:** **M3 — Advanced Dashboard & Calendar Implementation — Completed & Verified on `milestone/m3-dashboard-calendar` (`98` pytest, `32` Vitest, ruff/ruff-format/mypy strict, eslint `0` errors/`0` warnings, prettier/tsc/vite build, Alembic round-trip, real Chrome `159.0.8154.58` desktop & mobile — NO merge into `master` / NO M3 tag yet)**  
 > **M0 Checkpoint:** `af0b0e825ce7cf4af3ffb70a5acf8bc62cc6ec4b` (tag `m0-complete` on `master`)  
-> **M1 Branch:** `milestone/m1-foundation` (`26f243e`, preserved unchanged; favicon `9aa9e8a` cherry-picked to `11f5c84` & `docs/ACCOUNT_RECOVERY.md` ported/updated on `reconcile/m1-m2-integration`) — **NOT yet merged or tagged `m1-complete`**  
-> **M2 Branch & Tag:** `milestone/m2-platform-core` @ `d84a02d` (tag `m2-complete`, preserved unchanged; base of `reconcile/m1-m2-integration`)  
+> **Integrated Baseline (`master`):** `66ec75732c1d88276682303f8fed1c554f9638e4` (`merge: integrate verified M1 and M2 implementation`; `m2-complete` preserved unchanged @ `d84a02d`; `milestone/m1-foundation` preserved @ `26f243e`; `reconcile/m1-m2-integration` preserved @ `bf05a58`)  
+> **M3 Branch:** `milestone/m3-dashboard-calendar` (branched from `master` @ `66ec757`)  
 > **Last Updated:** 2026-12-23
 
 ---
@@ -14,9 +14,9 @@
 | Milestone | Title | Status | Notes |
 | :---: | :--- | :--- | :--- |
 | **M0** | Research & architecture | **Completed (`m0-complete`)** | Committed at `af0b0e8`, tagged `m0-complete` on `master` |
-| **M1** | Project foundation & core app | **Verified & Reconciled on `reconcile/m1-m2-integration` — Awaiting Sign-Off** | Original `milestone/m1-foundation` preserved at `26f243e`. `ARD-08` verification completed; SVG favicon (`9aa9e8a` -> `11f5c84`), CLI recovery reset-token revocation fix (`997a3ae`), and M1/M2-updated `docs/ACCOUNT_RECOVERY.md` integrated on `reconcile/m1-m2-integration`. **Awaiting explicit user approval before merging to `master` or tagging `m1-complete`.** |
-| **M2** | Core platform engine (`0002a` [`1`] + `0002b` [`10`] = `11` tables; `25` total) | **Tagged `m2-complete` (`d84a02d`) & Reconciled on Branch** | Original `milestone/m2-platform-core` and tag `m2-complete` preserved at `d84a02d` (10/10 Chrome CDP flows passed). Reconciled on `reconcile/m1-m2-integration` (`93` pytest, `25` Vitest, ruff/mypy/eslint/prettier/tsc/build, Alembic `0001 -> 0002a -> 0002b`, live API + CLI recovery regression, Chrome 159 `/favicon.svg` `200`). **Awaiting explicit approval before merging to `master`** *(Vault gated independently per `Q9`)* |
-| **M3** | Full calendar suite & dashboard widgets | Not Started | 52–53w Yearly GitHub Heatmap, Weekly Matrix, interactive `sm`/`md`/`lg` widgets, dynamic `Cmd/Ctrl+K` (excludes private/Vault) |
+| **M1** | Project foundation & core app | **Completed & Integrated on `master` (`66ec757`)** | Original `milestone/m1-foundation` preserved at `26f243e`. Reconciled with M2 (`reconcile/m1-m2-integration` @ `bf05a58`) and integrated into `master` at `66ec757` (SVG favicon `11f5c84`, CLI reset-token revocation `997a3ae`, `docs/ACCOUNT_RECOVERY.md`). |
+| **M2** | Core platform engine (`0002a` [`1`] + `0002b` [`10`] = `11` tables; `25` total) | **Tagged `m2-complete` (`d84a02d`) & Integrated on `master` (`66ec757`)** | Original `milestone/m2-platform-core` and tag `m2-complete` preserved unchanged at `d84a02d`. Integrated into `master` at `66ec757` *(Vault gated independently per `Q9`)*. |
+| **M3** | Full calendar suite & dashboard widgets | **Implemented & Verified on `milestone/m3-dashboard-calendar` — Awaiting Sign-Off** | Zero new migrations (`0002b` remains head). Yearly heatmap (leap-year 365/366), Weekly Mon–Sun matrix, Monthly calendar + Selected-Day Detail Panel, responsive `sm`/`md`/`lg` dashboard widgets (`GET /dashboard/today` batched, reset defaults), dynamic `Cmd/Ctrl+K` (standard trackers + `YYYY-MM-DD` jumps; excludes private/Vault), and all 4 M2 UX polish fixes. Verified: `98` pytest, `32` Vitest, ruff/mypy/eslint/prettier/tsc/build, Alembic round-trip, real Chrome `159` desktop & mobile (`0` errors). **Awaiting explicit approval before merging to `master` or tagging M3.** |
 | **M4** | Scoring `v2.0.0` & reflections (`0003`) | Not Started | `ARD-05` 8 conditions, configurable coverage, `v1.0.0` preserved, core reflections |
 | **M5** | Analytics & intelligence (`0004`) | Not Started | Trends, comparisons, Pearson `r` (`n >= 14`), XP/streaks |
 | **M6** | Android companion & telemetry (`0005`) | Not Started | Kotlin `minSdk 29`, sideloaded APK (`OD-04`), Tailscale HTTPS (`OD-03`), `connector_key` |
@@ -122,12 +122,19 @@
 - [x] **Reconciliation (`reconcile/m1-m2-integration`):** CLI recovery revokes active password-reset tokens atomically on M2+ schemas while preserving M1-only compatibility (`997a3ae`, regression tests included).
 - [x] **Reconciliation (`reconcile/m1-m2-integration`):** Ported and updated [docs/ACCOUNT_RECOVERY.md](file:///home/anmol-gupta/Projects/SANKALPA/docs/ACCOUNT_RECOVERY.md) for M1 CLI + optional M2 Resend email recovery (`ARD-13`).
 - [x] **`ARD-08` Verification Completed:** `93` pytest, `25` Vitest, `ruff`/`ruff format`/`mypy --strict`, `eslint`/`prettier`/`tsc`/`vite build`, Alembic `0001 -> 0002a -> 0002b`, live API + CLI recovery regression, and real Chrome `159.0.8154.58` CDP favicon verification (`/favicon.svg` `200` `image/svg+xml`, `0` `/favicon.ico` `404`s, `0` console/page errors; only expected unauthenticated `POST /api/v1/auth/refresh` `401` on `/login`; real `backend/data/sankalpa.db` untouched).
-- [ ] **Remaining Sign-Off Gate:** Explicit user approval before merging `reconcile/m1-m2-integration` into `master`, creating the `m1-complete` tag, or starting M3.
+- [x] **Integration Merge (`master` @ `66ec757`):** Verified M1 + M2 reconciliation merged cleanly into `master` (`m2-complete` preserved at `d84a02d`; `milestone/m1-foundation` preserved at `26f243e`).
+- [x] **M3 Implementation & Verification (`milestone/m3-dashboard-calendar`):**
+  - Zero new DB migrations (`0002b_configurable_platform_core` remains head).
+  - Backend: `local_today()` tz helper, `GET /api/v1/calendar/heatmap`, `GET /api/v1/trackers/{id}/calendar/heatmap`, `GET /api/v1/calendar/week`, `include_entries=true` on `GET /api/v1/calendar/day/{date}/summaries`, `GET /api/v1/dashboard/today` batched read, `POST /api/v1/dashboard/widgets/reset`, `MAX_WIDGETS_PER_USER = 24`.
+  - Frontend: `HeatmapGrid`, `SelectedDayDetailPanel`, `YearlyHeatmapView`, `WeeklyCellModal`, `WeeklyMatrixView`, unified `CalendarPage` (`Month | Year | Week`), `PrivateTrackerCalendarView` (`Month | Year`), `WidgetCard`, `AddWidgetModal`, `DashboardWidgets`, upgraded `DashboardPage`, dynamic `CommandPalette`, and all 4 M2 UX polish fixes (inline category rename/restore, `%` Achievement Rate, widened Calendar view select, single sticky Settings Save bar).
+  - Verification: `98` pytest, `32` Vitest, ruff/ruff-format/mypy strict, eslint (`0` errors, `0` warnings)/prettier/tsc/vite build, Alembic `upgrade -> downgrade -> upgrade`, real Chrome `159.0.8154.58` desktop (`1440×900`) & mobile (`390×844`) (`0` console/page/network errors, `390/390` overflow-free, real `backend/data/sankalpa.db` untouched).
+  - Performance (10 trackers × 365 days = 3,650 rows): heatmap `73.8ms`, week matrix `68.3ms`, dashboard today `31.8ms` (small seeded DB: `12.2ms`, `8.6ms` leap, `7.4ms`, `23.0ms`).
+- [ ] **Remaining Sign-Off Gate:** Explicit user approval before merging `milestone/m3-dashboard-calendar` into `master` or creating an M3 tag.
 
 ---
 
 ## 6. Next Steps
 
-1. **M1/M2 Sign-Off Gate:** Review the `reconcile/m1-m2-integration` reconciliation report (`m2-complete` preserved at `d84a02d`; `milestone/m1-foundation` preserved at `26f243e`; `master` preserved at `af0b0e8`) and await explicit user approval before merging to `master`, creating `m1-complete`, pushing, or starting M3.
-2. **Optional M2 UX Polish (Non-Blocking):** Consider inline category rename in `CategoryManagerModal`, percentage formatting (`50.0%` vs `0.5000`) for `yes_no` achievement rate, wider `Calendar view` select label, and deduplicating top-bar vs sticky bottom `Save Changes` button on `/settings`.
-3. **Independent Vault Gate (`ARD-07` / `R-06` / `Q9`):** Evaluate `gocryptfs` independently without blocking M1/M2 sign-off before designing `000x_private_vault`.
+1. **M3 Review & Merge Gate:** Review `milestone/m3-dashboard-calendar` (`master` preserved at `66ec757`, `m2-complete` preserved at `d84a02d`) and approve merge/tagging when ready.
+2. **M4 Planning (Next):** Configurable Scoring Engine `v2.0.0` (`0003_scoring_v2_and_reflections`), live `score_ring` data, and Core Daily/Weekly/Monthly Reflections.
+3. **Independent Vault Gate (`ARD-07` / `R-06` / `Q9`):** Evaluate `gocryptfs` independently before designing `000x_private_vault`.

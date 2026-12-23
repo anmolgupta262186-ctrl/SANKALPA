@@ -12,7 +12,9 @@ from app.core.deps import get_current_user
 from app.modules.auth.models import User
 from app.modules.calendar import marks_service, presets_service, summary_service
 from app.modules.calendar.schemas import (
+    CalendarHeatmapRead,
     CalendarMonthRead,
+    CalendarWeekRead,
     DayFlagsRead,
     DayFlagsUpdate,
     DayInspectorSummariesRead,
@@ -164,13 +166,54 @@ def get_tracker_month(
     return summary_service.get_tracker_month(db, current_user.id, tracker_id, year, month)
 
 
+@router.get("/calendar/heatmap", response_model=CalendarHeatmapRead)
+def get_overall_heatmap(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    year: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+    tracker_id: Annotated[uuid.UUID | None, Query()] = None,
+) -> CalendarHeatmapRead:
+    return summary_service.get_overall_heatmap(db, current_user.id, year, tracker_id=tracker_id)
+
+
+@router.get("/trackers/{tracker_id}/calendar/heatmap", response_model=CalendarHeatmapRead)
+def get_tracker_heatmap(
+    tracker_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    year: Annotated[int | None, Query(ge=2000, le=2100)] = None,
+) -> CalendarHeatmapRead:
+    return summary_service.get_tracker_heatmap(db, current_user.id, tracker_id, year)
+
+
+@router.get("/calendar/week", response_model=CalendarWeekRead)
+def get_week_matrix(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    anchor_date: Annotated[date | None, Query(alias="date")] = None,
+    include_archived: Annotated[bool, Query()] = False,
+) -> CalendarWeekRead:
+    return summary_service.get_week_matrix(
+        db,
+        current_user.id,
+        anchor_date=anchor_date,
+        include_archived=include_archived,
+    )
+
+
 @router.get("/calendar/day/{record_date}/summaries", response_model=DayInspectorSummariesRead)
 def get_day_summaries(
     record_date: date,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
+    include_entries: Annotated[bool, Query()] = False,
 ) -> DayInspectorSummariesRead:
-    return summary_service.get_day_inspector_summaries(db, current_user.id, record_date)
+    return summary_service.get_day_inspector_summaries(
+        db,
+        current_user.id,
+        record_date,
+        include_entries=include_entries,
+    )
 
 
 @router.put("/calendar/day/{record_date}/flags", response_model=DayFlagsRead)

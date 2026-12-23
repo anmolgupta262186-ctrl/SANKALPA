@@ -1,0 +1,343 @@
+import { Link, useNavigate } from 'react-router';
+import { ArrowRight, Plus } from 'lucide-react';
+import { ScoreRing } from '../../components/ScoreRing';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import {
+  resolveColorHex,
+  type DashboardTodayRead,
+  type DashboardWidgetRead,
+  type TrackerRead,
+} from '../../lib/platformTypes';
+import { HeatmapGrid } from '../calendar/HeatmapGrid';
+
+export function getWidgetTitle(widget: DashboardWidgetRead, data: DashboardTodayRead): string {
+  if (widget.title_override && widget.title_override.trim()) {
+    return widget.title_override.trim();
+  }
+  const tid = widget.config_json.tracker_id ? String(widget.config_json.tracker_id) : '';
+  const wid = widget.config_json.workspace_id ? String(widget.config_json.workspace_id) : '';
+  switch (widget.widget_type) {
+    case 'score_ring':
+      return 'Daily Progress';
+    case 'calendar_heatmap':
+      return tid && data.tracker_snapshots[tid]
+        ? `${data.tracker_snapshots[tid].tracker_name} Activity`
+        : 'Activity Heatmap (13w)';
+    case 'tracker_kpi':
+      return tid && data.tracker_snapshots[tid]
+        ? data.tracker_snapshots[tid].tracker_name
+        : 'Tracker KPI';
+    case 'tracker_quick_log':
+      return tid && data.tracker_snapshots[tid]
+        ? `Quick Log: ${data.tracker_snapshots[tid].tracker_name}`
+        : 'Quick Log';
+    case 'workspace_summary':
+      return wid && data.workspace_snapshots[wid]
+        ? data.workspace_snapshots[wid].name
+        : 'Workspaces';
+    case 'streak_xp':
+      return 'Consistency & Streak';
+    case 'daily_notes':
+      return 'Recent Calendar Notes';
+  }
+}
+
+export function renderWidgetBody(params: {
+  widget: DashboardWidgetRead;
+  data: DashboardTodayRead;
+  standardTrackers: TrackerRead[];
+  onQuickLog: (tracker: TrackerRead) => void;
+}) {
+  const { widget, data, standardTrackers, onQuickLog } = params;
+  return (
+    <WidgetBodyInner
+      widget={widget}
+      data={data}
+      standardTrackers={standardTrackers}
+      onQuickLog={onQuickLog}
+    />
+  );
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+function WidgetBodyInner({
+  widget,
+  data,
+  standardTrackers,
+  onQuickLog,
+}: {
+  widget: DashboardWidgetRead;
+  data: DashboardTodayRead;
+  standardTrackers: TrackerRead[];
+  onQuickLog: (tracker: TrackerRead) => void;
+}) {
+  const navigate = useNavigate();
+  const tid = widget.config_json.tracker_id ? String(widget.config_json.tracker_id) : '';
+  const wid = widget.config_json.workspace_id ? String(widget.config_json.workspace_id) : '';
+
+  if (widget.widget_type === 'score_ring') {
+    const s = data.today_summary;
+    return (
+      <div className="flex flex-wrap items-center gap-5">
+        <ScoreRing
+          score={null}
+          loggedCount={s.logged_today}
+          totalCategories={Math.max(s.scheduled_today, s.total_standard_trackers, 1)}
+          label="Live score M4"
+        />
+        <div className="grid min-w-[160px] flex-1 grid-cols-2 gap-2.5 text-xs">
+          <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
+            <p className="text-text-muted text-[11px]">Logged Today</p>
+            <p className="metric-value text-text-primary mt-0.5 text-base font-semibold">
+              {s.logged_today}/{s.scheduled_today}
+            </p>
+          </div>
+          <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
+            <p className="text-text-muted text-[11px]">Entries Today</p>
+            <p className="metric-value text-text-primary mt-0.5 text-base font-semibold">
+              {s.total_entries_today}
+            </p>
+          </div>
+          <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
+            <p className="text-text-muted text-[11px]">Achieved</p>
+            <p className="metric-value text-status-complete mt-0.5 text-sm font-semibold">
+              {s.complete_today}
+            </p>
+          </div>
+          <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
+            <p className="text-text-muted text-[11px]">Unlogged</p>
+            <p className="metric-value text-text-secondary mt-0.5 text-sm font-semibold">
+              {s.unlogged_today}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (widget.widget_type === 'calendar_heatmap') {
+    const days = tid ? (data.tracker_heatmaps[tid] ?? data.recent_heatmap) : data.recent_heatmap;
+    return (
+      <div className="flex flex-col gap-2">
+        <HeatmapGrid
+          days={days}
+          weekStartDay={data.week_start_day}
+          today={data.today}
+          compact={true}
+          showLegend={true}
+          ariaLabel={tid ? 'Tracker 13-week heatmap' : 'Overall 13-week heatmap'}
+          onSelectDate={(d) => navigate(`/daily/${d}`)}
+        />
+        <div className="flex justify-end">
+          <Link
+            to="/calendar?view=year"
+            className="text-accent-hover hover:text-text-primary inline-flex items-center gap-1 text-[11px] font-medium"
+          >
+            Full year heatmap
+            <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (widget.widget_type === 'tracker_kpi') {
+    const snap = tid ? data.tracker_snapshots[tid] : undefined;
+    if (!snap) {
+      return (
+        <p className="text-text-muted text-xs">
+          Target tracker is unavailable or archived. Remove or reconfigure this widget.
+        </p>
+      );
+    }
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Badge
+            tone={
+              snap.today_status_kind === 'complete'
+                ? 'elite'
+                : snap.today_status_kind === 'partial'
+                  ? 'steady'
+                  : snap.today_status_kind === 'missed'
+                    ? 'drift'
+                    : 'neutral'
+            }
+          >
+            {snap.today_status_label}
+          </Badge>
+          <span className="metric-value text-text-secondary text-xs">
+            {snap.today_entry_count} {snap.today_entry_count === 1 ? 'entry' : 'entries'} today
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-2 text-xs">
+          <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
+            <p className="text-text-muted text-[10px]">7d Logged</p>
+            <p className="metric-value text-text-primary mt-0.5 text-sm font-semibold">
+              {snap.logged_days_7d}/7
+            </p>
+          </div>
+          <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
+            <p className="text-text-muted text-[10px]">30d Logged</p>
+            <p className="metric-value text-text-primary mt-0.5 text-sm font-semibold">
+              {snap.logged_days_30d}/30
+            </p>
+          </div>
+          <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
+            <p className="text-text-muted text-[10px]">Streak</p>
+            <p className="metric-value text-status-complete mt-0.5 text-sm font-semibold">
+              {snap.current_streak_days}d
+            </p>
+          </div>
+        </div>
+        {snap.today_aggregated_value !== null && (
+          <p className="text-text-secondary text-xs">
+            Today value:{' '}
+            <span className="metric-value text-text-primary font-semibold">
+              {snap.today_aggregated_value}
+              {snap.primary_unit ? ` ${snap.primary_unit}` : ''}
+            </span>
+          </p>
+        )}
+        <Link
+          to={`/trackers/${snap.tracker_id}`}
+          className="text-accent-hover hover:text-text-primary inline-flex items-center gap-1 text-[11px] font-medium"
+        >
+          Open tracker
+          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+        </Link>
+      </div>
+    );
+  }
+
+  if (widget.widget_type === 'tracker_quick_log') {
+    const snap = tid ? data.tracker_snapshots[tid] : undefined;
+    const tracker = tid ? standardTrackers.find((t) => t.id === tid) : undefined;
+    if (!snap || !tracker) {
+      return (
+        <p className="text-text-muted text-xs">
+          Target tracker is unavailable. Remove or reconfigure this widget.
+        </p>
+      );
+    }
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span
+            className="h-3 w-3 shrink-0 rounded-full"
+            style={{ backgroundColor: resolveColorHex(snap.tracker_color_token) }}
+            aria-hidden="true"
+          />
+          <div>
+            <p className="text-text-primary text-xs font-medium">{snap.today_status_label}</p>
+            <p className="text-text-muted metric-value text-[11px]">
+              {snap.today_entry_count} logged today · {snap.current_streak_days}d streak
+            </p>
+          </div>
+        </div>
+        <Button variant="primary" size="sm" onClick={() => onQuickLog(tracker)}>
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          Log
+        </Button>
+      </div>
+    );
+  }
+
+  if (widget.widget_type === 'workspace_summary') {
+    const list = wid
+      ? data.workspace_snapshots[wid]
+        ? [data.workspace_snapshots[wid]]
+        : []
+      : Object.values(data.workspace_snapshots);
+    if (list.length === 0) {
+      return (
+        <p className="text-text-muted text-xs">
+          No active workspaces yet. Create a workspace to group your trackers.
+        </p>
+      );
+    }
+    return (
+      <ul className="flex flex-col gap-2">
+        {list.map((ws) => (
+          <li key={ws.workspace_id}>
+            <Link
+              to={`/w/${ws.slug}`}
+              className="bg-surface-elevated border-border-subtle hover:bg-surface-hover flex items-center justify-between rounded-[var(--radius-sm)] border px-3 py-2 text-xs transition-colors"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: resolveColorHex(ws.color_token) }}
+                  aria-hidden="true"
+                />
+                <span className="text-text-primary truncate font-medium">{ws.name}</span>
+              </div>
+              <span className="metric-value text-text-muted shrink-0 text-[11px]">
+                {ws.logged_today}/{ws.scheduled_today} today · {ws.entries_last_7d} (7d)
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  if (widget.widget_type === 'streak_xp') {
+    const st = data.overall_streak;
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-3 gap-2 text-xs">
+          <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
+            <p className="text-text-muted text-[10px]">Streak</p>
+            <p className="metric-value text-status-complete mt-0.5 text-base font-semibold">
+              {st.current_active_streak_days}d
+            </p>
+          </div>
+          <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
+            <p className="text-text-muted text-[10px]">Active 30d</p>
+            <p className="metric-value text-text-primary mt-0.5 text-base font-semibold">
+              {st.active_days_last_30d}
+            </p>
+          </div>
+          <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-2.5">
+            <p className="text-text-muted text-[10px]">Entries 30d</p>
+            <p className="metric-value text-text-primary mt-0.5 text-base font-semibold">
+              {st.total_entries_last_30d}
+            </p>
+          </div>
+        </div>
+        <p className="text-text-muted text-[11px]">
+          XP, levels, and achievements arrive in Milestone M5.
+        </p>
+      </div>
+    );
+  }
+
+  // daily_notes
+  if (data.recent_notes.length === 0) {
+    return (
+      <p className="text-text-muted text-xs">
+        No overall calendar notes yet. Click any day on the Calendar to add a mark or note.
+      </p>
+    );
+  }
+  return (
+    <ul className="divide-border-subtle divide-y text-xs">
+      {data.recent_notes.map((n) => (
+        <li key={n.record_date} className="flex flex-col gap-0.5 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <Link
+              to={`/daily/${n.record_date}`}
+              className="metric-value text-accent-hover hover:text-text-primary font-medium"
+            >
+              {n.record_date}
+            </Link>
+            <Badge tone="neutral">{n.status_label}</Badge>
+          </div>
+          <p className="text-text-secondary line-clamp-2 text-[11px]">{n.notes}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
