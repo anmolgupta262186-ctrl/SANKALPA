@@ -28,12 +28,15 @@ from app.modules.dashboard.schemas import (
     DashboardTodayRead,
     DashboardTodaySummary,
     DashboardTrackerSnapshot,
+    DashboardTrendPoint,
     DashboardWorkspaceSnapshot,
     WidgetCreate,
     WidgetRead,
     WidgetUpdate,
 )
+from app.modules.gamification import service as gamification_service
 from app.modules.reflections import service as reflections_service
+from app.modules.scoring import repository as scoring_repository
 from app.modules.scoring import service as scoring_service
 from app.modules.trackers.models import Tracker, TrackerField
 from app.modules.trackers.status_resolver import is_tracker_scheduled
@@ -682,6 +685,36 @@ def get_dashboard_today(db: Session, user_id: uuid.UUID) -> DashboardTodayRead:
         else None
     )
 
+    # Batch 7: 30-day persisted daily scores for analytics_trend widget (zero N+1)
+    scores_30d = {
+        sc.record_date: sc
+        for sc in scoring_repository.list_current_scores_in_range(db, user_id, date_30d, today)
+    }
+    heatmap_by_date = {d.record_date: d for d in recent_heatmap}
+    analytics_trend_30d: list[DashboardTrendPoint] = []
+    t_cur = date_30d
+    while t_cur <= today:
+        sc_row = scores_30d.get(t_cur)
+        hm_row = heatmap_by_date.get(t_cur)
+        analytics_trend_30d.append(
+            DashboardTrendPoint(
+                record_date=t_cur,
+                total_score=(
+                    f"{sc_row.total_score:.2f}"
+                    if sc_row is not None and sc_row.is_valid_day and sc_row.total_score is not None
+                    else None
+                ),
+                coverage_pct=f"{sc_row.coverage_pct:.2f}" if sc_row is not None else None,
+                is_valid_day=bool(sc_row and sc_row.is_valid_day),
+                logged_count=hm_row.logged_tracker_count if hm_row is not None else 0,
+                scheduled_count=hm_row.scheduled_tracker_count if hm_row is not None else 0,
+                is_exempt=t_cur in exempt_dates,
+            )
+        )
+        t_cur += timedelta(days=1)
+
+    gamification_summary = gamification_service.get_dashboard_summary(db, user_id)
+
     return DashboardTodayRead(
         today=today,
         timezone=tz,
@@ -713,4 +746,6 @@ def get_dashboard_today(db: Session, user_id: uuid.UUID) -> DashboardTodayRead:
         recent_notes=recent_notes,
         today_score=scoring_service.get_daily_score(db, user_id, today),
         today_reflection=reflections_service.get_daily_summary_for_dashboard(db, user_id, today),
+        gamification=gamification_summary,
+        analytics_trend_30d=analytics_trend_30d,
     )
