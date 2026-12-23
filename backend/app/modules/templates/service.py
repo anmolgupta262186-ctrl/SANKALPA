@@ -20,6 +20,7 @@ from app.modules.templates.schemas import (
 from app.modules.trackers import service as trackers_service
 from app.modules.trackers.schemas import TrackerCreate, TrackerFieldCreate, TrackerRead
 from app.modules.workspaces import service as workspaces_service
+from app.modules.workspaces.constants import RESERVED_CORE_SLUGS
 from app.modules.workspaces.models import Workspace
 
 
@@ -42,10 +43,13 @@ def _to_read(row: TrackerTemplate) -> TemplateRead:
 
 
 def _slugify(name: str) -> str:
-    s = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
-    if len(s) < 2:
+    raw = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
+    # Preserve reserved core slugs verbatim (including 1-char "w") so validation rejects them.
+    if raw in RESERVED_CORE_SLUGS:
+        return raw
+    if len(raw) < 2:
         return f"workspace-{uuid.uuid4().hex[:6]}"
-    return s[:72]
+    return raw[:72]
 
 
 def _keyify(name: str) -> str:
@@ -164,7 +168,7 @@ def instantiate_template(
         and payload.create_suggested_workspace
         and tmpl.suggested_workspace_name
     ):
-        slug = _slugify(tmpl.suggested_workspace_name)
+        slug = workspaces_service.validate_workspace_slug(_slugify(tmpl.suggested_workspace_name))
         existing_ws = workspaces_service.get_workspace_by_slug(db, user_id, slug)
         if existing_ws is not None:
             workspace_id = existing_ws.id

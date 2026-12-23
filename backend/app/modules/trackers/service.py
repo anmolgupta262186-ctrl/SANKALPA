@@ -16,7 +16,7 @@ from app.core.errors import AppError
 from app.core.logging import safe_tracker_log_context
 from app.core.timezones import utc_now
 from app.modules.calendar import summary_service
-from app.modules.dashboard.models import DashboardWidget
+from app.modules.dashboard import service as dashboard_service
 from app.modules.settings import repository as settings_repository
 from app.modules.trackers import repository
 from app.modules.trackers.aggregation_engine import EntryRecord, compute_tracker_aggregations
@@ -511,6 +511,36 @@ def update_tracker(
             )
         tracker.rating_enabled = payload.rating_enabled
 
+    # Validate visibility/scoring transition before mutating or removing widgets (ARD-11)
+    previous_visibility = tracker.visibility
+    next_visibility = payload.visibility if payload.visibility is not None else tracker.visibility
+    transitioning_to_private = previous_visibility == "standard" and next_visibility == "private"
+    if next_visibility == "private":
+        if payload.scoring_enabled is True and not payload.confirm_private_scoring:
+            raise AppError(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                code="PRIVATE_SCORING_CONFIRMATION_REQUIRED",
+                message="Confirm explicitly before enabling scoring on a private tracker.",
+            )
+        if (
+            transitioning_to_private
+            and payload.scoring_enabled is None
+            and tracker.scoring_enabled
+            and not payload.confirm_private_scoring
+        ):
+            # Auto-disable participation on standard->private flip; preserve user scoring config.
+            next_scoring_enabled = False
+        elif payload.scoring_enabled is not None:
+            next_scoring_enabled = payload.scoring_enabled
+        else:
+            next_scoring_enabled = tracker.scoring_enabled
+    else:
+        next_scoring_enabled = (
+            payload.scoring_enabled
+            if payload.scoring_enabled is not None
+            else tracker.scoring_enabled
+        )
+
     tracker.workspace_id = new_ws_id
     tracker.category_id = new_cat_id
     if payload.name is not None:
@@ -527,20 +557,11 @@ def update_tracker(
         tracker.status_config_json = _normalize_status_config(payload.status_config_json)
     if payload.show_in_calendar is not None:
         tracker.show_in_calendar = payload.show_in_calendar
-    if payload.visibility is not None:
-        tracker.visibility = payload.visibility
-    if payload.scoring_enabled is not None:
-        if (
-            payload.scoring_enabled
-            and tracker.visibility == "private"
-            and not payload.confirm_private_scoring
-        ):
-            raise AppError(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                code="PRIVATE_SCORING_CONFIRMATION_REQUIRED",
-                message="Confirm explicitly before enabling scoring on a private tracker.",
-            )
-        tracker.scoring_enabled = payload.scoring_enabled
+    tracker.visibility = next_visibility
+    tracker.scoring_enabled = next_scoring_enabled
+    if transitioning_to_private:
+        # ARD-11: Dashboard widgets must not reference private trackers (no hidden widget flag).
+        dashboard_service.remove_widgets_for_tracker(db, user_id, tracker_id)
     if payload.scoring_weight is not None:
         tracker.scoring_weight = payload.scoring_weight
     if "scoring_rule_type" in payload.model_fields_set:
@@ -585,11 +606,7 @@ def delete_tracker_permanently(
 ) -> None:
     """Cascade delete fields/entries/summaries/marks; keep score snapshots (ARD-14)."""
     tracker = _get_tracker_or_404(db, user_id, tracker_id)
-    tid_str = str(tracker_id)
-    widgets = db.scalars(select(DashboardWidget).where(DashboardWidget.user_id == user_id)).all()
-    for w in widgets:
-        if str(w.config_json.get("tracker_id", "")) == tid_str:
-            db.delete(w)
+    dashboard_service.remove_widgets_for_tracker(db, user_id, tracker_id)
     logger.info("Tracker deleted", extra=safe_tracker_log_context(tracker))
     db.delete(tracker)
     db.commit()

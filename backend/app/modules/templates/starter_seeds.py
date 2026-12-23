@@ -281,7 +281,7 @@ STARTER_TEMPLATE_SEEDS: list[dict[str, Any]] = [
             "external nutrition database dependency."
         ),
         icon="utensils",
-        suggested_workspace_name="Health",
+        suggested_workspace_name="Health & Wellness",
         definition_json=_definition(
             entry_mode="multi_entry",
             scoring_rule_type="composite_weighted",
@@ -396,7 +396,7 @@ STARTER_TEMPLATE_SEEDS: list[dict[str, Any]] = [
             "exemption compatibility."
         ),
         icon="dumbbell",
-        suggested_workspace_name="Health",
+        suggested_workspace_name="Health & Wellness",
         definition_json=_definition(
             entry_mode="multi_entry",
             scoring_rule_type="threshold_linear",
@@ -452,7 +452,7 @@ STARTER_TEMPLATE_SEEDS: list[dict[str, Any]] = [
             "attributed to wake-up date."
         ),
         icon="moon",
-        suggested_workspace_name="Health",
+        suggested_workspace_name="Health & Wellness",
         definition_json=_definition(
             entry_mode="single_daily",
             scoring_rule_type="target_band",

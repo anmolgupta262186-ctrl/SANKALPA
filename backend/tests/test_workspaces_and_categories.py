@@ -273,3 +273,96 @@ def test_categories_depth_cycles_delete_set_null_and_idor(
     ).json()
     child_after = next(c for c in cats_after if c["id"] == cat_child["id"])
     assert child_after["parent_category_id"] is None
+
+
+def test_workspace_tracker_count_consistent_across_all_endpoints(
+    migrated_app: FastAPI, migrated_client: TestClient
+) -> None:
+    headers, _ = _create_user_and_login(
+        migrated_app, migrated_client, "ws_count@example.com", use_setup=True
+    )
+    ws = migrated_client.post(
+        "/api/v1/workspaces",
+        headers=headers,
+        json={"name": "Count Check", "slug": "count-check"},
+    ).json()
+    wid = ws["id"]
+
+    # Create all 4 combinations inside the same workspace:
+    # 1. Active + standard (ONLY this one should be counted in tracker_count)
+    t_std_active = migrated_client.post(
+        "/api/v1/trackers",
+        headers=headers,
+        json={"workspace_id": wid, "name": "Std Active", "visibility": "standard"},
+    ).json()
+    # 2. Archived + standard
+    t_std_arch = migrated_client.post(
+        "/api/v1/trackers",
+        headers=headers,
+        json={"workspace_id": wid, "name": "Std Archived", "visibility": "standard"},
+    ).json()
+    assert (
+        migrated_client.post(
+            f"/api/v1/trackers/{t_std_arch['id']}/archive", headers=headers
+        ).status_code
+        == 200
+    )
+    # 3. Active + private
+    migrated_client.post(
+        "/api/v1/trackers",
+        headers=headers,
+        json={"workspace_id": wid, "name": "Priv Active", "visibility": "private"},
+    )
+    # 4. Archived + private
+    t_priv_arch = migrated_client.post(
+        "/api/v1/trackers",
+        headers=headers,
+        json={"workspace_id": wid, "name": "Priv Archived", "visibility": "private"},
+    ).json()
+    assert (
+        migrated_client.post(
+            f"/api/v1/trackers/{t_priv_arch['id']}/archive", headers=headers
+        ).status_code
+        == 200
+    )
+
+    # All 5 workspace endpoints must report tracker_count == 1
+    ws_list = migrated_client.get("/api/v1/workspaces", headers=headers).json()
+    assert next(w for w in ws_list if w["id"] == wid)["tracker_count"] == 1
+    ws_get = migrated_client.get(f"/api/v1/workspaces/{wid}", headers=headers).json()
+    assert ws_get["tracker_count"] == 1
+    ws_patch = migrated_client.patch(
+        f"/api/v1/workspaces/{wid}",
+        headers=headers,
+        json={"version": ws_get["version"], "name": "Count Check Updated"},
+    ).json()
+    assert ws_patch["tracker_count"] == 1
+    ws_arch = migrated_client.post(f"/api/v1/workspaces/{wid}/archive", headers=headers).json()
+    assert ws_arch["tracker_count"] == 1
+    ws_rest = migrated_client.post(f"/api/v1/workspaces/{wid}/restore", headers=headers).json()
+    assert ws_rest["tracker_count"] == 1
+
+    # Archive the active standard tracker -> tracker_count becomes 0 everywhere,
+    # yet DELETE /workspaces/{id} still returns 409 because 4 trackers remain assigned.
+    assert (
+        migrated_client.post(
+            f"/api/v1/trackers/{t_std_active['id']}/archive", headers=headers
+        ).status_code
+        == 200
+    )
+    assert (
+        next(
+            w
+            for w in migrated_client.get("/api/v1/workspaces", headers=headers).json()
+            if w["id"] == wid
+        )["tracker_count"]
+        == 0
+    )
+    assert (
+        migrated_client.get(f"/api/v1/workspaces/{wid}", headers=headers).json()["tracker_count"]
+        == 0
+    )
+    del_resp = migrated_client.delete(f"/api/v1/workspaces/{wid}", headers=headers)
+    assert del_resp.status_code == 409
+    assert del_resp.json()["error"]["code"] == "WORKSPACE_NOT_EMPTY"
+    assert del_resp.json()["error"]["details"]["tracker_count"] == 4

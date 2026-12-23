@@ -53,12 +53,32 @@ def count_trackers_in_workspace(
     user_id: uuid.UUID,
     workspace_id: uuid.UUID,
 ) -> int:
+    """Count ALL assigned trackers (incl. private/archived) strictly for delete_workspace guard."""
     count = db.scalar(
         select(func.count())
         .select_from(Tracker)
         .where(
             Tracker.user_id == user_id,
             Tracker.workspace_id == workspace_id,
+        )
+    )
+    return int(count or 0)
+
+
+def count_standard_active_trackers_in_workspace(
+    db: Session,
+    user_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+) -> int:
+    """Count active, standard trackers in one workspace (matches list_workspaces semantics)."""
+    count = db.scalar(
+        select(func.count())
+        .select_from(Tracker)
+        .where(
+            Tracker.user_id == user_id,
+            Tracker.workspace_id == workspace_id,
+            Tracker.is_archived.is_(False),
+            Tracker.visibility == "standard",
         )
     )
     return int(count or 0)

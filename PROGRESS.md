@@ -14,7 +14,7 @@
 | :---: | :--- | :--- | :--- |
 | **M0** | Research & architecture | **Completed (`m0-complete`)** | Committed at `af0b0e8`, tagged `m0-complete` on `master` |
 | **M1** | Project foundation & core app | **Implemented on Branch (`3f9f262` ancestor) — Pending `ARD-08` Gate** | Includes security hardening (`837a846`), Web Locks refresh (`8f21e00`), & local recovery CLI (`3f9f262`). **Pending manual browser verification, issue fixes, git verification & final M1 readiness report. DO NOT merge/tag yet.** |
-| **M2** | Core platform engine (`0002a` [`1`] + `0002b` [`10`] = `11` tables; `25` total) | **Implemented & Verified on Branch (`milestone/m2-platform-core`)** | Stage 1 (`c941f2c`) + audit fixes + Stages 2–8 implemented (`85` pytest, `25` Vitest, ruff, mypy strict, eslint, prettier, tsc, vite build green). Pending manual live browser review & explicit approval before merge/tag *(Vault gated independently per `Q9`)* |
+| **M2** | Core platform engine (`0002a` [`1`] + `0002b` [`10`] = `11` tables; `25` total) | **Implemented & Hardened on Branch (`milestone/m2-platform-core`)** | Stage 1 (`c941f2c`) + audit fixes + Stages 2–8 + final bug-fix hardening batch (`90` pytest, `25` Vitest, ruff, mypy strict, eslint, prettier, tsc, vite build, `18/18` live API regression checks green). Fixed template reserved-slug bypass (+ starter `"Health"` → `"Health & Wellness"`), `standard -> private` transition (auto-disable scoring while preserving config + transactional dashboard-widget removal + `list_widgets` defense-in-depth), and unified workspace `tracker_count` (active standard only; `delete_workspace` keeps full-count `409` guard). Pending manual live browser review & explicit approval before merge/tag *(Vault gated independently per `Q9`)* |
 | **M3** | Full calendar suite & dashboard widgets | Not Started | 52–53w Yearly GitHub Heatmap, Weekly Matrix, interactive `sm`/`md`/`lg` widgets, dynamic `Cmd/Ctrl+K` (excludes private/Vault) |
 | **M4** | Scoring `v2.0.0` & reflections (`0003`) | Not Started | `ARD-05` 8 conditions, configurable coverage, `v1.0.0` preserved, core reflections |
 | **M5** | Analytics & intelligence (`0004`) | Not Started | Trends, comparisons, Pearson `r` (`n >= 14`), XP/streaks |
@@ -39,7 +39,7 @@
 | [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) | Updated | Approved M2 (`11` tables; `25` total, `ARD-01`–`ARD-15`) vs M3 split (`Q6`), `ARD-08`/`ARD-07` gates, risk register (`R-01`–`R-18`) |
 | [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md) | Updated | Current status, approved `ARD-01`–`ARD-15` (w/ rationale & consequences), resolved `Q1`–`Q12`, `25`-table accounting, M1 gate, next steps |
 | [M1_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M1_PLAN.md) | Preserved | Executed M1 foundation checkpoint reference (unmodified) |
-| [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | **Updated** | Approved 8-stage M2 plan (pre-implementation; `0002a`/`0002b`, `ARD-01`–`ARD-15`, `Q1`–`Q12`, readiness checklist) |
+| [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | **Updated** | Executed 8-stage M2 plan (`0002a`/`0002b`, `ARD-01`–`ARD-15`, `Q1`–`Q12`; implemented & hardened on `milestone/m2-platform-core`, awaiting manual browser verification & merge/tag approval) |
 
 ---
 
@@ -125,7 +125,7 @@
 
 ## 6. Next Steps
 
-1. **Review & Commit Approval:** Review the exact documentation diff for approved **`ARD-15`**, Universal Tracking Modes clarification (`manual_input` / `yes_no`), & **`Q10`–`Q12`**, and give separate approval before committing on `docs/m2-architecture-planning`.
-2. **M1 Gate (`ARD-08`):** Complete pending manual browser verification of M1, fix any issues, verify working tree & branch history, present final M1 readiness report, and wait for explicit merge/tag approval.
-3. **Independent Vault Gate (`ARD-07` / `R-06` / `Q9`):** Evaluate `gocryptfs` independently without blocking M1 sign-off or M2 planning before designing `000x_private_vault`.
-4. **Begin M2:** Only after explicit start approval and `ARD-08` completion, branch `milestone/m2-platform-core` and execute Stages 1–8 of [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md).
+1. **M1 Gate (`ARD-08`):** Complete pending manual browser verification of M1, fix any issues, reconcile sibling commits (`9aa9e8a`, `26f243e`) on `milestone/m1-foundation`, present final M1 readiness report, and wait for explicit merge/tag approval.
+2. **M2 Manual Browser Verification:** Start Chrome with remote debugging or walk through the 7 critical M2 flows manually against the live stack (login/recovery, dashboard/widgets, workspaces/categories, tracker studio/entries/aggregations, calendar/daily inspector, template gallery, private tracker isolation & Settings `hide_private_mode`).
+3. **Independent Vault Gate (`ARD-07` / `R-06` / `Q9`):** Evaluate `gocryptfs` independently without blocking M1 sign-off or M2 completion before designing `000x_private_vault`.
+4. **Release / Merge Gate:** Do NOT merge branches or create milestone tags until explicit user approval. *(Note: pre-existing edge case — saving a `yes_no` tracker as a custom template copies its reserved `achieved` field and fails re-instantiation with `422 RESERVED_FIELD_KEY`; track for follow-up if needed.)*

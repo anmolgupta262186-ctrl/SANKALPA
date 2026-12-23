@@ -10,7 +10,7 @@ from app.core.errors import AppError
 from app.core.timezones import utc_now
 from app.modules.dashboard.models import DashboardWidget
 from app.modules.workspaces import repository
-from app.modules.workspaces.constants import RESERVED_CORE_SLUGS
+from app.modules.workspaces.constants import RESERVED_CORE_SLUGS, SLUG_RE, normalize_slug
 from app.modules.workspaces.models import TrackerCategory, Workspace
 from app.modules.workspaces.schemas import (
     CategoryCreate,
@@ -67,6 +67,21 @@ def _assert_slug_allowed(slug: str) -> None:
         )
 
 
+def validate_workspace_slug(slug: str) -> str:
+    """Normalize and validate a workspace slug against format and reserved core routes."""
+    normalized = normalize_slug(slug)
+    _assert_slug_allowed(normalized)
+    if not (2 <= len(normalized) <= 80) or not SLUG_RE.match(normalized):
+        raise AppError(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="VALIDATION_ERROR",
+            message=(
+                "Workspace slug must be 2-80 lowercase letters, digits, and single hyphens only."
+            ),
+        )
+    return normalized
+
+
 def list_workspaces(
     db: Session,
     user_id: uuid.UUID,
@@ -90,7 +105,7 @@ def get_workspace(
             code="WORKSPACE_NOT_FOUND",
             message="Workspace not found.",
         )
-    count = repository.count_trackers_in_workspace(db, user_id, row.id)
+    count = repository.count_standard_active_trackers_in_workspace(db, user_id, row.id)
     return _to_workspace_read(row, count)
 
 
@@ -123,19 +138,19 @@ def create_workspace(
     user_id: uuid.UUID,
     payload: WorkspaceCreate,
 ) -> WorkspaceRead:
-    _assert_slug_allowed(payload.slug)
-    existing = repository.get_workspace_by_slug(db, user_id, payload.slug)
+    slug = validate_workspace_slug(payload.slug)
+    existing = repository.get_workspace_by_slug(db, user_id, slug)
     if existing is not None:
         raise AppError(
             status_code=status.HTTP_409_CONFLICT,
             code="DUPLICATE_SLUG",
-            message=f"A workspace with slug '{payload.slug}' already exists.",
+            message=f"A workspace with slug '{slug}' already exists.",
         )
     now = utc_now()
     row = Workspace(
         id=uuid.uuid4(),
         user_id=user_id,
-        slug=payload.slug,
+        slug=slug,
         name=payload.name,
         description=payload.description,
         icon=payload.icon,
@@ -173,15 +188,15 @@ def update_workspace(
             details={"expected_version": payload.version, "actual_version": row.version},
         )
     if payload.slug is not None and payload.slug != row.slug:
-        _assert_slug_allowed(payload.slug)
-        clash = repository.get_workspace_by_slug(db, user_id, payload.slug)
+        slug = validate_workspace_slug(payload.slug)
+        clash = repository.get_workspace_by_slug(db, user_id, slug)
         if clash is not None and clash.id != row.id:
             raise AppError(
                 status_code=status.HTTP_409_CONFLICT,
                 code="DUPLICATE_SLUG",
-                message=f"A workspace with slug '{payload.slug}' already exists.",
+                message=f"A workspace with slug '{slug}' already exists.",
             )
-        row.slug = payload.slug
+        row.slug = slug
     if payload.name is not None:
         row.name = payload.name
     if "description" in payload.model_fields_set:
@@ -196,7 +211,7 @@ def update_workspace(
     row.updated_at_utc = utc_now()
     db.commit()
     db.refresh(row)
-    count = repository.count_trackers_in_workspace(db, user_id, row.id)
+    count = repository.count_standard_active_trackers_in_workspace(db, user_id, row.id)
     return _to_workspace_read(row, count)
 
 
@@ -219,7 +234,7 @@ def set_workspace_archived(
     row.updated_at_utc = utc_now()
     db.commit()
     db.refresh(row)
-    count = repository.count_trackers_in_workspace(db, user_id, row.id)
+    count = repository.count_standard_active_trackers_in_workspace(db, user_id, row.id)
     return _to_workspace_read(row, count)
 
 

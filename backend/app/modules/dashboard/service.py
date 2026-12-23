@@ -110,9 +110,38 @@ def _ensure_starter_widgets(db: Session, user_id: uuid.UUID) -> None:
     db.commit()
 
 
+def remove_widgets_for_tracker(
+    db: Session,
+    user_id: uuid.UUID,
+    tracker_id: uuid.UUID,
+) -> int:
+    """Delete dashboard widgets referencing tracker_id without committing (caller owns tx)."""
+    tid_str = str(tracker_id)
+    removed = 0
+    for widget in repository.list_widgets(db, user_id):
+        if str((widget.config_json or {}).get("tracker_id", "")) == tid_str:
+            db.delete(widget)
+            removed += 1
+    return removed
+
+
 def list_widgets(db: Session, user_id: uuid.UUID) -> list[WidgetRead]:
     _ensure_starter_widgets(db, user_id)
-    return [_to_read(r) for r in repository.list_widgets(db, user_id)]
+    private_tracker_ids = {
+        str(tid)
+        for tid in db.scalars(
+            select(Tracker.id).where(
+                Tracker.user_id == user_id,
+                Tracker.visibility == "private",
+            )
+        ).all()
+    }
+    rows = repository.list_widgets(db, user_id)
+    return [
+        _to_read(r)
+        for r in rows
+        if str((r.config_json or {}).get("tracker_id", "")) not in private_tracker_ids
+    ]
 
 
 def create_widget(db: Session, user_id: uuid.UUID, payload: WidgetCreate) -> WidgetRead:
