@@ -1,8 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Folder, FolderPlus, Plus, Search } from 'lucide-react';
+import {
+  Activity,
+  Calendar,
+  CalendarDays,
+  CalendarRange,
+  Folder,
+  FolderPlus,
+  Plus,
+  Search,
+} from 'lucide-react';
 import { usePlatform } from '../app/providers/PlatformProvider';
 import { APP_ROUTES } from '../app/routes';
+import { getLocalTodayIso, shiftIsoDate } from '../lib/format';
 import { Modal } from './ui/Modal';
 
 interface CommandPaletteProps {
@@ -14,10 +24,23 @@ interface PaletteItem {
   id: string;
   label: string;
   group: string;
-  kind: 'route' | 'workspace' | 'action';
+  kind: 'route' | 'workspace' | 'tracker' | 'date' | 'action';
   path?: string;
   action?: () => void;
   Icon: typeof Search;
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isValidIsoDate(value: string): boolean {
+  if (!ISO_DATE_RE.test(value)) return false;
+  const parts = value.split('-').map(Number);
+  const y = parts[0] ?? 0;
+  const m = parts[1] ?? 0;
+  const d = parts[2] ?? 0;
+  if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.toISOString().slice(0, 10) === value;
 }
 
 function CommandPaletteBody({ onClose }: { onClose: () => void }) {
@@ -25,10 +48,14 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const navigate = useNavigate();
-  const { workspaces, openAddTracker, openCreateWorkspace } = usePlatform();
+  const { workspaces, standardTrackers, userTimezone, openAddTracker, openCreateWorkspace } =
+    usePlatform();
 
   // Never indexes private trackers or Private Vault entries (ARD-11, ARD-07).
   const allItems = useMemo<PaletteItem[]>(() => {
+    const todayIso = getLocalTodayIso(userTimezone);
+    const yesterdayIso = shiftIsoDate(todayIso, -1);
+
     const actions: PaletteItem[] = [
       {
         id: 'action-add-tracker',
@@ -47,6 +74,40 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
         Icon: FolderPlus,
       },
     ];
+    const dateJumps: PaletteItem[] = [
+      {
+        id: 'date-today',
+        label: `Today (${todayIso})`,
+        group: 'Date Jump',
+        kind: 'date',
+        path: `/daily/${todayIso}`,
+        Icon: CalendarDays,
+      },
+      {
+        id: 'date-yesterday',
+        label: `Yesterday (${yesterdayIso})`,
+        group: 'Date Jump',
+        kind: 'date',
+        path: `/daily/${yesterdayIso}`,
+        Icon: CalendarDays,
+      },
+      {
+        id: 'cal-year',
+        label: 'Yearly Activity Heatmap',
+        group: 'Calendar',
+        kind: 'route',
+        path: '/calendar?view=year',
+        Icon: CalendarRange,
+      },
+      {
+        id: 'cal-week',
+        label: 'Weekly Tracking Matrix',
+        group: 'Calendar',
+        kind: 'route',
+        path: '/calendar?view=week',
+        Icon: Calendar,
+      },
+    ];
     const routes: PaletteItem[] = APP_ROUTES.map((r) => ({
       id: `route-${r.path}`,
       label: r.label,
@@ -55,6 +116,16 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
       path: r.path,
       Icon: r.icon,
     }));
+    const trackerItems: PaletteItem[] = standardTrackers
+      .filter((t) => t.visibility === 'standard' && !t.is_archived)
+      .map((t) => ({
+        id: `tracker-${t.id}`,
+        label: t.name,
+        group: 'Standard Trackers',
+        kind: 'tracker',
+        path: `/trackers/${t.id}`,
+        Icon: Activity,
+      }));
     const wsItems: PaletteItem[] = workspaces.map((w) => ({
       id: `ws-${w.id}`,
       label: w.name,
@@ -63,17 +134,33 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
       path: `/w/${w.slug}`,
       Icon: Folder,
     }));
-    return [...actions, ...routes, ...wsItems];
-  }, [workspaces, openAddTracker, openCreateWorkspace]);
+    return [...actions, ...dateJumps, ...trackerItems, ...wsItems, ...routes];
+  }, [workspaces, standardTrackers, userTimezone, openAddTracker, openCreateWorkspace]);
 
   const filtered = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    if (!normalized) return allItems;
-    return allItems.filter(
-      (item) =>
-        item.label.toLowerCase().includes(normalized) ||
-        item.group.toLowerCase().includes(normalized),
-    );
+    const trimmed = query.trim();
+    const normalized = trimmed.toLowerCase();
+    const base = !normalized
+      ? allItems
+      : allItems.filter(
+          (item) =>
+            item.label.toLowerCase().includes(normalized) ||
+            item.group.toLowerCase().includes(normalized),
+        );
+    if (isValidIsoDate(trimmed)) {
+      return [
+        {
+          id: `jump-${trimmed}`,
+          label: `Jump to ${trimmed}`,
+          group: 'Date Jump',
+          kind: 'date' as const,
+          path: `/daily/${trimmed}`,
+          Icon: CalendarDays,
+        },
+        ...base,
+      ];
+    }
+    return base;
   }, [query, allItems]);
 
   useEffect(() => {
@@ -123,7 +210,7 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
               }
             }
           }}
-          placeholder="Jump to a page, workspace, or action..."
+          placeholder="Search trackers, workspaces, pages, or YYYY-MM-DD..."
           aria-label="Search routes"
           className="bg-surface border-border-default text-text-primary placeholder:text-text-muted focus:border-accent-hover h-10 w-full rounded-[var(--radius-sm)] border pr-3 pl-9 text-sm"
         />
@@ -131,7 +218,7 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
 
       <div role="listbox" aria-label="Routes" className="max-h-72 overflow-y-auto">
         {filtered.length === 0 ? (
-          <p className="text-text-muted px-3 py-6 text-center text-sm">No matching routes.</p>
+          <p className="text-text-muted px-3 py-6 text-center text-sm">No matching items.</p>
         ) : (
           <ul className="flex flex-col gap-1">
             {filtered.map((item, idx) => {
@@ -163,8 +250,8 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
       </div>
 
       <p className="text-text-muted border-border-subtle border-t pt-2 text-[11px]">
-        Use ↑/↓ and Enter to navigate, Esc to close. Private trackers and Vault entries are never
-        indexed.
+        Use ↑/↓ and Enter to navigate, Esc to close. Type YYYY-MM-DD to jump to a day. Private
+        trackers and Vault entries are never indexed.
       </p>
     </div>
   );

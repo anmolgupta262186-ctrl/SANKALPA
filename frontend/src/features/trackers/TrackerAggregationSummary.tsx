@@ -7,6 +7,7 @@ import { Select } from '../../components/ui/Select';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { apiClient } from '../../lib/apiClient';
 import { extractErrorMessage } from '../../lib/errors';
+import { formatRateAsPercent } from '../../lib/format';
 import type {
   AggregationPeriod,
   FieldAggregationStat,
@@ -192,7 +193,7 @@ export function TrackerAggregationSummary({
                 <div className="bg-surface-elevated border-border-subtle rounded-[var(--radius-sm)] border p-3">
                   <p className="text-text-muted text-[11px]">Achievement Rate</p>
                   <p className="metric-value text-text-primary mt-0.5 text-base font-semibold">
-                    {data.totals.yes_no_summary.achievement_rate ?? '—'}
+                    {formatRateAsPercent(data.totals.yes_no_summary.achievement_rate)}
                   </p>
                 </div>
               </>
