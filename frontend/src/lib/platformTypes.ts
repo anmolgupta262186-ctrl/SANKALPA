@@ -493,6 +493,21 @@ export interface DayMarkUpsert {
   version?: number | null;
 }
 
+export interface DayEntrySnippet {
+  id: string;
+  tracker_id: string;
+  record_date: string;
+  occurred_at_utc: string;
+  values_json: Record<string, unknown>;
+  primary_numeric_value: string | null;
+  primary_boolean_value: boolean | null;
+  computed_status_key: string;
+  status_override_key: string | null;
+  notes: string | null;
+  source: EntrySource;
+  version: number;
+}
+
 export interface DailySummaryRead {
   id: string;
   user_id: string;
@@ -518,6 +533,7 @@ export interface DailySummaryRead {
   rating_scale_max: string | null;
   rating_explanation_json: Record<string, unknown> | null;
   updated_at_utc: string;
+  entries?: DayEntrySnippet[];
 }
 
 export interface DayFlagsRead {
@@ -536,6 +552,8 @@ export interface CalendarMonthDay {
   status_kind: SummaryStatusKind;
   status_source: string;
   status_color_token: string;
+  entry_count?: number;
+  aggregated_value?: string | null;
   logged_tracker_count: number;
   scheduled_tracker_count: number;
   has_manual_mark: boolean;
@@ -553,7 +571,106 @@ export interface CalendarMonthRead {
   month: number;
   scope: 'overall' | 'tracker';
   tracker_id: string | null;
+  today?: string | null;
+  timezone?: string | null;
+  week_start_day?: number;
   days: CalendarMonthDay[];
+}
+
+export interface CalendarHeatmapDay {
+  record_date: string;
+  status_key: string;
+  status_label: string;
+  status_kind: SummaryStatusKind;
+  status_source: string;
+  status_color_token: string;
+  intensity: number;
+  entry_count: number;
+  logged_tracker_count: number;
+  scheduled_tracker_count: number;
+  has_manual_mark: boolean;
+  has_notes: boolean;
+  is_rest_day: boolean;
+  is_sick_or_travel_day: boolean;
+  computed_rating?: string | null;
+  rating_scale_max?: string | null;
+}
+
+export interface HeatmapStats {
+  active_days: number;
+  complete_days: number;
+  partial_days: number;
+  missed_days: number;
+  exempt_days: number;
+  manual_mark_days: number;
+  unlogged_days: number;
+  total_entries: number;
+}
+
+export interface CalendarHeatmapRead {
+  year: number;
+  is_leap_year: boolean;
+  total_days: number;
+  week_start_day: number;
+  timezone: string;
+  today: string;
+  scope: 'overall' | 'tracker';
+  tracker_id: string | null;
+  tracker_name: string | null;
+  available_years: number[];
+  stats: HeatmapStats;
+  days: CalendarHeatmapDay[];
+}
+
+export interface CalendarWeekDayHeader {
+  record_date: string;
+  day_of_week: number;
+  is_today: boolean;
+  is_rest_day: boolean;
+  is_sick_or_travel_day: boolean;
+  overall_mark: DayMarkRead | null;
+}
+
+export interface CalendarWeekCell {
+  record_date: string;
+  is_scheduled: boolean;
+  is_exempt: boolean;
+  entry_count: number;
+  aggregated_value: string | null;
+  status_key: string;
+  status_label: string;
+  status_kind: SummaryStatusKind;
+  status_source: string;
+  status_color_token: string;
+  has_manual_mark: boolean;
+  has_notes: boolean;
+  computed_rating: string | null;
+  rating_scale_max: string | null;
+}
+
+export interface CalendarWeekTrackerRow {
+  tracker_id: string;
+  tracker_name: string;
+  tracker_icon: string;
+  tracker_color_token: string;
+  tracking_mode: TrackingMode;
+  entry_mode: EntryMode;
+  workspace_id: string | null;
+  workspace_name: string | null;
+  is_archived: boolean;
+  cells: CalendarWeekCell[];
+  week_logged_days: number;
+  week_complete_days: number;
+  week_total_entries: number;
+}
+
+export interface CalendarWeekRead {
+  start_date: string;
+  end_date: string;
+  today: string;
+  timezone: string;
+  days: CalendarWeekDayHeader[];
+  rows: CalendarWeekTrackerRow[];
 }
 
 export interface DayInspectorSummariesRead {
@@ -575,4 +692,98 @@ export interface DashboardWidgetRead {
   created_at_utc: string;
   updated_at_utc: string;
   version: number;
+}
+
+export interface WidgetCreate {
+  widget_type: WidgetType;
+  title_override?: string | null;
+  config_json?: Record<string, unknown>;
+  is_pinned?: boolean;
+  size?: WidgetSize;
+  sort_order?: number;
+}
+
+export interface WidgetUpdate {
+  version: number;
+  title_override?: string | null;
+  config_json?: Record<string, unknown>;
+  is_pinned?: boolean;
+  size?: WidgetSize;
+  sort_order?: number;
+}
+
+export interface DashboardTodaySummary {
+  total_standard_trackers: number;
+  scheduled_today: number;
+  logged_today: number;
+  complete_today: number;
+  partial_today: number;
+  missed_today: number;
+  unlogged_today: number;
+  total_entries_today: number;
+  overall_mark: DayMarkRead | null;
+  flags: DayFlagsRead | null;
+}
+
+export interface DashboardTrackerSnapshot {
+  tracker_id: string;
+  tracker_name: string;
+  tracker_icon: string;
+  tracker_color_token: string;
+  tracking_mode: TrackingMode;
+  entry_mode: EntryMode;
+  primary_unit: string | null;
+  today_status_kind: SummaryStatusKind;
+  today_status_label: string;
+  today_status_source: string;
+  today_status_color_token: string;
+  today_entry_count: number;
+  today_aggregated_value: string | null;
+  today_rating: string | null;
+  today_rating_scale_max: string | null;
+  logged_days_7d: number;
+  complete_days_7d: number;
+  logged_days_30d: number;
+  complete_days_30d: number;
+  current_streak_days: number;
+}
+
+export interface DashboardWorkspaceSnapshot {
+  workspace_id: string;
+  slug: string;
+  name: string;
+  color_token: string;
+  icon: string;
+  tracker_count: number;
+  scheduled_today: number;
+  logged_today: number;
+  entries_last_7d: number;
+}
+
+export interface DashboardStreakSummary {
+  current_active_streak_days: number;
+  active_days_last_30d: number;
+  total_entries_last_30d: number;
+}
+
+export interface DashboardRecentNote {
+  record_date: string;
+  status_label: string;
+  status_kind: PresetStatusKind;
+  color_token: string;
+  notes: string;
+}
+
+export interface DashboardTodayRead {
+  today: string;
+  timezone: string;
+  week_start_day: number;
+  widgets: DashboardWidgetRead[];
+  today_summary: DashboardTodaySummary;
+  tracker_snapshots: Record<string, DashboardTrackerSnapshot>;
+  workspace_snapshots: Record<string, DashboardWorkspaceSnapshot>;
+  overall_streak: DashboardStreakSummary;
+  recent_heatmap: CalendarHeatmapDay[];
+  tracker_heatmaps: Record<string, CalendarHeatmapDay[]>;
+  recent_notes: DashboardRecentNote[];
 }

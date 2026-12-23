@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { usePlatform } from '../../app/providers/PlatformProvider';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -8,6 +9,7 @@ import { ErrorBanner } from '../../components/ui/ErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { apiClient } from '../../lib/apiClient';
 import { extractErrorMessage } from '../../lib/errors';
+import { formatTimeShort, getLocalTodayIso, shiftIsoDate } from '../../lib/format';
 import {
   resolveColorHex,
   type DayInspectorSummariesRead,
@@ -15,16 +17,12 @@ import {
 } from '../../lib/platformTypes';
 import { ManualMarkPopover } from './ManualMarkPopover';
 
-function shiftDate(dateStr: string, deltaDays: number): string {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, (d ?? 1) + deltaDays));
-  return dt.toISOString().slice(0, 10);
-}
-
 export function DailyInspectorPage() {
   const { date } = useParams<{ date: string }>();
   const navigate = useNavigate();
-  const dateStr = date ?? new Date().toISOString().slice(0, 10);
+  const { userTimezone } = usePlatform();
+  const todayIso = getLocalTodayIso(userTimezone);
+  const dateStr = date ?? todayIso;
 
   const [data, setData] = useState<DayInspectorSummariesRead | null>(null);
   const [presets, setPresets] = useState<StatusPresetRead[]>([]);
@@ -39,7 +37,7 @@ export function DailyInspectorPage() {
     setError(null);
     try {
       const [dayRes, presetRes] = await Promise.all([
-        apiClient.getDaySummaries(dateStr),
+        apiClient.getDaySummaries(dateStr, true),
         apiClient.listStatusPresets(false),
       ]);
       setData(dayRes);
@@ -56,7 +54,7 @@ export function DailyInspectorPage() {
     const run = async () => {
       try {
         const [dayRes, presetRes] = await Promise.all([
-          apiClient.getDaySummaries(dateStr),
+          apiClient.getDaySummaries(dateStr, true),
           apiClient.listStatusPresets(false),
         ]);
         if (!active) return;
@@ -126,7 +124,7 @@ export function DailyInspectorPage() {
             variant="secondary"
             size="sm"
             aria-label="Previous day"
-            onClick={() => navigate(`/daily/${shiftDate(dateStr, -1)}`)}
+            onClick={() => navigate(`/daily/${shiftIsoDate(dateStr, -1)}`)}
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -135,10 +133,15 @@ export function DailyInspectorPage() {
             variant="secondary"
             size="sm"
             aria-label="Next day"
-            onClick={() => navigate(`/daily/${shiftDate(dateStr, 1)}`)}
+            onClick={() => navigate(`/daily/${shiftIsoDate(dateStr, 1)}`)}
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Button>
+          {dateStr !== todayIso && (
+            <Button variant="ghost" size="sm" onClick={() => navigate(`/daily/${todayIso}`)}>
+              Today
+            </Button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -249,6 +252,30 @@ export function DailyInspectorPage() {
                         <p className="text-text-secondary text-[11px]">
                           Rating trace: {String(s.rating_explanation_json.summary ?? '')}
                         </p>
+                      )}
+                      {s.entries && s.entries.length > 0 && (
+                        <ul className="border-border-subtle mt-1.5 space-y-1 border-l-2 pl-2.5">
+                          {s.entries.map((entry) => (
+                            <li
+                              key={entry.id}
+                              className="text-text-secondary flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                            >
+                              <span className="metric-value text-text-muted">
+                                {formatTimeShort(entry.occurred_at_utc, userTimezone)}
+                              </span>
+                              <span className="text-text-primary flex-1 truncate">
+                                {entry.primary_numeric_value !== null
+                                  ? entry.primary_numeric_value
+                                  : entry.primary_boolean_value !== null
+                                    ? entry.primary_boolean_value
+                                      ? 'Achieved'
+                                      : 'Not Achieved'
+                                    : entry.computed_status_key}
+                                {entry.notes ? ` — ${entry.notes}` : ''}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
                       )}
                     </li>
                   ))}

@@ -6,6 +6,8 @@ interface PlatformContextValue {
   workspaces: WorkspaceRead[];
   standardTrackers: TrackerRead[];
   hidePrivateMode: boolean;
+  userTimezone: string;
+  weekStartDay: number;
   setHidePrivateMode: (val: boolean) => void;
   refreshPlatform: () => Promise<void>;
   openAddTracker: () => void;
@@ -30,6 +32,8 @@ export function PlatformProvider({
   const [workspaces, setWorkspaces] = useState<WorkspaceRead[]>([]);
   const [standardTrackers, setStandardTrackers] = useState<TrackerRead[]>([]);
   const [hidePrivateMode, setHidePrivateMode] = useState(false);
+  const [userTimezone, setUserTimezone] = useState('Asia/Kolkata');
+  const [weekStartDay, setWeekStartDay] = useState(1);
 
   const refreshPlatform = useCallback(async () => {
     try {
@@ -41,6 +45,8 @@ export function PlatformProvider({
       setWorkspaces(ws);
       setStandardTrackers(trks);
       setHidePrivateMode(settings.hide_private_mode);
+      setUserTimezone(settings.timezone);
+      setWeekStartDay(settings.week_start_day);
     } catch {
       // Keep current state cleanly if offline or mid-test mock
     }
@@ -59,6 +65,8 @@ export function PlatformProvider({
         setWorkspaces(ws);
         setStandardTrackers(trks);
         setHidePrivateMode(settings.hide_private_mode);
+        setUserTimezone(settings.timezone);
+        setWeekStartDay(settings.week_start_day);
       } catch {
         // Keep current state cleanly if offline or mid-test mock
       }
@@ -75,6 +83,8 @@ export function PlatformProvider({
         workspaces,
         standardTrackers,
         hidePrivateMode,
+        userTimezone,
+        weekStartDay,
         setHidePrivateMode,
         refreshPlatform,
         openAddTracker: onOpenAddTracker,
@@ -94,6 +104,8 @@ export function usePlatform(): PlatformContextValue {
       workspaces: [],
       standardTrackers: [],
       hidePrivateMode: false,
+      userTimezone: 'Asia/Kolkata',
+      weekStartDay: 1,
       setHidePrivateMode: () => {},
       refreshPlatform: async () => {},
       openAddTracker: () => {},
