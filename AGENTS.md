@@ -1,7 +1,7 @@
 # AGENTS.md — SANKALPA Engineering & Collaboration Rules
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Current Milestone:** M2 — Core Platform Engine (Stage 1 audit fixes + Stages 2–8 + hardening & custom `yes_no` template round-trip fix implemented and verified on `milestone/m2-platform-core` — `91` pytest, `25` Vitest, lint/typecheck/build, live API, and **all 10 real Google Chrome 159 CDP flows passed with 0 console/network errors**; **NOT yet merged or tagged**). M1 remains unmerged/untagged per modified `ARD-08`. Platform Architecture Revision v2.0 (`ARD-01`–`ARD-15` & `Q1`–`Q12`) **approved `2026-12-21`**.  
+> **Current Milestone:** M1/M2 Integration Reconciliation (`reconcile/m1-m2-integration`, branched from `milestone/m2-platform-core` @ `d84a02d`; tag `m2-complete` preserved unchanged). `ARD-08` verification completed; SVG favicon (`11f5c84`, cherry-picked from `9aa9e8a`) integrated; local CLI recovery reset-token revocation fix (`997a3ae`) committed; [docs/ACCOUNT_RECOVERY.md](file:///home/anmol-gupta/Projects/SANKALPA/docs/ACCOUNT_RECOVERY.md) ported & updated for M1/M2. Verified: `93` pytest, `25` Vitest, ruff/ruff-format/mypy strict, eslint/prettier/tsc/vite build, Alembic `0001 -> 0002a -> 0002b`, live API + CLI recovery regression, and real Google Chrome `159.0.8154.58` CDP favicon check (`/favicon.svg` `200`, `0` `/favicon.ico` `404`s, `0` console/page errors; only expected unauthenticated `POST /api/v1/auth/refresh` `401` on `/login`). **NOT yet merged into `master`; `m1-complete` tag NOT yet created** pending explicit user approval. Platform Architecture Revision v2.0 (`ARD-01`–`ARD-15` & `Q1`–`Q12`) **approved `2026-12-21`**.  
 > **Last Updated:** 2026-12-23
 
 This file governs how human developers and AI coding agents (including OpenAI Codex and Antigravity) collaborate on SANKALPA. Read this file before planning, writing, reviewing, or committing any change.
@@ -34,7 +34,8 @@ All root documents below are the single source of truth and must remain mutually
 | [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) | Milestone roadmap (`M0`–`M8`), `ARD-08` M1 gate, acceptance criteria, risk register (`R-01`–`R-18`) |
 | [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md) | Active milestone status, approved ARD (`ARD-01`–`ARD-15`), `Q1`–`Q12`, & OD logs, next steps |
 | [M1_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M1_PLAN.md) | Executed M1 foundation plan (preserved checkpoint record) |
-| [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | Executed 8-stage M2 Core Platform Engine plan (implemented, hardened, & verified in real Chrome 159 via isolated CDP on `milestone/m2-platform-core`; awaiting merge/tag approval) |
+| [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | Executed 8-stage M2 Core Platform Engine plan (tagged `m2-complete` at `d84a02d` on `milestone/m2-platform-core`; reconciled on `reconcile/m1-m2-integration`, awaiting merge approval) |
+| [docs/ACCOUNT_RECOVERY.md](file:///home/anmol-gupta/Projects/SANKALPA/docs/ACCOUNT_RECOVERY.md) | Account recovery runbook: always-available offline local CLI (`backend/app/cli/recover_account.py`), WAL-aware backup, M1/M2 schema compatibility, and optional M2 Resend email recovery (`ARD-13`, `EMAIL_RECOVERY_ENABLED=false` default) |
 
 **Documentation Sync Rule:** Whenever a change alters a route, table/column, API endpoint, scoring rule, milestone scope, or dependency, update the owning document(s) and `PROGRESS.md` in the same reviewable diff.
 
@@ -54,6 +55,8 @@ SANKALPA/
 ├── UI_UX.md
 ├── PLANS.md
 ├── PROGRESS.md
+├── docs/
+│   └── ACCOUNT_RECOVERY.md      # Local CLI & optional M2 Resend email recovery runbook
 ├── backend/                     # FastAPI modular monolith (Python 3.12 pinned)
 │   ├── pyproject.toml
 │   ├── alembic.ini
@@ -181,7 +184,7 @@ SANKALPA/
   - Example: `docs(m0): add initial product, architecture, and database specs`
 - **Review Before Commit:** Always inspect `git status` and `git diff` before staging or committing. **Never** create a commit without user review/approval in M0 or before milestone sign-off.
 - **No Destructive Git Commands:** Never run `git reset --hard`, `git push --force`, `git clean -fd`, or delete branches/databases without explicit user approval.
-- **Milestone Tags & `ARD-08` Gate:** After user acceptance of a milestone, tag the checkpoint (`m0-complete`, `m1-complete`, ..., `v1.0.0`). Per modified **`ARD-08`**, do **NOT** merge M1 into `master` or create the `m1-complete` tag until pending manual browser verification completes, discovered issues are resolved, working tree/branch history is verified, the final M1 readiness report is presented, and the user grants explicit approval.
+- **Milestone Tags & `ARD-08` Gate:** After user acceptance of a milestone, tag the checkpoint (`m0-complete`, `m1-complete`, ..., `v1.0.0`). `ARD-08` browser verification (including real Chrome `159` `/favicon.svg` check) and M1/M2 reconciliation are completed on `reconcile/m1-m2-integration` (`m2-complete` remains preserved at `d84a02d`). Do **NOT** merge into `master` or create the `m1-complete` tag until the user reviews the reconciled branch and grants explicit approval.
 
 ---
 

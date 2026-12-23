@@ -1,9 +1,10 @@
 # PROGRESS.md — SANKALPA Project Status & Decision Log
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Active State:** **M2 Core Platform Engine — Implemented, Hardened & Verified in Real Chrome 159 (`milestone/m2-platform-core`: `91` pytest, `25` Vitest, lint/typecheck/build, live API & `10/10` real Chrome CDP flows green — NO merges / NO milestone tags yet)**  
+> **Active State:** **M1/M2 Integration Reconciliation — Completed & Verified on `reconcile/m1-m2-integration` (`93` pytest, `25` Vitest, ruff/ruff-format/mypy strict, eslint/prettier/tsc/vite build, Alembic `0001 -> 0002a -> 0002b`, live API + CLI recovery regression, real Chrome `159.0.8154.58` `/favicon.svg` `200` / `0` `/favicon.ico` `404`s — NO merge into `master` / NO `m1-complete` tag yet)**  
 > **M0 Checkpoint:** `af0b0e825ce7cf4af3ffb70a5acf8bc62cc6ec4b` (tag `m0-complete` on `master`)  
-> **M1 Branch:** `milestone/m1-foundation` (branch ancestor `3f9f262` adds local-only emergency account recovery CLI) — **NOT yet merged or tagged `m1-complete` per modified `ARD-08`**  
+> **M1 Branch:** `milestone/m1-foundation` (`26f243e`, preserved unchanged; favicon `9aa9e8a` cherry-picked to `11f5c84` & `docs/ACCOUNT_RECOVERY.md` ported/updated on `reconcile/m1-m2-integration`) — **NOT yet merged or tagged `m1-complete`**  
+> **M2 Branch & Tag:** `milestone/m2-platform-core` @ `d84a02d` (tag `m2-complete`, preserved unchanged; base of `reconcile/m1-m2-integration`)  
 > **Last Updated:** 2026-12-23
 
 ---
@@ -13,8 +14,8 @@
 | Milestone | Title | Status | Notes |
 | :---: | :--- | :--- | :--- |
 | **M0** | Research & architecture | **Completed (`m0-complete`)** | Committed at `af0b0e8`, tagged `m0-complete` on `master` |
-| **M1** | Project foundation & core app | **Implemented on Branch (`3f9f262` ancestor) — Pending `ARD-08` Gate** | Includes security hardening (`837a846`), Web Locks refresh (`8f21e00`), & local recovery CLI (`3f9f262`). **Pending manual browser verification, issue fixes, git verification & final M1 readiness report. DO NOT merge/tag yet.** |
-| **M2** | Core platform engine (`0002a` [`1`] + `0002b` [`10`] = `11` tables; `25` total) | **Implemented, Hardened & Browser-Verified on Branch** | Stage 1 (`c941f2c`) + audit fixes + Stages 2–8 + hardening (`b1b8903`) + custom `yes_no` template round-trip fix (`3f160bb`). Verified: `91` pytest, `25` Vitest, ruff, mypy strict, eslint, prettier, tsc, vite build, `12/12` live API checks, and **`10/10` real Google Chrome 159.0.8154.58 flows via isolated CDP (`127.0.0.1:9222`) with 0 console/page/HTTP errors** *(built-in `chrome_devtools` MCP subagent requires default `~/.config/google-chrome/DevToolsActivePort` and could not attach to isolated profile)*. **Do NOT merge/tag until explicit approval** *(Vault gated independently per `Q9`)* |
+| **M1** | Project foundation & core app | **Verified & Reconciled on `reconcile/m1-m2-integration` — Awaiting Sign-Off** | Original `milestone/m1-foundation` preserved at `26f243e`. `ARD-08` verification completed; SVG favicon (`9aa9e8a` -> `11f5c84`), CLI recovery reset-token revocation fix (`997a3ae`), and M1/M2-updated `docs/ACCOUNT_RECOVERY.md` integrated on `reconcile/m1-m2-integration`. **Awaiting explicit user approval before merging to `master` or tagging `m1-complete`.** |
+| **M2** | Core platform engine (`0002a` [`1`] + `0002b` [`10`] = `11` tables; `25` total) | **Tagged `m2-complete` (`d84a02d`) & Reconciled on Branch** | Original `milestone/m2-platform-core` and tag `m2-complete` preserved at `d84a02d` (10/10 Chrome CDP flows passed). Reconciled on `reconcile/m1-m2-integration` (`93` pytest, `25` Vitest, ruff/mypy/eslint/prettier/tsc/build, Alembic `0001 -> 0002a -> 0002b`, live API + CLI recovery regression, Chrome 159 `/favicon.svg` `200`). **Awaiting explicit approval before merging to `master`** *(Vault gated independently per `Q9`)* |
 | **M3** | Full calendar suite & dashboard widgets | Not Started | 52–53w Yearly GitHub Heatmap, Weekly Matrix, interactive `sm`/`md`/`lg` widgets, dynamic `Cmd/Ctrl+K` (excludes private/Vault) |
 | **M4** | Scoring `v2.0.0` & reflections (`0003`) | Not Started | `ARD-05` 8 conditions, configurable coverage, `v1.0.0` preserved, core reflections |
 | **M5** | Analytics & intelligence (`0004`) | Not Started | Trends, comparisons, Pearson `r` (`n >= 14`), XP/streaks |
@@ -39,7 +40,8 @@
 | [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) | Updated | Approved M2 (`11` tables; `25` total, `ARD-01`–`ARD-15`) vs M3 split (`Q6`), `ARD-08`/`ARD-07` gates, risk register (`R-01`–`R-18`) |
 | [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md) | Updated | Current status, approved `ARD-01`–`ARD-15` (w/ rationale & consequences), resolved `Q1`–`Q12`, `25`-table accounting, M1 gate, next steps |
 | [M1_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M1_PLAN.md) | Preserved | Executed M1 foundation checkpoint reference (unmodified) |
-| [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | **Updated** | Executed 8-stage M2 plan (`0002a`/`0002b`, `ARD-01`–`ARD-15`, `Q1`–`Q12`; implemented & hardened on `milestone/m2-platform-core`, awaiting manual browser verification & merge/tag approval) |
+| [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | Executed | Executed 8-stage M2 plan (`0002a`/`0002b`, `ARD-01`–`ARD-15`, `Q1`–`Q12`; tagged `m2-complete` at `d84a02d`, reconciled on `reconcile/m1-m2-integration`, awaiting merge approval) |
+| [docs/ACCOUNT_RECOVERY.md](file:///home/anmol-gupta/Projects/SANKALPA/docs/ACCOUNT_RECOVERY.md) | **Ported & Updated** | Local-only CLI recovery (`backend/app/cli/recover_account.py`), WAL-aware backup, Argon2id update, atomic session & reset-token revocation, M1-only compatibility, and optional M2 Resend email recovery (`ARD-13`, `EMAIL_RECOVERY_ENABLED=false` default) |
 
 ---
 
@@ -109,23 +111,23 @@
 
 ---
 
-## 5. M1 Status Checklist (Branch `milestone/m1-foundation`)
+## 5. M1 Status Checklist & Integration Reconciliation
 
 - [x] Branch created from `m0-complete` (`af0b0e8`).
 - [x] Stages 1–5 implemented (`a4c4db3`, `b04c11b`, `e2263bb`, `b2886e9`, `c718c86`, `c11cc07`).
 - [x] Post-Stage-6 security hardening (`837a846`: `SEC-M1`, `SEC-L1`–`SEC-L4`).
 - [x] Cross-tab refresh coordination via Web Locks (`8f21e00`).
 - [x] Local-only emergency account recovery CLI (`3f9f262`).
-- [ ] **Pending (`ARD-08`):** Manual browser verification of M1 (setup, login, reload, cross-tab refresh, settings persistence, logout, responsive shell).
-- [ ] **Pending (`ARD-08`):** Resolve any issues discovered during manual verification.
-- [ ] **Pending (`ARD-08`):** Verify working tree and branch history.
-- [ ] **Pending (`ARD-08`):** Present final M1 readiness report & **wait for explicit user approval** before merging to `master` or tagging `m1-complete`.
+- [x] **Reconciliation (`reconcile/m1-m2-integration`):** SVG favicon (`9aa9e8a`) cherry-picked cleanly as `11f5c84` (`frontend/public/favicon.svg`, `frontend/index.html`).
+- [x] **Reconciliation (`reconcile/m1-m2-integration`):** CLI recovery revokes active password-reset tokens atomically on M2+ schemas while preserving M1-only compatibility (`997a3ae`, regression tests included).
+- [x] **Reconciliation (`reconcile/m1-m2-integration`):** Ported and updated [docs/ACCOUNT_RECOVERY.md](file:///home/anmol-gupta/Projects/SANKALPA/docs/ACCOUNT_RECOVERY.md) for M1 CLI + optional M2 Resend email recovery (`ARD-13`).
+- [x] **`ARD-08` Verification Completed:** `93` pytest, `25` Vitest, `ruff`/`ruff format`/`mypy --strict`, `eslint`/`prettier`/`tsc`/`vite build`, Alembic `0001 -> 0002a -> 0002b`, live API + CLI recovery regression, and real Chrome `159.0.8154.58` CDP favicon verification (`/favicon.svg` `200` `image/svg+xml`, `0` `/favicon.ico` `404`s, `0` console/page errors; only expected unauthenticated `POST /api/v1/auth/refresh` `401` on `/login`; real `backend/data/sankalpa.db` untouched).
+- [ ] **Remaining Sign-Off Gate:** Explicit user approval before merging `reconcile/m1-m2-integration` into `master`, creating the `m1-complete` tag, or starting M3.
 
 ---
 
 ## 6. Next Steps
 
-1. **M1 Gate (`ARD-08`):** Complete pending manual browser verification of M1, fix any issues, reconcile sibling commits (`9aa9e8a`, `26f243e`) on `milestone/m1-foundation`, present final M1 readiness report, and wait for explicit merge/tag approval.
+1. **M1/M2 Sign-Off Gate:** Review the `reconcile/m1-m2-integration` reconciliation report (`m2-complete` preserved at `d84a02d`; `milestone/m1-foundation` preserved at `26f243e`; `master` preserved at `af0b0e8`) and await explicit user approval before merging to `master`, creating `m1-complete`, pushing, or starting M3.
 2. **Optional M2 UX Polish (Non-Blocking):** Consider inline category rename in `CategoryManagerModal`, percentage formatting (`50.0%` vs `0.5000`) for `yes_no` achievement rate, wider `Calendar view` select label, and deduplicating top-bar vs sticky bottom `Save Changes` button on `/settings`.
-3. **Independent Vault Gate (`ARD-07` / `R-06` / `Q9`):** Evaluate `gocryptfs` independently without blocking M1 sign-off or M2 completion before designing `000x_private_vault`.
-4. **Release / Merge Gate:** M2 code & 10/10 real Chrome CDP flows are verified; wait for explicit user approval before merging any branch or creating milestone tags.
+3. **Independent Vault Gate (`ARD-07` / `R-06` / `Q9`):** Evaluate `gocryptfs` independently without blocking M1/M2 sign-off before designing `000x_private_vault`.
