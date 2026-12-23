@@ -6,11 +6,18 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import Settings, get_settings
 from app.core.database import build_engine, build_session_factory
+from app.core.email import build_email_provider
 from app.core.errors import RequestIDMiddleware, register_exception_handlers
 from app.core.health import router as health_router
 from app.core.logging import configure_logging
 from app.modules.auth.router import router as auth_router
+from app.modules.auth.service import SlidingWindowRateLimiter
+from app.modules.calendar.router import router as calendar_router
+from app.modules.dashboard.router import router as dashboard_router
 from app.modules.settings.router import router as settings_router
+from app.modules.templates.router import router as templates_router
+from app.modules.trackers.router import router as trackers_router
+from app.modules.workspaces.router import router as workspaces_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -38,6 +45,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = cfg
     app.state.engine = engine
     app.state.session_factory = session_factory
+    app.state.email_provider = build_email_provider(cfg)
+    app.state.reset_ip_rate_limiter = SlidingWindowRateLimiter(
+        max_requests=10,
+        window_seconds=900,
+    )
 
     app.add_middleware(
         CORSMiddleware,
@@ -53,5 +65,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(settings_router, prefix="/api/v1")
+    app.include_router(workspaces_router, prefix="/api/v1")
+    app.include_router(trackers_router, prefix="/api/v1")
+    app.include_router(templates_router, prefix="/api/v1")
+    app.include_router(calendar_router, prefix="/api/v1")
+    app.include_router(dashboard_router, prefix="/api/v1")
 
     return app
