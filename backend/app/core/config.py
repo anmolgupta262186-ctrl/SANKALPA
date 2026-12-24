@@ -76,6 +76,13 @@ class Settings(BaseSettings):
     app_public_base_url: str = "http://127.0.0.1:5173"
     password_reset_token_expire_minutes: int = Field(default=30, ge=10, le=60)
 
+    # M6: Single-origin production SPA serving & online SQLite backups.
+    serve_frontend_dist: bool = False
+    frontend_dist_dir: str = "../frontend/dist"
+    backup_dir: str = "./data/backups"
+    backup_retention_daily: int = Field(default=14, ge=1, le=90)
+    backup_retention_monthly: int = Field(default=6, ge=0, le=36)
+
     @field_validator("jwt_secret_key")
     @classmethod
     def reject_insecure_jwt_secret(cls, value: str) -> str:

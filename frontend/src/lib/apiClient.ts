@@ -195,10 +195,96 @@ export interface LoginRequest {
   password: string;
 }
 
+// M6: Online SQLite Backups & Account Self-Service types
+export type BackupTrigger = 'manual' | 'scheduled' | 'pre_restore';
+
+export interface BackupRetentionPolicy {
+  daily: number;
+  monthly: number;
+}
+
+export interface BackupRecord {
+  filename: string;
+  created_at_utc: string;
+  size_bytes: number;
+  sha256: string;
+  schema_revision: string | null;
+  sha256_ok: boolean;
+  quick_check_ok: boolean;
+  foreign_key_check_ok: boolean;
+  file_exists?: boolean;
+  trigger: BackupTrigger;
+  last_verified_at_utc: string | null;
+}
+
+export interface BackupListResponse {
+  backup_dir_label: string;
+  retention: BackupRetentionPolicy;
+  latest_healthy_at_utc: string | null;
+  total_size_bytes: number;
+  backups: BackupRecord[];
+  warning: string | null;
+}
+
+export interface BackupCreateResponse {
+  backup: BackupRecord;
+  pruned_count: number;
+}
+
+export interface BackupVerifyResponse {
+  filename: string;
+  exists: boolean;
+  sha256_match: boolean;
+  quick_check_ok: boolean;
+  foreign_key_check_ok: boolean;
+  verified_at_utc: string;
+  error: string | null;
+}
+
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
+
+export interface ChangePasswordResponse extends AuthTokenResponse {
+  revoked_other_sessions: number;
+}
+
+export interface SessionPublic {
+  id: string;
+  is_current: boolean;
+  user_agent: string | null;
+  ip_address: string | null;
+  created_at_utc: string;
+  last_used_at_utc: string;
+  expires_at_utc: string;
+}
+
+export interface RevokeOtherSessionsResponse {
+  revoked_count: number;
+}
+
+export interface DeleteAccountRequest {
+  current_password: string;
+  confirm_email: string;
+  confirm_phrase: string;
+}
+
+export type ExportFormat = 'json' | 'csv';
+
 // Access token lives strictly in JS memory — never localStorage or sessionStorage.
 let inMemoryAccessToken: string | null = null;
 let refreshInFlight: Promise<AuthTokenResponse | null> | null = null;
 let onSessionExpiredCallback: (() => void) | null = null;
+let apiOfflineMode = false;
+
+export function setApiOfflineMode(offline: boolean): void {
+  apiOfflineMode = offline;
+}
+
+export function isApiOfflineMode(): boolean {
+  return apiOfflineMode;
+}
 
 export function setAccessToken(token: string | null): void {
   inMemoryAccessToken = token;
@@ -308,6 +394,22 @@ async function performSilentRefresh(): Promise<AuthTokenResponse | null> {
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { body, skipAuth = false, skipRefresh = false, headers: customHeaders, ...rest } = options;
+  const method = (rest.method ?? 'GET').toUpperCase();
+  const isMutation = method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
+  const browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+
+  if (
+    isMutation &&
+    path !== '/health' &&
+    path !== '/auth/logout' &&
+    (apiOfflineMode || browserOffline)
+  ) {
+    throw new ApiError({
+      status: 0,
+      code: 'OFFLINE_READ_ONLY',
+      message: 'You are offline. Reconnect to the local SANKALPA server to save changes.',
+    });
+  }
 
   const headers = new Headers(customHeaders);
   headers.set('X-Requested-With', CSRF_HEADER_VALUE);
@@ -807,4 +909,79 @@ export const apiClient = {
   getGamificationAchievements: () => request<AchievementsCatalogRead>('/gamification/achievements'),
   syncGamificationRewards: () =>
     request<GamificationSyncResponse>('/gamification/sync', { method: 'POST' }),
+
+  // M6: Online SQLite Backups
+  listBackups: () => request<BackupListResponse>('/backups'),
+  createBackup: (prune = true) =>
+    request<BackupCreateResponse>('/backups', { method: 'POST', body: { prune } }),
+  verifyBackup: (filename: string) =>
+    request<BackupVerifyResponse>(`/backups/${encodeURIComponent(filename)}/verify`, {
+      method: 'POST',
+    }),
+  deleteBackup: (filename: string) =>
+    request<void>(`/backups/${encodeURIComponent(filename)}`, { method: 'DELETE' }),
+
+  // M6: Portable JSON & CSV ZIP Export
+  downloadExport: async (
+    format: ExportFormat,
+    includePrivate = false,
+    confirmPrivate = false,
+  ): Promise<{ blob: Blob; filename: string }> => {
+    const runFetch = async (skipRefresh: boolean): Promise<{ blob: Blob; filename: string }> => {
+      const browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (apiOfflineMode || browserOffline) {
+        throw new ApiError({
+          status: 0,
+          code: 'OFFLINE_READ_ONLY',
+          message: 'You are offline. Reconnect to the local SANKALPA server to export data.',
+        });
+      }
+      const qs = new URLSearchParams({
+        format,
+        include_private: String(includePrivate),
+        confirm_private: String(confirmPrivate),
+      });
+      const headers = new Headers({ 'X-Requested-With': CSRF_HEADER_VALUE });
+      const tokenUsed = inMemoryAccessToken;
+      if (tokenUsed) {
+        headers.set('Authorization', `Bearer ${tokenUsed}`);
+      }
+      const response = await fetch(`${API_BASE_URL}/export?${qs.toString()}`, {
+        method: 'GET',
+        credentials: 'include',
+        headers,
+      });
+      if (response.status === 401 && !skipRefresh) {
+        if (inMemoryAccessToken && inMemoryAccessToken !== tokenUsed) {
+          return runFetch(true);
+        }
+        const refreshed = await performSilentRefresh();
+        if (refreshed) {
+          return runFetch(true);
+        }
+        onSessionExpiredCallback?.();
+      }
+      if (!response.ok) {
+        throw await parseErrorResponse(response);
+      }
+      const disposition = response.headers.get('Content-Disposition') ?? '';
+      const match = /filename="([^"]+)"/.exec(disposition);
+      const fallbackExt = format === 'json' ? 'json' : 'zip';
+      const filename = match?.[1] ?? `sankalpa-export.${fallbackExt}`;
+      const blob = await response.blob();
+      return { blob, filename };
+    };
+    return runFetch(false);
+  },
+
+  // M6: Account Self-Service
+  changePassword: (payload: ChangePasswordRequest) =>
+    request<ChangePasswordResponse>('/auth/change-password', { method: 'POST', body: payload }),
+  listSessions: () => request<SessionPublic[]>('/auth/sessions'),
+  revokeSession: (sessionId: string) =>
+    request<void>(`/auth/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }),
+  revokeOtherSessions: () =>
+    request<RevokeOtherSessionsResponse>('/auth/sessions/revoke-others', { method: 'POST' }),
+  deleteAccount: (payload: DeleteAccountRequest) =>
+    request<void>('/account', { method: 'DELETE', body: payload }),
 };

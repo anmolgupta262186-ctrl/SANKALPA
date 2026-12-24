@@ -13,6 +13,9 @@ import {
 } from '../../lib/apiClient';
 import { ApiError, extractErrorMessage } from '../../lib/errors';
 import { formatUtcTimestamp } from '../../lib/format';
+import { purgeCachedScoringResponses } from '../../lib/offlineCache';
+import { AccountSecuritySection } from './AccountSecuritySection';
+import { BackupExportSection } from './BackupExportSection';
 import { PrivacySection, type PrivacyDraft } from './PrivacySection';
 import { ProfileSection, type ProfileDraft } from './ProfileSection';
 import { ScoringTargetsSection } from './ScoringTargetsSection';
@@ -210,6 +213,9 @@ export function SettingsPage() {
       hydrateFromServer(updated);
       updateUserDisplayName(updated.display_name);
       setHidePrivateMode(updated.hide_private_mode);
+      if (updated.hide_private_mode) {
+        await purgeCachedScoringResponses();
+      }
       setSaveSuccess(true);
     } catch (err) {
       const extracted = extractErrorMessage(err);
@@ -244,124 +250,130 @@ export function SettingsPage() {
   }
 
   return (
-    <form onSubmit={(e) => void handleSave(e)} className="flex flex-col gap-5 pb-20">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-text-muted text-xs">
-            Version <span className="metric-value text-text-secondary">v{loaded.version}</span> ·
-            Last updated {formatUtcTimestamp(loaded.updated_at_utc)}
-          </p>
-        </div>
-        <div className="flex items-center gap-2.5">
-          {saveSuccess && (
-            <span
-              className="text-success inline-flex items-center gap-1 text-xs font-medium"
-              aria-live="polite"
-            >
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              Saved
-            </span>
-          )}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void loadSettings()}
-            disabled={saving}
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Reload
-          </Button>
-        </div>
-      </div>
-
-      {validationError && <ErrorBanner title="Validation error" message={validationError} />}
-
-      {error && (
-        <ErrorBanner
-          title={error.isConflict ? 'Version conflict detected' : 'Could not save settings'}
-          message={error.message}
-          requestId={error.requestId}
-          onRetry={error.isConflict ? () => void loadSettings() : undefined}
-        />
-      )}
-
-      <ProfileSection
-        email={loaded.email}
-        draft={profile}
-        onChange={(next) => {
-          setProfile(next);
-          setSaveSuccess(false);
-          setValidationError(null);
-        }}
-      />
-
-      <ScoringTargetsSection
-        formulaVersion={loaded.active_formula_version}
-        missingPolicy={missingPolicy}
-        minCoveragePct={minCoveragePct}
-        gamificationEnabled={gamificationEnabled}
-        targets={targets}
-        onPolicyChange={(policy) => {
-          setMissingPolicy(policy);
-          setSaveSuccess(false);
-          setValidationError(null);
-        }}
-        onMinCoverageChange={(val) => {
-          setMinCoveragePct(val);
-          setSaveSuccess(false);
-          setValidationError(null);
-        }}
-        onGamificationEnabledChange={(en) => {
-          setGamificationEnabled(en);
-          setSaveSuccess(false);
-          setValidationError(null);
-        }}
-        onTargetsChange={(next) => {
-          setTargets(next);
-          setSaveSuccess(false);
-          setValidationError(null);
-        }}
-      />
-
-      <PrivacySection
-        draft={privacy}
-        onChange={(next) => {
-          setPrivacy(next);
-          setSaveSuccess(false);
-          setValidationError(null);
-        }}
-      />
-
-      <UpcomingSections />
-
-      {/* Sticky bottom Save/Discard bar when dirty (ARD-12) */}
-      {isDirty && (
-        <div
-          role="region"
-          aria-label="Unsaved settings changes"
-          className="bg-surface-elevated/95 border-border-strong sticky bottom-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border px-4 py-3 shadow-2xl backdrop-blur-md md:bottom-4"
-        >
-          <div className="flex items-center gap-2 text-xs">
-            <span className="bg-warning h-2 w-2 rounded-full" aria-hidden="true" />
-            <span className="text-text-primary font-medium">Unsaved changes</span>
+    <div className="flex flex-col gap-6 pb-20">
+      <form onSubmit={(e) => void handleSave(e)} className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-text-muted text-xs">
+              Version <span className="metric-value text-text-secondary">v{loaded.version}</span> ·
+              Last updated {formatUtcTimestamp(loaded.updated_at_utc)}
+            </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
+            {saveSuccess && (
+              <span
+                className="text-success inline-flex items-center gap-1 text-xs font-medium"
+                aria-live="polite"
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                Saved
+              </span>
+            )}
             <Button
-              type="button"
               variant="secondary"
               size="sm"
-              onClick={handleDiscard}
+              onClick={() => void loadSettings()}
               disabled={saving}
             >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Discard Changes
-            </Button>
-            <Button type="submit" variant="primary" size="sm" isLoading={saving}>
-              Save Changes
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Reload
             </Button>
           </div>
         </div>
-      )}
-    </form>
+
+        {validationError && <ErrorBanner title="Validation error" message={validationError} />}
+
+        {error && (
+          <ErrorBanner
+            title={error.isConflict ? 'Version conflict detected' : 'Could not save settings'}
+            message={error.message}
+            requestId={error.requestId}
+            onRetry={error.isConflict ? () => void loadSettings() : undefined}
+          />
+        )}
+
+        <ProfileSection
+          email={loaded.email}
+          draft={profile}
+          onChange={(next) => {
+            setProfile(next);
+            setSaveSuccess(false);
+            setValidationError(null);
+          }}
+        />
+
+        <ScoringTargetsSection
+          formulaVersion={loaded.active_formula_version}
+          missingPolicy={missingPolicy}
+          minCoveragePct={minCoveragePct}
+          gamificationEnabled={gamificationEnabled}
+          targets={targets}
+          onPolicyChange={(policy) => {
+            setMissingPolicy(policy);
+            setSaveSuccess(false);
+            setValidationError(null);
+          }}
+          onMinCoverageChange={(val) => {
+            setMinCoveragePct(val);
+            setSaveSuccess(false);
+            setValidationError(null);
+          }}
+          onGamificationEnabledChange={(en) => {
+            setGamificationEnabled(en);
+            setSaveSuccess(false);
+            setValidationError(null);
+          }}
+          onTargetsChange={(next) => {
+            setTargets(next);
+            setSaveSuccess(false);
+            setValidationError(null);
+          }}
+        />
+
+        <PrivacySection
+          draft={privacy}
+          onChange={(next) => {
+            setPrivacy(next);
+            setSaveSuccess(false);
+            setValidationError(null);
+          }}
+        />
+
+        {/* Sticky bottom Save/Discard bar when dirty (ARD-12) */}
+        {isDirty && (
+          <div
+            role="region"
+            aria-label="Unsaved settings changes"
+            className="bg-surface-elevated/95 border-border-strong sticky bottom-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border px-4 py-3 shadow-2xl backdrop-blur-md md:bottom-4"
+          >
+            <div className="flex items-center gap-2 text-xs">
+              <span className="bg-warning h-2 w-2 rounded-full" aria-hidden="true" />
+              <span className="text-text-primary font-medium">Unsaved changes</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleDiscard}
+                disabled={saving}
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Discard Changes
+              </Button>
+              <Button type="submit" variant="primary" size="sm" isLoading={saving}>
+                Save Changes
+              </Button>
+            </div>
+          </div>
+        )}
+      </form>
+
+      <BackupExportSection />
+
+      <AccountSecuritySection accountEmail={loaded.email} />
+
+      <UpcomingSections />
+    </div>
   );
 }

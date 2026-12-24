@@ -66,12 +66,25 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+function mockBaseSettingsCalls() {
+  vi.spyOn(apiClient, 'getSetupStatus').mockResolvedValue({ initialized: true });
+  vi.spyOn(apiClient, 'refresh').mockResolvedValue(null);
+  vi.spyOn(apiClient, 'getSettings').mockResolvedValue(MOCK_SETTINGS);
+  vi.spyOn(apiClient, 'listBackups').mockResolvedValue({
+    backup_dir_label: './data/backups',
+    retention: { daily: 14, monthly: 6 },
+    latest_healthy_at_utc: null,
+    total_size_bytes: 0,
+    backups: [],
+    warning: null,
+  });
+  vi.spyOn(apiClient, 'listSessions').mockResolvedValue([]);
+}
+
 describe('SettingsPage', () => {
   it('shows collapsed legacy targets, sticky Save/Discard bar on edit, Discard reset, and saves', async () => {
     const user = userEvent.setup();
-    vi.spyOn(apiClient, 'getSetupStatus').mockResolvedValue({ initialized: true });
-    vi.spyOn(apiClient, 'refresh').mockResolvedValue(null);
-    vi.spyOn(apiClient, 'getSettings').mockResolvedValue(MOCK_SETTINGS);
+    mockBaseSettingsCalls();
     const updateSpy = vi
       .spyOn(apiClient, 'updateSettings')
       .mockResolvedValue({ ...MOCK_SETTINGS, version: 2 });
@@ -121,9 +134,7 @@ describe('SettingsPage', () => {
 
   it('validates minimum coverage percentage inline', async () => {
     const user = userEvent.setup();
-    vi.spyOn(apiClient, 'getSetupStatus').mockResolvedValue({ initialized: true });
-    vi.spyOn(apiClient, 'refresh').mockResolvedValue(null);
-    vi.spyOn(apiClient, 'getSettings').mockResolvedValue(MOCK_SETTINGS);
+    mockBaseSettingsCalls();
 
     renderSettings();
     const covInput = await screen.findByLabelText(/Minimum coverage % for valid day/i);
@@ -138,9 +149,7 @@ describe('SettingsPage', () => {
 
   it('validates invalid hard cap inline and handles 409 version conflict', async () => {
     const user = userEvent.setup();
-    vi.spyOn(apiClient, 'getSetupStatus').mockResolvedValue({ initialized: true });
-    vi.spyOn(apiClient, 'refresh').mockResolvedValue(null);
-    vi.spyOn(apiClient, 'getSettings').mockResolvedValue(MOCK_SETTINGS);
+    mockBaseSettingsCalls();
     vi.spyOn(apiClient, 'updateSettings').mockRejectedValue(
       new ApiError({
         status: 409,

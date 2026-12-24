@@ -3,8 +3,8 @@
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
 > **Strategy:** Milestone-Gated Vertical Slices (Solo Developer, CPU-Only Ubuntu Laptop + Android)  
 > **Architecture Baseline:** Platform Revision v2.0 (`ARD-01`–`ARD-15` & `Q1`–`Q12` approved, `2026-12-21`)  
-> **Last Updated:** 2026-12-23  
-> **Related Docs:** [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) · [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) · [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md)
+> **Last Updated:** 2026-12-24 *(M6 implemented, security-hardened & verified on `milestone/m6-desktop-sovereignty-pwa` — awaiting explicit approval to integrate)*  
+> **Related Docs:** [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) · [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) · [M5_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M5_PLAN.md) · [M6_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M6_PLAN.md) · [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md)
 
 ---
 
@@ -25,10 +25,9 @@ flowchart LR
     M2 --> M3["M3: Calendar &\nDashboard Widgets"]
     M3 --> M4["M4: Scoring v2.0.0\n& Reflections"]
     M4 --> M5["M5: Analytics &\nIntelligence"]
-    M2 --> M6["M6: Android Companion\n& Telemetry Connector"]
-    M5 --> M7["M7: Notifications, PWA\nOffline & Sync"]
-    M6 --> M7
-    M7 --> M8["M8: Security, Backups,\nE2E & Release v1.0.0"]
+    M5 --> M6["M6: Desktop App, Backups,\nExport, Account & Read-Only PWA"]
+    M6 --> M7["M7: Security Audit, E2E,\nPG Dry-Run & Desktop v1.0.0"]
+    M7 --> M8["M8: Android Companion,\nTelemetry & Sync (v1.1.0)"]
     Gate["Vault Gate\n(ARD-07 / R-06)"] -.-> V["Private Vault\n(000x_private_vault)"]
 ```
 
@@ -105,16 +104,24 @@ flowchart LR
 - **Dependencies:** `M4` (integrated at `619528f`).
 - **Verification Results:** Post-merge verified on `master` @ `82a59e9`: `119` pytest, `43` Vitest (`16` files), ruff/ruff-format (`134` files)/mypy strict (`128` source files: `app` + `tests`), eslint (`0` errors/`0` warnings)/prettier/tsc/vite build (`478ms`), isolated Alembic `upgrade -> downgrade -> upgrade` (single head `0004_gamification_events`, `20` tables, `quick_check: ok`), and real Chrome `159.0.8154.58` CDP desktop (`1440×900`) & mobile (`390×844`) smoke checks (`21/21` passed, `0` console/page/HTTP errors, `390/390` overflow-free, real `backend/data/sankalpa.db` untouched).
 
-### M6: Android Companion & Telemetry Connector (`0005_telemetry_and_sync`)
-- **Scope:** Migration `0005` (`sync_devices`, `sync_batches`, `tracked_apps`, `app_usage`), `/telemetry` web UI (manual fallback, stale-sync warning `> 24h`, app classification/limits), native Kotlin APK (`minSdk = 29`, personal sideloaded APK per `OD-04`, **Tailscale HTTPS** per `OD-03`) using `UsageStatsManager.queryEvents()` clipped to local midnight, integrating into opted-in trackers via `connector_key`.
-- **Dependencies:** `M2` (typically sequenced after `M5`).
+### M6: Desktop Experience, Backups, Export, Account Self-Service & Read-Only PWA
+- **Status:** **Implemented, Security-Hardened & Verified (`milestone/m6-desktop-sovereignty-pwa`, awaiting explicit approval to integrate — NOT merged, pushed, or tagged)**
+- **Migrations:** **Zero new database migrations** (`0004_gamification_events` remains single head, `20` active tables).
+- **Implemented & Hardened Scope (see [M6_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M6_PLAN.md)):**
+  - Single-origin FastAPI production SPA + API serving bound strictly to `127.0.0.1:8000`, `systemd --user` backend service (`ExecStart=/usr/bin/env` override ensuring `SERVE_FRONTEND_DIST=true` & loopback host beat `backend/.env`) + optional daily backup timer, GNOME `.desktop` icon launching Chrome `--app=` mode (with `chromium` → `xdg-open` fallback), Python-escaped template installer (safe for spaces/`&`/`|`/`%`), and hardened launcher script (loopback validation, `0600` PID+starttime file, verified process identity before signal, immediate foreign-port detection across HTTP 404/403/500 & raw TCP).
+  - Online SQLite backups (`sqlite3.Connection.backup()` + `PRAGMA quick_check` + `foreign_key_check` + persisted `sha256_ok` in `manifest.json` + live `file_exists`/size validation + configurable daily/monthly retention + Settings UI); multi-user backup authorization (single-user permitted, multi-user requires `role='admin'`); **safe CLI-only restore** (no HTTP database replacement endpoint).
+  - Portable JSON and CSV (ZIP) exports with exact `Decimal` string preservation, legacy float JSON preservation, CSV formula-injection neutralization (incl. leading `\n`), and `visibility = 'private'` exclusion by default (`ARD-11`, explicit opt-in confirmation).
+  - Account self-service: `POST /api/v1/auth/change-password`, `GET/DELETE /api/v1/auth/sessions`, `POST /api/v1/auth/sessions/revoke-others`, and confirmed hard `DELETE /api/v1/account` (`ON DELETE CASCADE`, session close before `wal_checkpoint(TRUNCATE)` → `VACUUM` → `wal_checkpoint(TRUNCATE)` + honest SQLite erasure limitations).
+  - Self-hosted `@fontsource/inter` & `@fontsource/jetbrains-mono` fonts, installable `vite-plugin-pwa` shell, strictly **read-only** offline cache with self-contained fail-closed private query normalization (`include_private` truthy variants & case-insensitive `visibility=private`), cache purge on logout/expiry/bootstrap unauthenticated-or-setup/before login & setup/account deletion, targeted scoring & `/dashboard/today` purge when `hide_private_mode` is enabled, `AppShell` keyed by `user.id`, and reorganized non-nested Settings UI. **Offline entry creation/editing, mutation outbox, and automatic sync are explicitly deferred.**
+- **Verification Results:** Final hardening verified on `milestone/m6-desktop-sovereignty-pwa`: `149` pytest, `79` Vitest (`18` files), ruff/ruff-format (`144` files)/mypy strict (`144` files), eslint (`0` errors, `1` pre-existing warning)/prettier/tsc/vite build (`474ms`, `PWA v2.0.0`, self-contained `dist/sw.js`), Alembic single head `0004_gamification_events`, self-contained DELETE-mode backups + `immutable=1` verify/restore (WAL sidecars rejected), CLI backup/valid-data-tamper/restore drill, real Chrome `159.0.8154.58` CDP PWA cache isolation/purge & `390/390` overflow check (`0` console/page/HTTP errors, `0` external fonts), real `backend/data/sankalpa.db` untouched (`c08eddebf1333bc1...`).
+- **Dependencies:** `M5` (integrated at `82a59e9`, docs at `9609a3d`).
 
-### M7: Notifications, PWA Offline Outbox & Sync
-- **Scope:** Android `WorkManager` periodic/expedited background sync with retry/backoff, `vite-plugin-pwa` offline app shell + IndexedDB mutation outbox replaying idempotent `client_entry_id` payloads for dynamic trackers, opt-in quiet-hours reminders (zero private vault leakage).
-- **Dependencies:** `M5`, `M6`.
+### M7: Security Audit, UX Polish, E2E & Desktop Release `v1.0.0`
+- **Scope:** Global OWASP security headers & CSP, auth rate limiting (`/auth/login`, `/auth/reset-password`, `/setup`), production `/docs` toggle, full IDOR & secret/log-redaction audit, tech debt cleanup (remove unused `sampleDashboardData.ts`, update stale route/version labels, clean `alembic/env.py` `NullPool`, `G D`/`G C`/`G T`/`G A` shortcuts), Playwright E2E critical paths, RAM (`<= 500 MiB`) & p95 (`< 150ms`) profiling, PostgreSQL 16+ Alembic dry-run, and Desktop `v1.0.0` release notes.
+- **Dependencies:** `M6`.
 
-### M8: Security Audit, Backups, E2E & Release `v1.0.0`
-- **Scope:** Safe online backups (`sqlite3.Connection.backup()` + `PRAGMA quick_check`), restore drill, complete portable JSON/CSV export, security audit (OWASP headers, rate limits, secret scan, IDOR sweep), Playwright E2E critical paths, PostgreSQL 16+ migration dry-run across all tables, RAM (`<= 500 MiB`) & p95 (`< 150ms`) profiling, `v1.0.0` release notes.
+### M8: Android Companion APK, Telemetry & Cross-Device Sync (`0005_telemetry_and_sync` — `v1.1.0`)
+- **Scope:** Migration `0005` (`sync_devices`, `sync_batches`, `tracked_apps`, `app_usage` → `24` active tables), `/telemetry` web UI (manual fallback, stale-sync warning `> 24h`, app classification/limits), native Kotlin APK (`minSdk = 29`, personal sideloaded APK per `OD-04`, **Tailscale HTTPS** per `OD-03`) using `UsageStatsManager.queryEvents()` clipped to local midnight, integrating into opted-in trackers via `connector_key`, deferred offline mutation outbox (`client_entry_id`) & WorkManager periodic/expedited sync with retry/backoff, and opt-in quiet-hours reminders.
 - **Dependencies:** `M7`.
 
 ### Gated Security Track: Private Vault (`000x_private_vault` — `ARD-07` / `R-06`)
@@ -144,3 +151,9 @@ flowchart LR
 | **R-16** | Product / Integrity | Ambiguous, overlapping, or gapped `range_tiers` rating brackets producing contradictory or silent `0` ratings | Medium | Medium | Strict interval boundary validator (`422 RATING_RULE_OVERLAP` / `RATING_RULE_GAP`), live test-value preview endpoint, `NULL` for unlogged/missing data, and explicit `rating_explanation_json` |
 | **R-17** | Security / Availability | Resend email outage, credential misconfiguration, or outage-based email enumeration (`ARD-13`) | Medium | Medium | Default `EMAIL_RECOVERY_ENABLED=false`, `503` pre-DB when disabled, uniform `202` even on outage when enabled, `delivery_failed` token revocation, `APP_PUBLIC_BASE_URL` link origin lock, `.env` credential hygiene, offline M1 CLI fallback |
 | **R-18** | Product / Integrity | Accidental permanent deletion of custom trackers/workspaces (`ARD-14`, `Q5`) | Low | High | Default UI to reversible **Archive**, explicit confirmation modal showing entry count on `DELETE /trackers/{id}`, `409 WORKSPACE_NOT_EMPTY` on non-empty workspace delete (**no force deletion**), preserve immutable `tracker_score_snapshots` |
+| **R-19** | Security / Routing | FastAPI static SPA fallback shadows `/api/*` errors or enables path traversal (M6) | Low | High | Explicit `/api` guard returning JSON `404`; strict `resolve().is_relative_to(dist_root)` check; allowlisted root static files; dedicated traversal tests |
+| **R-20** | Security / Privacy | PWA service worker caches auth, backups, exports, or private tracker responses (M6) | Low | High | Explicit read-only non-private GET allowlist; exclude `/auth/*`, `/backups*`, `/export*`, `/trackers/:id*`, and private query params; purge runtime cache on logout/expiry/delete |
+| **R-21** | Operations | Desktop launcher leaves orphaned Uvicorn process or fails on port `8000` conflict (M6) | Medium | Medium | Delegate lifecycle to `systemd --user`; fallback PID file only when unit absent; verify health payload before opening Chrome; `notify-send` errors |
+| **R-22** | Security / Integrity | Export leaks private trackers or permits spreadsheet formula injection (M6) | Low | High | Default `include_private=false` enforced server-side (`422` without `confirm_private=true`); CSV formula neutralization on non-numeric cells; zero sensitive payloads in logs |
+| **R-23** | Data Integrity | CLI restore runs while live WAL-mode backend is active (M6) | Low | High | Refuse restore while TCP port responds or `.backup.lock` held; auto-create `pre_restore_*.db`; require `--confirm`; verify SHA-256 & `PRAGMA quick_check` before and after |
+| **R-24** | Data Integrity | Verification/uninstall deletes real `backend/data/sankalpa.db` (M6) | Low | High | All automated tests and CDP checks use isolated temp DBs & ephemeral ports; `uninstall_desktop.sh` explicitly preserves `backend/data/` and `.env` |

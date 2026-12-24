@@ -1,8 +1,8 @@
 # AGENTS.md — SANKALPA Engineering & Collaboration Rules
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Current Milestone:** M5 — Analytics, Trends, Correlations & Gamification (**completed & integrated on `master` @ `82a59e9b7d7fdf235238874c1d0a39337d9c73c6`**). M0 (`m0-complete` @ `af0b0e8`), M1 (`milestone/m1-foundation` @ `26f243e`), M2 (`m2-complete` preserved unchanged @ `d84a02d`), M3 (`milestone/m3-dashboard-calendar` @ `25861e5`, integrated @ `51118b8`), M4 (`milestone/m4-scoring-reflection` @ `85574d8`, integrated @ `619528f`), and M5 (`milestone/m5-analytics-gamification` @ `e114084`, integrated @ `82a59e9`) are complete and integrated on `master`. M5 delivers migration `0004_gamification_events` (`20` active tables, `uq_gamification_user_code`, `milestone_bonus`, `user_settings.gamification_enabled`, `dashboard_widgets` `'analytics_trend'`, `idx_tss_user_daily_score`), read-only exact-`Decimal` Analytics & Pearson `r` (`n >= 14`) engine, decoupled append-only Gamification engine (`XP`, levels, non-punishing streaks w/ 1/7d grace token, 22 catalog rewards), `/analytics` (6 tabs), live Dashboard `streak_xp` & `analytics_trend` widgets, Settings `gamification_enabled` toggle, route/tab/chart lazy code splitting (`e114084`), and all 3 M4 UI polish fixes. Post-merge verified on `master`: `119` pytest, `43` Vitest (`16` files), ruff/ruff-format (`134` files)/mypy strict (`128` source files: `app` + `tests`), eslint (`0` errors, `0` warnings)/prettier/tsc/vite build (`478ms`), Alembic `upgrade -> downgrade -> upgrade` (single head `0004_gamification_events`, `20` tables, `quick_check: ok`), and real Chrome `159.0.8154.58` CDP desktop (`1440×900`) & mobile (`390×844`) smoke checks (`21/21` passed, `0` console/page/HTTP errors, `390/390` overflow-free; real `backend/data/sankalpa.db` untouched). **M3/M4/M5 tags NOT yet created; not pushed; M6 not started.** Platform Architecture Revision v2.0 (`ARD-01`–`ARD-15` & `Q1`–`Q12`) **approved `2026-12-21`**.  
-> **Last Updated:** 2026-12-23
+> **Current Milestone:** M5 — Analytics, Trends, Correlations & Gamification (**completed & integrated on `master` @ `82a59e9b7d7fdf235238874c1d0a39337d9c73c6`**, docs @ `9609a3d`). M6 — Desktop Experience, Backups, Export, Account Self-Service & Read-Only PWA (**implemented, security-hardened & verified on `milestone/m6-desktop-sovereignty-pwa` — [M6_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M6_PLAN.md), zero DB migrations, awaiting explicit approval to integrate**). M0 (`m0-complete` @ `af0b0e8`), M1 (`milestone/m1-foundation` @ `26f243e`), M2 (`m2-complete` preserved unchanged @ `d84a02d`), M3 (`milestone/m3-dashboard-calendar` @ `25861e5`, integrated @ `51118b8`), M4 (`milestone/m4-scoring-reflection` @ `85574d8`, integrated @ `619528f`), and M5 (`milestone/m5-analytics-gamification` @ `e114084`, integrated @ `82a59e9`) remain preserved and untouched. M6 adds single-origin SPA serving (`backend/app/core/static_spa.py`), online SQLite backups + CLI-only restore (`modules/backups/`, `cli/{backup,restore}.py`, multi-user admin authz, persisted `sha256_ok` & live file validation), Decimal-exact/float-preserving/formula-safe exports (`modules/exports/`), account self-service (`/auth/change-password`, `/auth/sessions*`, `DELETE /account`), self-hosted fonts (`@fontsource/inter`, `@fontsource/jetbrains-mono`), `vite-plugin-pwa@2.0.0` strictly read-only PWA (`sankalpa-readonly-api-v1`, fail-closed private query normalization, bootstrap/pre-login/pre-setup/logout/expiry/delete & `hide_private_mode` scoring purge), reorganized non-nested Settings UI, and Ubuntu desktop packaging (`packaging/linux/*` with `/usr/bin/env` override, `scripts/{sankalpa-desktop,install_desktop,uninstall_desktop}.sh` with PID+starttime verification, `0600` PID file, loopback enforcement & foreign-port detection). Hardening verified on M6 branch: `149` pytest, `79` Vitest (`18` files), ruff/ruff-format (`144` files)/mypy strict (`144` files), eslint (`0` errors, `1` pre-existing warning)/prettier/tsc/vite build (`474ms`, `PWA v2.0.0`), Alembic single head `0004_gamification_events`, self-contained DELETE-mode backups + `immutable=1` verify/restore (sidecars rejected), CLI backup/tamper/restore drill, real Chrome `159.0.8154.58` CDP SW/purge/mobile checks (`0` errors, `0` external fonts, `390/390`), real `backend/data/sankalpa.db` untouched. **NOT merged, pushed, or tagged.** Platform Architecture Revision v2.0 (`ARD-01`–`ARD-15` & `Q1`–`Q12`) **approved `2026-12-21`**.  
+> **Last Updated:** 2026-12-24
 
 This file governs how human developers and AI coding agents (including OpenAI Codex and Antigravity) collaborate on SANKALPA. Read this file before planning, writing, reviewing, or committing any change.
 
@@ -31,11 +31,12 @@ All root documents below are the single source of truth and must remain mutually
 | [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) | Approved `25`-table hybrid schema (`22` `ARD-01`–`08` base + `2` `ARD-10` + `1` `ARD-13`), ER diagram, vault isolation, linear migration sequence |
 | [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) | Configurable Scoring `v2.0.0` (`ARD-05` 8 conditions, `ARD-09` `range_tiers`) + historically preserved `v1.0.0` baseline |
 | [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) | Obsidian dark-only tokens (`OD-09`), Core System vs Workspaces nav, calendars, auth recovery, WCAG 2.1 AA |
-| [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) | Milestone roadmap (`M0`–`M8`), `ARD-08` M1 gate, acceptance criteria, risk register (`R-01`–`R-18`) |
+| [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) | Milestone roadmap (`M0`–`M8`), `ARD-08` M1 gate, acceptance criteria, risk register (`R-01`–`R-24`) |
 | [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md) | Active milestone status, approved ARD (`ARD-01`–`ARD-15`), `Q1`–`Q12`, & OD logs, next steps |
 | [M1_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M1_PLAN.md) | Executed M1 foundation plan (preserved checkpoint record) |
 | [M2_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M2_PLAN.md) | Executed 8-stage M2 Core Platform Engine plan (tagged `m2-complete` at `d84a02d`; integrated on `master` @ `66ec757`) |
 | [M5_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M5_PLAN.md) | Executed M5 Analytics, Trends, Correlations & Gamification plan (`milestone/m5-analytics-gamification` @ `e114084`; integrated on `master` @ `82a59e9`) |
+| [M6_PLAN.md](file:///home/anmol-gupta/Projects/SANKALPA/M6_PLAN.md) | Executed M6 Desktop Experience, Online Backups/CLI Restore, JSON/CSV Export, Account Self-Service & Read-Only PWA plan (`milestone/m6-desktop-sovereignty-pwa`, zero DB migrations, verified & awaiting integration approval) |
 | [docs/ACCOUNT_RECOVERY.md](file:///home/anmol-gupta/Projects/SANKALPA/docs/ACCOUNT_RECOVERY.md) | Account recovery runbook: always-available offline local CLI (`backend/app/cli/recover_account.py`), WAL-aware backup, M1/M2 schema compatibility, and optional M2 Resend email recovery (`ARD-13`, `EMAIL_RECOVERY_ENABLED=false` default) |
 
 **Documentation Sync Rule:** Whenever a change alters a route, table/column, API endpoint, scoring rule, milestone scope, or dependency, update the owning document(s) and `PROGRESS.md` in the same reviewable diff.
@@ -65,7 +66,9 @@ SANKALPA/
 │   ├── app/
 │   │   ├── main.py              # App factory, middleware, router mounting
 │   │   ├── cli/
-│   │   │   └── recover_account.py # Local-only emergency account recovery CLI (M1)
+│   │   │   ├── recover_account.py # Local-only emergency account recovery CLI (M1)
+│   │   │   ├── backup.py        # M6: SQLite online backup CLI (sqlite3.backup + quick_check)
+│   │   │   └── restore.py       # M6: safe CLI-only restore workflow (pre_restore safety copy)
 │   │   ├── core/                # Config, DB session/pragmas, security, crypto, email [optional Resend via httpx, ARD-13], timezones
 │   │   ├── modules/             # Core Platform domain slices (ARD-01..ARD-07)
 │   │   │   ├── auth/            # M1: identity, Argon2id, JWT, auth_sessions
@@ -79,8 +82,10 @@ SANKALPA/
 │   │   │   ├── reflections/     # M4: core daily/weekly/monthly reflections
 │   │   │   ├── analytics/       # M5: read-only trends, breakdown, comparisons, Pearson r (n >= 14)
 │   │   │   ├── gamification/    # M5: decoupled append-only XP ledger, levels, streaks, achievements
-│   │   │   ├── telemetry/       # M6+: tracked_apps, app_usage connector (connector_key)
-│   │   │   ├── sync/            # M6–M7: device pairing, batch ingestion, backup/export
+│   │   │   ├── backups/         # M6: online SQLite backup, SHA-256 manifest, retention
+│   │   │   ├── exports/         # M6: Decimal-exact JSON & formula-safe CSV ZIP export
+│   │   │   ├── telemetry/       # M8: tracked_apps, app_usage connector (connector_key)
+│   │   │   ├── sync/            # M8: device pairing, batch ingestion, sync outbox
 │   │   │   └── vault/           # Gated on ARD-07 / R-06 (strictly isolated private_vault_entries)
 │   │   └── models/              # Shared SQLAlchemy 2.0 Base, UTCDateTime & registry
 │   └── tests/                   # pytest unit, integration, API, validator & scoring golden tests
@@ -92,13 +97,14 @@ SANKALPA/
 │   │   ├── components/          # Reusable dark UI primitives, ScoreRing & Recharts wrappers
 │   │   ├── features/            # auth, settings, onboarding, dashboard, workspaces, trackers,
 │   │   │                        # templates, calendar, daily, analytics, vault (gated), telemetry
-│   │   ├── lib/                 # API client (Web Locks refresh), IndexedDB outbox (M7), helpers
+│   │   ├── lib/                 # API client (Web Locks refresh), read-only cache (M6), helpers
 │   │   └── styles/              # Tailwind v4 @import + @theme design tokens
-│   └── tests/                   # Vitest unit/component tests + Playwright E2E (M8)
-├── android/                     # Kotlin + Jetpack Compose + Room + WorkManager (M6+)
+│   └── tests/                   # Vitest unit/component tests + Playwright E2E (M7)
+├── android/                     # Kotlin + Jetpack Compose + Room + WorkManager (M8)
 │   ├── app/
 │   └── ...
-└── scripts/                     # Local dev runner, safe SQLite backup & restore scripts
+├── packaging/linux/             # M6: systemd --user unit, backup timer & GNOME .desktop templates
+└── scripts/                     # Local dev runner, desktop launcher & install/uninstall scripts
 ```
 
 ---

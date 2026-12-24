@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
+import { WifiOff } from 'lucide-react';
 import { CommandPalette } from '../../components/CommandPalette';
 import type { ConnectionState } from '../../components/SyncStatusBadge';
 import { AddTrackerModal } from '../../features/trackers/AddTrackerModal';
@@ -80,6 +81,20 @@ export function AppShell({
             onOpenCommandPalette={() => setPaletteOpen(true)}
             onLogout={onLogout}
           />
+
+          {connectionStatus === 'offline' && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="bg-warning/12 border-warning/30 text-warning flex items-center gap-2 border-b px-4 py-2 text-xs font-medium md:px-6"
+            >
+              <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                Offline — Read-Only Mode. Viewing previously cached data. Creating, editing, or
+                deleting entries requires the local SANKALPA server.
+              </span>
+            </div>
+          )}
 
           <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-5 pb-24 md:px-6 md:pb-8">
             <Outlet />
