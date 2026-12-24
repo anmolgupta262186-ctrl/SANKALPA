@@ -420,6 +420,223 @@ def test_multi_user_idor_formula_scoping_and_backup_admin_guard(tmp_path: Path) 
     assert "UltraPrivateHabitName" not in rec.getMessage()
 
 
+def test_setup_change_password_login_ip_and_success_reset_rate_limits(tmp_path: Path) -> None:
+    client, _ = _build_prod_app(tmp_path)
+
+    # /setup rate limit: 10 requests allowed (1x 201 + 9x 409), 11th returns 429 + Retry-After
+    first = client.post(
+        "/api/v1/setup",
+        json={
+            "email": "setup-rl@example.com",
+            "display_name": "Setup Owner",
+            "password": "StrongPassword123!",
+            "timezone": "Asia/Kolkata",
+            "currency": "INR",
+            "week_start_day": 1,
+        },
+        headers=CSRF,
+    )
+    assert first.status_code == 201
+    owner_headers = {"Authorization": f"Bearer {first.json()['access_token']}", **CSRF}
+
+    for _ in range(9):
+        dup = client.post(
+            "/api/v1/setup",
+            json={
+                "email": "setup-rl@example.com",
+                "display_name": "Setup Owner",
+                "password": "StrongPassword123!",
+                "timezone": "Asia/Kolkata",
+                "currency": "INR",
+                "week_start_day": 1,
+            },
+            headers=CSRF,
+        )
+        assert dup.status_code == 409
+
+    setup_blocked = client.post(
+        "/api/v1/setup",
+        json={
+            "email": "setup-rl@example.com",
+            "display_name": "Setup Owner",
+            "password": "StrongPassword123!",
+            "timezone": "Asia/Kolkata",
+            "currency": "INR",
+            "week_start_day": 1,
+        },
+        headers=CSRF,
+    )
+    assert setup_blocked.status_code == 429
+    assert setup_blocked.json()["error"]["code"] == "RATE_LIMITED"
+    assert int(setup_blocked.headers["Retry-After"]) >= 1
+
+    # /auth/change-password rate limit: 10 attempts allowed (401), 11th returns 429 + Retry-After
+    for _ in range(10):
+        pw_resp = client.post(
+            "/api/v1/auth/change-password",
+            json={
+                "current_password": "WrongCurrentPassword!",
+                "new_password": "NewStrongPassword456!",
+            },
+            headers=owner_headers,
+        )
+        assert pw_resp.status_code == 401
+
+    pw_blocked = client.post(
+        "/api/v1/auth/change-password",
+        json={
+            "current_password": "WrongCurrentPassword!",
+            "new_password": "NewStrongPassword456!",
+        },
+        headers=owner_headers,
+    )
+    assert pw_blocked.status_code == 429
+    assert pw_blocked.json()["error"]["code"] == "RATE_LIMITED"
+    assert int(pw_blocked.headers["Retry-After"]) >= 1
+
+    # Successful login clears login_failed_account_limiter without manual reset
+    for _ in range(9):
+        bad = client.post(
+            "/api/v1/auth/login",
+            json={"email": "setup-rl@example.com", "password": "WrongPassword!"},
+            headers=CSRF,
+        )
+        assert bad.status_code == 401
+
+    ok_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "setup-rl@example.com", "password": "StrongPassword123!"},
+        headers=CSRF,
+    )
+    assert ok_login.status_code == 200
+
+    # After successful login, 9 more failed attempts still return 401 (counter was cleared)
+    for _ in range(9):
+        bad_after = client.post(
+            "/api/v1/auth/login",
+            json={"email": "setup-rl@example.com", "password": "WrongPassword!"},
+            headers=CSRF,
+        )
+        assert bad_after.status_code == 401
+
+    tenth_fail = client.post(
+        "/api/v1/auth/login",
+        json={"email": "setup-rl@example.com", "password": "WrongPassword!"},
+        headers=CSRF,
+    )
+    assert tenth_fail.status_code == 401
+
+    eleventh_blocked = client.post(
+        "/api/v1/auth/login",
+        json={"email": "setup-rl@example.com", "password": "WrongPassword!"},
+        headers=CSRF,
+    )
+    assert eleventh_blocked.status_code == 429
+    assert int(eleventh_blocked.headers["Retry-After"]) >= 1
+
+    # login_ip_rate_limiter default cap is 60; verify IP limit fires across distinct emails
+    ip_limiter: SlidingWindowRateLimiter = client.app.state.login_ip_rate_limiter  # type: ignore[attr-defined]
+    assert ip_limiter._max_requests == 60  # noqa: SLF001
+    ip_limiter.reset()
+    client.app.state.login_failed_account_limiter.reset()  # type: ignore[attr-defined]
+    ip_limiter._max_requests = 3  # noqa: SLF001
+    for i in range(3):
+        r = client.post(
+            "/api/v1/auth/login",
+            json={"email": f"spray-{i}@example.com", "password": "WrongPassword!"},
+            headers=CSRF,
+        )
+        assert r.status_code == 401
+    ip_blocked = client.post(
+        "/api/v1/auth/login",
+        json={"email": "spray-final@example.com", "password": "WrongPassword!"},
+        headers=CSRF,
+    )
+    assert ip_blocked.status_code == 429
+    assert ip_blocked.json()["error"]["code"] == "RATE_LIMITED"
+    assert int(ip_blocked.headers["Retry-After"]) >= 1
+
+
+def test_rate_limit_disabled_allows_repeated_requests_and_skips_recording(tmp_path: Path) -> None:
+    client, _ = _build_prod_app(tmp_path, rate_limit_enabled=False)
+
+    # /setup > 10 attempts never 429
+    first = client.post(
+        "/api/v1/setup",
+        json={
+            "email": "norl@example.com",
+            "display_name": "No RL",
+            "password": "StrongPassword123!",
+            "timezone": "Asia/Kolkata",
+            "currency": "INR",
+            "week_start_day": 1,
+        },
+        headers=CSRF,
+    )
+    assert first.status_code == 201
+    owner_headers = {"Authorization": f"Bearer {first.json()['access_token']}", **CSRF}
+    for _ in range(12):
+        r = client.post(
+            "/api/v1/setup",
+            json={
+                "email": "norl@example.com",
+                "display_name": "No RL",
+                "password": "StrongPassword123!",
+                "timezone": "Asia/Kolkata",
+                "currency": "INR",
+                "week_start_day": 1,
+            },
+            headers=CSRF,
+        )
+        assert r.status_code == 409
+
+    # /auth/login > 10 failed attempts never 429 and do not record into failed_limiter
+    for _ in range(12):
+        r = client.post(
+            "/api/v1/auth/login",
+            json={"email": "norl@example.com", "password": "WrongPassword!"},
+            headers=CSRF,
+        )
+        assert r.status_code == 401
+    failed_limiter: SlidingWindowRateLimiter = client.app.state.login_failed_account_limiter  # type: ignore[attr-defined]
+    assert failed_limiter._hits == {}  # noqa: SLF001
+
+    # /auth/reset-password > 10 attempts never 429
+    for _ in range(12):
+        r = client.post(
+            "/api/v1/auth/reset-password",
+            json={"token": "x" * 32, "new_password": "NewStrongPassword123!"},
+            headers=CSRF,
+        )
+        assert r.status_code == 400
+
+    # /auth/change-password > 10 attempts never 429
+    for _ in range(12):
+        r = client.post(
+            "/api/v1/auth/change-password",
+            json={
+                "current_password": "WrongPassword!",
+                "new_password": "NewStrongPassword456!",
+            },
+            headers=owner_headers,
+        )
+        assert r.status_code == 401
+
+    # DELETE /account > 5 attempts never 429
+    for _ in range(7):
+        r = client.request(
+            "DELETE",
+            "/api/v1/account",
+            json={
+                "current_password": "WrongPassword!",
+                "confirm_email": "norl@example.com",
+                "confirm_phrase": "DELETE MY ACCOUNT",
+            },
+            headers=owner_headers,
+        )
+        assert r.status_code == 401
+
+
 def test_postgresql_16_dialect_ddl_dry_run() -> None:
     pg_dialect = PGDialect()  # type: ignore[no-untyped-call]
     tables = list(Base.metadata.sorted_tables)
