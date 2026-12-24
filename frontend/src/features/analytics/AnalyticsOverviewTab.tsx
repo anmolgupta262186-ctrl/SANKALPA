@@ -156,7 +156,7 @@ export function AnalyticsOverviewTab({ data }: AnalyticsOverviewTabProps) {
           {hasValidScores ? (
             <ChartCard
               title="Performance Score & Coverage Trend"
-              subtitle="Immutable M4 snapshots. Missing or insufficient-coverage days appear as honest gaps."
+              subtitle="Immutable daily score snapshots. Missing or insufficient-coverage days appear as honest gaps."
               height={240}
             >
               <LineChart data={scoreChartData} margin={{ top: 8, right: 12, bottom: 0, left: -18 }}>

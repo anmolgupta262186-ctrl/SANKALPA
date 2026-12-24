@@ -631,11 +631,11 @@ describe('M4 UI Polish Regression Fixes', () => {
     );
 
     const sidebar = screen.getByRole('complementary', { name: 'Primary navigation' });
-    expect(within(sidebar).getByText('M5')).toBeInTheDocument();
+    expect(within(sidebar).getByText('v1.0.0')).toBeInTheDocument();
     expect(within(sidebar).queryByText('M2')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
-    expect(within(sidebar).getByText('M5')).toBeInTheDocument();
+    expect(within(sidebar).getByText('v1.0')).toBeInTheDocument();
     expect(within(sidebar).queryByText('M2')).not.toBeInTheDocument();
   });
 

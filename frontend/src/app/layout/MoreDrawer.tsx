@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { NavLink } from 'react-router';
 import { FolderPlus, Plus, X } from 'lucide-react';
 import { usePlatform } from '../providers/PlatformProvider';
@@ -10,6 +11,19 @@ interface MoreDrawerProps {
 
 export function MoreDrawer({ isOpen, onClose }: MoreDrawerProps) {
   const { openAddTracker, openCreateWorkspace } = usePlatform();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const secondary = APP_ROUTES.filter((r) => r.path !== '/' && r.path !== '/calendar');

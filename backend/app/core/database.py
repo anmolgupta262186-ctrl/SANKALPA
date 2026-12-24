@@ -7,6 +7,7 @@ from fastapi import Request
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 _DIR_MODE = 0o700
 _FILE_MODE = 0o600
@@ -59,7 +60,7 @@ def apply_sqlite_pragmas(dbapi_connection: Any, *, is_memory: bool) -> None:
         cursor.close()
 
 
-def build_engine(database_url: str) -> Engine:
+def build_engine(database_url: str, *, use_null_pool: bool = False) -> Engine:
     """Create a synchronous SQLAlchemy 2.0 Engine with SQLite pragmas and permissions."""
     url = make_url(database_url)
     is_sqlite = url.drivername.startswith("sqlite")
@@ -73,11 +74,13 @@ def build_engine(database_url: str) -> Engine:
         db_path = ensure_sqlite_permissions(database_url)
         is_memory = db_path is None
 
+    pool_kwargs: dict[str, Any] = {"poolclass": NullPool} if use_null_pool else {}
     engine = create_engine(
         database_url,
         connect_args=connect_args,
-        pool_pre_ping=True,
+        pool_pre_ping=not use_null_pool,
         future=True,
+        **pool_kwargs,
     )
 
     if is_sqlite:

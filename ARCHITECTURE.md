@@ -4,7 +4,7 @@
 > **Architecture Pattern:** Local-First Configurable Modular Monolith (Hybrid Relational Core + Typed JSON Payload + Materialized Summaries)  
 > **Status:** **Approved Platform Architecture v2.0 (`ARD-01`–`ARD-15`, 2026-12-21)**  
 > **Research Date:** 2026-12-20  
-> **Last Updated:** 2026-12-23  
+> **Last Updated:** 2026-12-24 *(M7 RC on `milestone/m7-security-polish-v1`: global OWASP headers/CSP, production OpenAPI disable, bounded rate limiting, strict `X-Request-ID`, Alembic `NullPool`, PG 16+ DDL compile verified)*  
 > **Related Docs:** [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) · [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md)
 
 ---

@@ -106,7 +106,8 @@ def test_h2_systemd_env_overrides_dotenv_serve_frontend_dist_false(tmp_path: Pat
     )
     content = service_file.read_text(encoding="utf-8")
     assert "Environment=SERVE_FRONTEND_DIST=" not in content
-    assert "EnvironmentFile=" in content
+    assert "EnvironmentFile=" not in content
+    assert f'Environment="SANKALPA_ENV_FILE={fake_root}/backend/.env"' in content
     assert "ExecStart=/usr/bin/env SERVE_FRONTEND_DIST=true " in content
     assert "APP_HOST=127.0.0.1" in content
     assert "APP_PORT=8000" in content
@@ -185,18 +186,34 @@ def test_l4_desktop_template_substitution_handles_unusual_paths(tmp_path: Path) 
     expected_root_escaped_systemd = str(fake_root).replace("%", "%%")
 
     svc_text = service_file.read_text(encoding="utf-8")
+    assert "EnvironmentFile=" not in svc_text
     assert f"WorkingDirectory={expected_root_escaped_systemd}/backend" in svc_text
-    assert f"EnvironmentFile={expected_root_escaped_systemd}/backend/.env" in svc_text
+    expected_env_line = (
+        f'Environment="SANKALPA_ENV_FILE={expected_root_escaped_systemd}/backend/.env"'
+    )
+    assert expected_env_line in svc_text
     assert f"FRONTEND_DIST_DIR={expected_root_escaped_systemd}/frontend/dist" in svc_text
 
     bak_text = backup_service_file.read_text(encoding="utf-8")
+    assert "EnvironmentFile=" not in bak_text
     assert f"WorkingDirectory={expected_root_escaped_systemd}/backend" in bak_text
-    assert f"EnvironmentFile={expected_root_escaped_systemd}/backend/.env" in bak_text
+    assert expected_env_line in bak_text
 
     desk_text = desktop_file.read_text(encoding="utf-8")
     expected_root_escaped_desktop = str(fake_root).replace("%", "%%")
-    assert f'Exec="{expected_root_escaped_desktop}/scripts/sankalpa-desktop.sh"' in desk_text
-    assert f'Exec="{expected_root_escaped_desktop}/scripts/sankalpa-desktop.sh" --stop' in desk_text
+    expected_env_escaped_desktop = f"{expected_root_escaped_desktop}/backend/.env"
+    assert (
+        "Exec=/usr/bin/env "
+        f'"SANKALPA_ENV_FILE={expected_env_escaped_desktop}" '
+        '"SANKALPA_HOST=127.0.0.1" "SANKALPA_PORT=8000" '
+        f'"{expected_root_escaped_desktop}/scripts/sankalpa-desktop.sh"' in desk_text
+    )
+    assert (
+        "Exec=/usr/bin/env "
+        f'"SANKALPA_ENV_FILE={expected_env_escaped_desktop}" '
+        '"SANKALPA_HOST=127.0.0.1" "SANKALPA_PORT=8000" '
+        f'"{expected_root_escaped_desktop}/scripts/sankalpa-desktop.sh" --stop' in desk_text
+    )
 
     if shutil.which("desktop-file-validate"):
         dv = subprocess.run(

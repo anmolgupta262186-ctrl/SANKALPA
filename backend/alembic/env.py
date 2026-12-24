@@ -1,9 +1,7 @@
 from logging.config import fileConfig
 
-from sqlalchemy import pool
-
 from alembic import context
-from app.core.config import get_settings
+from app.core.config import Settings
 from app.core.database import build_engine
 from app.models.registry import Base
 
@@ -19,13 +17,7 @@ def _resolve_database_url() -> str:
     override = config.attributes.get("database_url")
     if isinstance(override, str) and override:
         return override
-    configured = config.get_main_option("sqlalchemy.url")
-    try:
-        return get_settings().database_url
-    except Exception:
-        if configured:
-            return configured
-        raise
+    return Settings().database_url
 
 
 def run_migrations_offline() -> None:
@@ -48,10 +40,7 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     url = _resolve_database_url()
     is_sqlite = url.startswith("sqlite")
-    connectable = build_engine(url)
-    # Disable pooling cleanly inside migration runner
-    connectable.pool._use_threadlocal = True  # type: ignore[attr-defined]
-    _ = pool.NullPool
+    connectable = build_engine(url, use_null_pool=True)
 
     with connectable.connect() as connection:
         context.configure(

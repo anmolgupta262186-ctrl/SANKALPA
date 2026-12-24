@@ -35,7 +35,7 @@ export function MobileBottomNav({ onOpenCommandPalette, onOpenMore }: MobileBott
       </button>
       <NavLink to="/trackers" className={tabClass}>
         <FolderKanban className="h-5 w-5" aria-hidden="true" />
-        <span>Workspaces</span>
+        <span>Trackers</span>
       </NavLink>
       <button
         type="button"

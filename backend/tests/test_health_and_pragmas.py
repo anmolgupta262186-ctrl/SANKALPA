@@ -18,7 +18,7 @@ def test_health_endpoint_reports_wal_and_fk(client: TestClient) -> None:
     assert body["db"] == "ok"
     assert body["sqlite_journal_mode"] == "wal"
     assert body["sqlite_foreign_keys"] is True
-    assert body["app_version"] == "0.1.0-m1"
+    assert body["app_version"] == "1.0.0"
 
 
 def test_sqlite_pragmas_enforced_on_every_connection(client: TestClient) -> None:

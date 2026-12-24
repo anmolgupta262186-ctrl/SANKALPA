@@ -1,4 +1,5 @@
 import logging
+import re
 import uuid
 from typing import Any
 
@@ -12,6 +13,8 @@ from starlette.responses import Response
 from app.core.logging import redact_sensitive_text, safe_log_extra
 
 logger = logging.getLogger(__name__)
+
+_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 _SENSITIVE_VALIDATION_FIELDS: frozenset[str] = frozenset(
     {
@@ -132,10 +135,7 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         incoming = request.headers.get("X-Request-ID", "").strip()
-        if incoming and len(incoming) <= 64 and incoming.isascii():
-            request_id = incoming
-        else:
-            request_id = f"req_{uuid.uuid4().hex[:16]}"
+        request_id = incoming if _REQUEST_ID_RE.match(incoming) else f"req_{uuid.uuid4().hex[:16]}"
         request.state.request_id = request_id
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id

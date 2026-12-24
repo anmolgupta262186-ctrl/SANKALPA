@@ -1,10 +1,7 @@
 import logging
 import secrets
 import sqlite3
-import threading
-import time
 import uuid
-from collections import defaultdict, deque
 from datetime import timedelta
 from decimal import Decimal
 from urllib.parse import urlencode
@@ -16,6 +13,7 @@ from app.core.config import Settings
 from app.core.database import ensure_sqlite_permissions, resolve_sqlite_file_path
 from app.core.email import EmailDeliveryError, EmailMessage, EmailProvider
 from app.core.errors import AppError
+from app.core.rate_limit import SlidingWindowRateLimiter as SlidingWindowRateLimiter
 from app.core.security import (
     create_access_token,
     generate_refresh_token,
@@ -57,32 +55,6 @@ _CLI_RECOVERY_HINT = (
 )
 _MAX_RESET_EMAILS_PER_USER_15M = 3
 _RESET_RATE_WINDOW_SECONDS = 900
-
-
-class SlidingWindowRateLimiter:
-    """Lightweight in-process per-key sliding-window rate limiter (zero Redis)."""
-
-    def __init__(self, *, max_requests: int, window_seconds: int) -> None:
-        self._max_requests = max_requests
-        self._window_seconds = window_seconds
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
-        self._lock = threading.Lock()
-
-    def allow(self, key: str) -> bool:
-        now = time.monotonic()
-        cutoff = now - self._window_seconds
-        with self._lock:
-            bucket = self._hits[key]
-            while bucket and bucket[0] <= cutoff:
-                bucket.popleft()
-            if len(bucket) >= self._max_requests:
-                return False
-            bucket.append(now)
-            return True
-
-    def reset(self) -> None:
-        with self._lock:
-            self._hits.clear()
 
 
 def to_user_public(user: User) -> UserPublic:
@@ -435,12 +407,15 @@ def request_password_reset(
         )
 
     rate_key = ip_address or "unknown"
-    if not rate_limiter.allow(rate_key):
-        raise AppError(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            code="RATE_LIMITED",
-            message="Too many password reset requests. Please try again later.",
-        )
+    if settings.rate_limit_enabled:
+        allowed, retry_after = rate_limiter.check_and_record(rate_key)
+        if not allowed:
+            raise AppError(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                code="RATE_LIMITED",
+                message="Too many password reset requests. Please try again later.",
+                headers={"Retry-After": str(max(1, retry_after))},
+            )
 
     user = repository.get_user_by_email(db, payload.email)
     if user is None or not user.is_active:

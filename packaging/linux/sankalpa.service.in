@@ -5,13 +5,18 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=@REPO_ROOT_SYSTEMD_PATH@/backend
-EnvironmentFile=@REPO_ROOT_SYSTEMD_PATH@/backend/.env
-ExecStartPre="@UV_BIN_SYSTEMD_ARG@" run alembic upgrade head
-# Use /usr/bin/env so desktop SPA & loopback settings always override backend/.env
-# (systemd applies EnvironmentFile= after Environment= regardless of line order).
-ExecStart=/usr/bin/env SERVE_FRONTEND_DIST=true "FRONTEND_DIST_DIR=@REPO_ROOT_SYSTEMD_ARG@/frontend/dist" APP_HOST=127.0.0.1 APP_PORT=8000 "@UV_BIN_SYSTEMD_ARG@" run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --workers 1
+# Pass SANKALPA_ENV_FILE directly so Settings() loads .env via python-dotenv
+# (preserving quotes, export prefixes, and inline # comments without systemd
+# injecting unstripped inline comments into process env).
+Environment="SANKALPA_ENV_FILE=@ENV_FILE_SYSTEMD_ARG@"
+# Use /usr/bin/env on both ExecStartPre and ExecStart so Alembic and Uvicorn receive
+# the exact same authoritative SANKALPA_ENV_FILE, production, SPA & loopback overrides.
+ExecStartPre=/usr/bin/env SERVE_FRONTEND_DIST=true "SANKALPA_ENV_FILE=@ENV_FILE_SYSTEMD_ARG@" APP_ENV=production "FRONTEND_DIST_DIR=@REPO_ROOT_SYSTEMD_ARG@/frontend/dist" APP_HOST=@APP_HOST@ APP_PORT=@APP_PORT@ "@UV_BIN_SYSTEMD_ARG@" run alembic upgrade head
+ExecStart=/usr/bin/env SERVE_FRONTEND_DIST=true "SANKALPA_ENV_FILE=@ENV_FILE_SYSTEMD_ARG@" APP_ENV=production "FRONTEND_DIST_DIR=@REPO_ROOT_SYSTEMD_ARG@/frontend/dist" APP_HOST=@APP_HOST@ APP_PORT=@APP_PORT@ "@UV_BIN_SYSTEMD_ARG@" run uvicorn app.main:create_app --factory --host @APP_HOST@ --port @APP_PORT@ --workers 1
 Restart=on-failure
 RestartSec=3
+TimeoutStopSec=15
+KillMode=mixed
 NoNewPrivileges=yes
 PrivateTmp=yes
 

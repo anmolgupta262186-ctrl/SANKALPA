@@ -250,8 +250,8 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
       </div>
 
       <p className="text-text-muted border-border-subtle border-t pt-2 text-[11px]">
-        Use ↑/↓ and Enter to navigate, Esc to close. Type YYYY-MM-DD to jump to a day. Private
-        trackers and Vault entries are never indexed.
+        ↑/↓ &amp; Enter navigate · Esc close · Shortcuts: G D Dashboard, G C Calendar, G T Trackers,
+        G S Scoring, G A Analytics, [ Sidebar. Private trackers are never indexed.
       </p>
     </div>
   );

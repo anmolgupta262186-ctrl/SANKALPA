@@ -631,7 +631,7 @@ export function AddTrackerModal({ isOpen, onClose, onCreated }: AddTrackerModalP
           <div className="flex flex-col gap-3">
             <div className="bg-surface border-border-subtle space-y-2 rounded-[var(--radius-sm)] border p-3 text-xs">
               <label className="flex items-center justify-between gap-2 text-text-primary font-medium">
-                <span>Opt into Overall Daily Performance Score (M4)</span>
+                <span>Opt into Overall Daily Performance Score</span>
                 <input
                   type="checkbox"
                   checked={scoringEnabled}
