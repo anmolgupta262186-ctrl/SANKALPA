@@ -1,5 +1,7 @@
 # M6_PLAN.md — Desktop Experience, Backups, Export, Account Self-Service & Read-Only PWA
 
+> **Historical Record Note:** Commit IDs in this preserved milestone document refer to the pre-privacy-rewrite Git history (kept offline as a backup). See [AGENTS.md](AGENTS.md) and [PROGRESS.md](PROGRESS.md) for current post-rewrite commit hashes.
+>
 > **Milestone:** M6 (`milestone/m6-desktop-sovereignty-pwa`, branched from `master` @ `9609a3df4d21dcac2a7e2b8596423759a76ada47`)  
 > **Schema Target:** **Zero new database migrations** (`0004_gamification_events` remains single head; `20` active tables of `25` canonical target)  
 > **Architecture Baseline:** Modular monolith, local-first SQLite 3 WAL, strict `127.0.0.1` loopback binding, zero microservices/Redis/Celery/Docker/Electron/Tauri  

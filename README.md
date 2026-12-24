@@ -11,7 +11,15 @@ All data lives locally on your machine in SQLite (WAL mode) with owner-only file
 
 ## Screenshots
 
-> *Screenshots will be added prior to the public `v1.0.0` GitHub release (Dashboard, Calendar Month/Year/Week, Tracker Builder, Analytics, and Mobile view).*
+*Captured from a live local instance using synthetic demo data (`Obsidian Dark` theme).*
+
+| Dashboard & Activity Heatmap | Calendar (Month View) |
+| :---: | :---: |
+| ![SANKALPA Dashboard showing daily score ring, coverage, consistency, and 13-week activity heatmap](docs/screenshots/dashboard.png) | ![SANKALPA Calendar month view with honest unlogged vs on-track day states](docs/screenshots/calendar.png) |
+
+| Analytics & Score Trends | Tracker Studio |
+| :---: | :---: |
+| ![SANKALPA Analytics showing coverage rate, day state distribution, score trend with honest gap, and weekday consistency](docs/screenshots/analytics.png) | ![SANKALPA Tracker Studio showing active custom trackers instantiated from starter templates](docs/screenshots/trackers.png) |
 
 ---
 
@@ -31,6 +39,8 @@ All data lives locally on your machine in SQLite (WAL mode) with owner-only file
 ## Quick Start — Ubuntu Desktop (Download ZIP, No Git Required)
 
 New to Git? You can install SANKALPA directly from a GitHub ZIP archive. See the full step-by-step walkthrough in [docs/UBUNTU_DESKTOP.md](docs/UBUNTU_DESKTOP.md).
+
+> *Note: `<GITHUB_REPO_URL>` is a temporary placeholder that will be replaced once the public GitHub repository is created.*
 
 1. **Download the ZIP** from `<GITHUB_REPO_URL>` (**Code → Download ZIP**).
 2. **Extract the archive** (right-click → **Extract Here** in Ubuntu Files), giving a folder like `SANKALPA-main` or `SANKALPA-1.0.0`.

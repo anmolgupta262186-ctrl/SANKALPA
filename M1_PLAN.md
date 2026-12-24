@@ -1,5 +1,7 @@
 # M1_PLAN.md — SANKALPA Milestone 1 Execution & Technical Validation Plan
 
+> **Historical Record Note:** Commit IDs in this preserved milestone document refer to the pre-privacy-rewrite Git history (kept offline as a backup). See [AGENTS.md](AGENTS.md) and [PROGRESS.md](PROGRESS.md) for current post-rewrite commit hashes.
+>
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence System  
 > **Milestone:** **M1 — Project Foundation and Core Application**  
 > **Baseline:** M0 Approved (`master` @ `af0b0e825ce7cf4af3ffb70a5acf8bc62cc6ec4b`, tag `m0-complete`)  
@@ -15,7 +17,7 @@
 | Check | Observed Value | M1 Implication |
 | :--- | :--- | :--- |
 | **Git State** | Branch `master`, commit `af0b0e8` (`m0-complete`), clean working tree, 8 root `.md` files only | Branch `milestone/m1-foundation` cleanly from `master` without touching `m0-complete` |
-| **CPU / RAM** | 13th Gen Intel Core `i5-1334U` (12 logical CPUs), `14 GiB` RAM (`7.4 GiB` available) | Stay comfortably under the `<= 500 MiB` runtime budget |
+| **CPU / RAM** | Modest CPU-only Linux laptop (~8–16 GiB RAM) | Stay comfortably under the `<= 500 MiB` runtime budget |
 | **Python & `uv`** | System `/usr/bin/python3` is `3.14.4`; `uv 0.13.14` is installed with **`cpython-3.12.16`** already available at `~/.local/bin/python3.12` | Satisfies `OD-01` immediately via `uv` + `.python-version = 3.12` (zero extra toolchain installs needed) |
 | **SQLite in Python 3.12** | SQLite `3.54.1`, `sqlite3.Connection.backup` confirmed `True` | Full WAL, foreign keys, partial unique index, and safe online backup support built in |
 | **Node / npm** | Node `v24.22.3` (nvm), npm `11.19.1`, `git 2.53.0` | Exceeds Vite 8, Vitest 5 (`>=22.12`), and Tailwind v4 minimum requirements |

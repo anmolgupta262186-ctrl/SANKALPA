@@ -1,7 +1,7 @@
 # AGENTS.md — SANKALPA Engineering & Collaboration Rules
 
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
-> **Current Milestone:** M8 — Open-Source Release Preparation (**Phase 2 remediation in progress on `master`**). **M0–M7 are completed**, with M7 merged into `master` @ `046874cd4ea5a9944645366d0eb89e5ab6eb0f73`. Existing tags: `m0-complete` (`af0b0e8`) and `m2-complete` (`d84a02d`); **no `v1.0.0` tag exists yet**, and the repository is **not yet pushed or published**. License selected: **`AGPL-3.0-only`** (`LICENSE`). Post-merge M7 baseline: `166` pytest passed, `84` Vitest passed (`19` files), ruff/ruff-format/mypy strict clean, ESLint (`0` errors, `0` warnings), Prettier, TypeScript, Vite build, and `bash -n`. M0–M7 milestone branches remain preserved. Android companion APK & sync work (previously roadmap M8) remains planned for `v1.1.0`. Platform Architecture Revision v2.0 (`ARD-01`–`ARD-15` & `Q1`–`Q12`) **approved `2026-12-21`**.  
+> **Current Milestone:** M8 — Open-Source Release Preparation (**Phase 2 remediation in progress on `master`**). **M0–M7 are completed**, with M7 merged into `master` @ `a607b3276ee0cc3172b28dc3fabda0c4e3373aad`. Existing tags: `m0-complete` (`3e04eb9`) and `m2-complete` (`46f6194`); **no `v1.0.0` tag exists yet**, and the repository is **not yet pushed or published**. License selected: **`AGPL-3.0-only`** (`LICENSE`). Post-merge M7 baseline: `166` pytest passed, `84` Vitest passed (`19` files), ruff/ruff-format/mypy strict clean, ESLint (`0` errors, `0` warnings), Prettier, TypeScript, Vite build, and `bash -n`. M0–M7 milestone branches remain preserved. Android companion APK & sync work (previously roadmap M8) remains planned for `v1.1.0`. Platform Architecture Revision v2.0 (`ARD-01`–`ARD-15` & `Q1`–`Q12`) **approved `2026-12-21`**.  
 > **Last Updated:** 2026-12-24
 
 This file governs how human developers and AI coding agents (including OpenAI Codex and Antigravity) collaborate on SANKALPA. Read this file before planning, writing, reviewing, or committing any change.
@@ -12,7 +12,7 @@ This file governs how human developers and AI coding agents (including OpenAI Co
 
 1. **Local-First & Privacy-First:** User data lives locally in SQLite by default and remains fully usable offline. Sensitive entries (including private behavioral tracking) are encrypted and strictly isolated inside the Private Vault.
 2. **Objective, Honest Data:** Prefer measurable automatic telemetry (e.g., Android `UsageStatsManager`) wherever technically feasible, paired with ultra-fast (<10-second) manual entry elsewhere. Missing data must never silently default to zero.
-3. **Lightweight Modular Monolith:** Optimize for a single Ubuntu Linux laptop (`Intel i5-1334U`, ~14 GiB usable RAM) and an Android smartphone. Keep the stack boring, maintainable, and fast.
+3. **Lightweight Modular Monolith:** Optimize for a single modest Ubuntu Linux laptop (CPU-only, ~8–16 GiB RAM) and an Android smartphone. Keep the stack boring, maintainable, and fast.
 4. **Multi-User Ready Without Premature Complexity:** Start as a single-user local installation with a setup wizard, yet scope every domain query and table by `user_id` so future multi-user PostgreSQL deployment requires zero schema redesign.
 5. **Milestone Gating:** Never implement code ahead of the active approved milestone. In **M0**, strictly zero application code, scaffolding, package manifests, or database files may be created.
 
@@ -34,9 +34,9 @@ All root documents below are the single source of truth and must remain mutually
 | [PLANS.md](PLANS.md) | Milestone roadmap (`M0`–`M8`), `ARD-08` M1 gate, acceptance criteria, risk register (`R-01`–`R-24`) |
 | [PROGRESS.md](PROGRESS.md) | Active milestone status, approved ARD (`ARD-01`–`ARD-15`), `Q1`–`Q12`, & OD logs, next steps |
 | [M1_PLAN.md](M1_PLAN.md) | Executed M1 foundation plan (preserved checkpoint record) |
-| [M2_PLAN.md](M2_PLAN.md) | Executed 8-stage M2 Core Platform Engine plan (tagged `m2-complete` at `d84a02d`; integrated on `master` @ `66ec757`) |
-| [M5_PLAN.md](M5_PLAN.md) | Executed M5 Analytics, Trends, Correlations & Gamification plan (`milestone/m5-analytics-gamification` @ `e114084`; integrated on `master` @ `82a59e9`) |
-| [M6_PLAN.md](M6_PLAN.md) | Executed M6 Desktop Experience, Online Backups/CLI Restore, JSON/CSV Export, Account Self-Service & Read-Only PWA plan (`milestone/m6-desktop-sovereignty-pwa` @ `3d572fb`, zero DB migrations; integrated on `master` @ `580c5ac`) |
+| [M2_PLAN.md](M2_PLAN.md) | Executed 8-stage M2 Core Platform Engine plan (tagged `m2-complete` at `46f6194`; integrated on `master` @ `5c3135d`) |
+| [M5_PLAN.md](M5_PLAN.md) | Executed M5 Analytics, Trends, Correlations & Gamification plan (`milestone/m5-analytics-gamification` @ `a883d74`; integrated on `master` @ `cfa4004`) |
+| [M6_PLAN.md](M6_PLAN.md) | Executed M6 Desktop Experience, Online Backups/CLI Restore, JSON/CSV Export, Account Self-Service & Read-Only PWA plan (`milestone/m6-desktop-sovereignty-pwa` @ `0e73740`, zero DB migrations; integrated on `master` @ `c4cde79`) |
 | [docs/ACCOUNT_RECOVERY.md](docs/ACCOUNT_RECOVERY.md) | Account recovery runbook: always-available offline local CLI (`backend/app/cli/recover_account.py`), WAL-aware backup, M1/M2 schema compatibility, and optional M2 Resend email recovery (`ARD-13`, `EMAIL_RECOVERY_ENABLED=false` default) |
 
 **Documentation Sync Rule:** Whenever a change alters a route, table/column, API endpoint, scoring rule, milestone scope, or dependency, update the owning document(s) and `PROGRESS.md` in the same reviewable diff.
@@ -192,7 +192,7 @@ SANKALPA/
   - Example: `docs(m0): add initial product, architecture, and database specs`
 - **Review Before Commit:** Always inspect `git status` and `git diff` before staging or committing. **Never** create a commit without user review/approval in M0 or before milestone sign-off.
 - **No Destructive Git Commands:** Never run `git reset --hard`, `git push --force`, `git clean -fd`, or delete branches/databases without explicit user approval.
-- **Milestone Tags & `ARD-08` Gate:** After user acceptance of a milestone, tag the checkpoint (`m0-complete`, `m1-complete`, ..., `v1.0.0`). M0 (`m0-complete` @ `af0b0e8`), M1 & M2 (`m2-complete` preserved unchanged @ `d84a02d`, integrated @ `66ec757`), M3 (`milestone/m3-dashboard-calendar` preserved @ `25861e5`, integrated @ `51118b8`), M4 (`milestone/m4-scoring-reflection` preserved @ `85574d8`, integrated @ `619528f`), M5 (`milestone/m5-analytics-gamification` preserved @ `e114084`, integrated @ `82a59e9`), and M6 (`milestone/m6-desktop-sovereignty-pwa` preserved @ `3d572fb`, integrated @ `580c5ac`) are integrated on `master`. Do **NOT** create M3/M4/M5/M6 tags, delete branches, push, or begin M7 until the user grants explicit approval.
+- **Milestone Tags & `ARD-08` Gate:** After user acceptance of a milestone, tag the checkpoint (`m0-complete`, `m1-complete`, ..., `v1.0.0`). M0 (`m0-complete` @ `3e04eb9`), M1 & M2 (`m2-complete` preserved unchanged @ `46f6194`, integrated @ `5c3135d`), M3 (`milestone/m3-dashboard-calendar` preserved @ `e30599a`, integrated @ `2fa6b70`), M4 (`milestone/m4-scoring-reflection` preserved @ `207bda0`, integrated @ `56433b7`), M5 (`milestone/m5-analytics-gamification` preserved @ `a883d74`, integrated @ `cfa4004`), and M6 (`milestone/m6-desktop-sovereignty-pwa` preserved @ `0e73740`, integrated @ `c4cde79`) are integrated on `master`. Do **NOT** create M3/M4/M5/M6 tags, delete branches, push, or begin M7 until the user grants explicit approval.
 
 ---
 

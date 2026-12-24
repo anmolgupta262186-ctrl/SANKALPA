@@ -1,5 +1,7 @@
 # M2_PLAN.md — SANKALPA Milestone 2 Implementation Plan (Core Platform Engine)
 
+> **Historical Record Note:** Commit IDs in this preserved milestone document refer to the pre-privacy-rewrite Git history (kept offline as a backup). See [AGENTS.md](AGENTS.md) and [PROGRESS.md](PROGRESS.md) for current post-rewrite commit hashes.
+>
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
 > **Milestone:** **M2 — Core Platform Engine (`0002a_password_reset_tokens` [`1` table] + `0002b_configurable_platform_core` [`10` tables] = `11` M2 tables; `25` canonical schema tables total)**  
 > **Status:** **Stage 1 (`c941f2c`) + Audit Fixes + Stages 2–8 Implemented & Verified on `milestone/m2-platform-core` (NO merges / NO milestone tags yet)**  

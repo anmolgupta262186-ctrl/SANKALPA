@@ -1,6 +1,6 @@
 # SANKALPA v1.0.0 — Release Notes
 
-> **Status:** M0–M7 completed and merged into `master` @ `046874cd4ea5a9944645366d0eb89e5ab6eb0f73` (**no `v1.0.0` tag yet; not yet pushed or published**).  
+> **Status:** M0–M7 completed and merged into `master` @ `a607b3276ee0cc3172b28dc3fabda0c4e3373aad` (**no `v1.0.0` tag yet; not yet pushed or published**).  
 > **License:** `AGPL-3.0-only` (see [LICENSE](../LICENSE) and [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md))  
 > **Date:** 2026-12-24  
 > **Schema Revision:** `0004_gamification_events` (single head, `20` active domain tables; zero new migrations in M6–M7).

@@ -17,7 +17,7 @@ SANKALPA (संकल्प — *resolve, disciplined intention*) is a local-fi
 | Attribute | Specification |
 | :--- | :--- |
 | **Primary Platforms** | Ubuntu Linux laptop (Web/PWA workspace + local backend) and Android smartphone (responsive PWA + personal sideloaded Kotlin companion APK for `UsageStatsManager`, `OD-04`) |
-| **Development Hardware** | CPU-only Intel i5-1334U, ~14 GiB usable RAM, VS Code, Antigravity / Codex, Git/GitHub |
+| **Development Hardware** | CPU-only Linux laptop (~8–16 GiB usable RAM), standard editor, Git/GitHub |
 | **Product Evolution** | Single-user personal tool initially; multi-user isolated architecture ready for optional future public deployment |
 | **Data Ownership** | Local-first (SQLite 3 WAL on user machine), offline-capable, exportable (JSON/CSV), zero mandatory cloud |
 | **Tracking Model** | Hybrid — automatic wherever OS APIs allow (Android app usage via `connector_key`), ultra-fast (<10-second) typed manual entry otherwise |
@@ -200,7 +200,7 @@ Each capability maps directly to [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.m
 
 | Category | Requirement | Target / Verification |
 | :--- | :--- | :--- |
-| **Performance** | Local API response time (FastAPI + SQLite WAL on i5-1334U) | p95 `< 150ms` CRUD/dashboard/heatmap; `< 400ms` 90-day analytics |
+| **Performance** | Local API response time (FastAPI + SQLite WAL on modest laptop) | p95 `< 150ms` CRUD/dashboard/heatmap; `< 400ms` 90-day analytics |
 | **Entry Speed** | Friction for common daily logs | `<= 3` interactions / `< 10 seconds` |
 | **Resource Budget** | Runtime footprint leaving headroom for VS Code + Android Studio | Backend + DB + production frontend `<= 500 MiB` RAM (M1 measured `125.9 MiB` RSS) |
 | **Reliability & Offline** | App shell & core mutations work offline (M7) | PWA caches shell; IndexedDB + Android Room outbox queue idempotent `client_entry_id` payloads |

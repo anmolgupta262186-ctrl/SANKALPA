@@ -1,5 +1,7 @@
 # M7_PLAN.md — Security Audit, UX Polish, Desktop v1.0.0 Readiness & Release Engineering
 
+> **Historical Record Note:** Commit IDs in this preserved milestone document refer to the pre-privacy-rewrite Git history (kept offline as a backup). See [AGENTS.md](AGENTS.md) and [PROGRESS.md](PROGRESS.md) for current post-rewrite commit hashes.
+>
 > **Milestone:** M7 (historical branch `milestone/m7-security-polish-v1`, branched from `master` @ `186146ea4337295a4248fb33036f7e1e8807db3a`; **subsequently merged into `master` @ `046874cd4ea5a9944645366d0eb89e5ab6eb0f73`**)  
 > **Schema Target:** **Zero new database migrations** (`0004_gamification_events` remains single head; `20` active domain tables)  
 > **Version Target:** `1.0.0` (merged into `master`; `166` pytest passed, `84` Vitest passed; existing tags: `m0-complete`, `m2-complete`; **no `v1.0.0` tag yet, not pushed**)  

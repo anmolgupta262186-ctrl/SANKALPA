@@ -1,10 +1,12 @@
 # PRODUCT_ARCHITECTURE_REVISION.md — SANKALPA Platform Architecture Revision (Approved)
 
+> **Historical Record Note:** Commit IDs in this preserved architecture revision record refer to the pre-privacy-rewrite Git history (kept offline as a backup). See [AGENTS.md](AGENTS.md) and [PROGRESS.md](PROGRESS.md) for current post-rewrite commit hashes.
+>
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
 > **Status:** **Approved (`ARD-01`–`ARD-15`, 2026-12-21) · Pre-Implementation Only (Awaiting `ARD-08` M1 Gate & Explicit Start Approval)**  
 > **Scope:** Design & Documentation Only (Pre-M2 Architecture Revision + M1 Product UX Gap Audit + M2 New Requirements Planning; zero application code, model, migration, or dependency changes made)  
 > **Preserved Checkpoints:** `M0` at `af0b0e8` (tag `m0-complete` on `master`); `M1` on `milestone/m1-foundation` (branch ancestor `3f9f262` adds local-only emergency account recovery CLI; branch head includes post-planning M1 docs/favicon commits — *NOT yet merged or tagged `m1-complete` per modified `ARD-08`*)  
-> **Target Hardware:** Ubuntu Linux laptop (`Intel i5-1334U`, ~14 GiB usable RAM), SQLite 3 (WAL) → PostgreSQL 16+  
+> **Target Hardware:** Modest Ubuntu Linux laptop (CPU-only, ~8–16 GiB usable RAM), SQLite 3 (WAL) → PostgreSQL 16+  
 > **Date:** 2026-12-21  
 > **Related Canonical Docs:** [AGENTS.md](AGENTS.md) · [SPEC.md](SPEC.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE.md](DATABASE.md) · [SCORING.md](SCORING.md) · [UI_UX.md](UI_UX.md) · [PLANS.md](PLANS.md) · [PROGRESS.md](PROGRESS.md) · [M2_PLAN.md](M2_PLAN.md)
 
@@ -29,7 +31,7 @@ This revision transforms SANKALPA into a **user-configurable Personal Discipline
 3. **Honest Data (`Missing ≠ Failure`):** Unlogged, unscheduled, and exempt days render as calm neutral states and are never silently penalized as `0` or red failures.
 4. **Ultra-Fast Entry (`< 10s`):** Keyboard-first `Cmd/Ctrl + K` quick-log palette and compact one-tap controls remain central.
 5. **Versioned, Immutable Scoring:** Exact `Decimal` math, preserved formula history (`v1.0.0` untouched alongside `v2.0.0`), and frozen daily input snapshots.
-6. **Lightweight Modular Monolith:** Single FastAPI + SQLite + React/Vite/Tailwind v4 stack fitting within `~250–500 MiB` RAM on `Intel i5-1334U` — no microservices, Redis, Celery, or LLM frameworks.
+6. **Lightweight Modular Monolith:** Single FastAPI + SQLite + React/Vite/Tailwind v4 stack fitting within `~250–500 MiB` RAM on a modest CPU-only laptop — no microservices, Redis, Celery, or LLM frameworks.
 
 ### 1.3 Disciplined Scope Boundary: v1.0 vs. Deferred (v1.1+)
 
@@ -148,7 +150,7 @@ flowchart TD
 
 > **Boundary Rule:** Cross-module reads go through each module's public `service.py` interface only. `vault` has zero imports from or into `trackers`, `workspaces`, `calendar`, `dashboard`, `templates`, or `analytics`. The only permitted bridge to `scoring` remains the existing explicit opt-in (`OFF` by default, `OD-07`) anonymized boolean signal.
 
-### 3.3 Hardware Resource Budget (`Intel i5-1334U`, ~14 GiB RAM)
+### 3.3 Hardware Resource Budget (CPU-Only Laptop, ~8–16 GiB RAM)
 - Adding materialized `tracker_daily_summaries` keeps yearly heatmap reads (365 rows × active trackers) under **5 ms** in SQLite WAL with zero runtime JSON parsing.
 - Expected steady-state RAM stays **`~130–250 MiB` backend + static PWA** (well under the `<= 500 MiB` budget; M1 measured `125.9 MiB` RSS).
 

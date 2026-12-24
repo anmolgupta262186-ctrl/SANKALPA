@@ -62,7 +62,8 @@ All remaining core runtime and build dependencies are permissively licensed. The
 
 | License | Packages |
 | :--- | :--- |
-| **MIT** | `react`, `react-dom`, `react-is`, `react-router`, `recharts`, `tailwindcss`, `vite`, `vite-plugin-pwa`, `typescript` (`Apache-2.0`), `vitest`, `eslint`, `prettier` |
+| **MIT** | `react`, `react-dom`, `react-is`, `react-router`, `recharts`, `tailwindcss`, `vite`, `vite-plugin-pwa`, `vitest`, `eslint`, `prettier` |
+| **Apache-2.0** | `typescript` (`6.0.3`) |
 
 *(For the complete machine-readable list of transitive licenses, inspect `backend/uv.lock` and `frontend/package-lock.json` or run license inspection commands against the installed environments.)*
 
