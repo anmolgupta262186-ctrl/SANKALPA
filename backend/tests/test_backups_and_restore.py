@@ -346,3 +346,171 @@ def test_cli_backup_and_safe_restore_workflow(tmp_path: Path) -> None:
     with sqlite3.connect(str(pre_files[0])) as conn:
         names = [r[0] for r in conn.execute("SELECT name FROM workspaces ORDER BY name").fetchall()]
         assert names == ["Later WS", "Original WS"]
+
+
+def _add_user(session_factory, email: str, password: str, *, role: str = "user") -> None:  # type: ignore[no-untyped-def]
+    import uuid
+    from datetime import UTC, datetime
+
+    from app.core.security import hash_password
+    from app.modules.auth.models import User
+
+    now = datetime.now(UTC)
+    with session_factory() as db:
+        db.add(
+            User(
+                id=uuid.uuid4(),
+                email=email,
+                display_name=email.split("@")[0],
+                password_hash=hash_password(password),
+                is_active=True,
+                role=role,
+                created_at_utc=now,
+                updated_at_utc=now,
+            )
+        )
+        db.commit()
+
+
+def _login_headers(client: TestClient, email: str, password: str) -> dict[str, str]:
+    resp = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": password},
+        headers=CSRF_HEADERS,
+    )
+    assert resp.status_code == 200
+    return {"Authorization": f"Bearer {resp.json()['access_token']}", **CSRF_HEADERS}
+
+
+def test_backup_authorization_single_user_and_multi_user(tmp_path: Path) -> None:
+    """H-3: Single-user owner allowed; multi-user requires role='admin' for all 4 routes."""
+    cfg = _make_backup_settings(tmp_path)
+    run_migrations_head(cfg.database_url)
+    app = create_app(cfg)
+    try:
+        with TestClient(app) as client:
+            owner_headers = _setup_owner(client)
+
+            # Single-user installation: role='user' is permitted on all 4 endpoints
+            assert client.get("/api/v1/backups", headers=owner_headers).status_code == 200
+            created = client.post("/api/v1/backups", json={"prune": False}, headers=owner_headers)
+            assert created.status_code == 201
+            filename = created.json()["backup"]["filename"]
+            assert (
+                client.post(f"/api/v1/backups/{filename}/verify", headers=owner_headers).status_code
+                == 200
+            )
+
+            # Add second non-admin user and an admin user
+            _add_user(
+                app.state.session_factory, "second@example.com", "SecondPass123!", role="user"
+            )
+            _add_user(app.state.session_factory, "admin@example.com", "AdminPass123!", role="admin")
+
+            second_headers = _login_headers(client, "second@example.com", "SecondPass123!")
+            admin_headers = _login_headers(client, "admin@example.com", "AdminPass123!")
+
+            # Multi-user non-admin users (both original owner & second user) get 403
+            for h in (owner_headers, second_headers):
+                r_list = client.get("/api/v1/backups", headers=h)
+                assert r_list.status_code == 403
+                assert r_list.json()["error"]["code"] == "BACKUP_ADMIN_REQUIRED"
+
+                r_create = client.post("/api/v1/backups", json={"prune": False}, headers=h)
+                assert r_create.status_code == 403
+                assert r_create.json()["error"]["code"] == "BACKUP_ADMIN_REQUIRED"
+
+                r_verify = client.post(f"/api/v1/backups/{filename}/verify", headers=h)
+                assert r_verify.status_code == 403
+                assert r_verify.json()["error"]["code"] == "BACKUP_ADMIN_REQUIRED"
+
+                r_delete = client.delete(f"/api/v1/backups/{filename}", headers=h)
+                assert r_delete.status_code == 403
+                assert r_delete.json()["error"]["code"] == "BACKUP_ADMIN_REQUIRED"
+
+            # Admin user is allowed on all 4 endpoints
+            assert client.get("/api/v1/backups", headers=admin_headers).status_code == 200
+            created_admin = client.post(
+                "/api/v1/backups", json={"prune": False}, headers=admin_headers
+            )
+            assert created_admin.status_code == 201
+            admin_file = created_admin.json()["backup"]["filename"]
+            assert (
+                client.post(
+                    f"/api/v1/backups/{admin_file}/verify", headers=admin_headers
+                ).status_code
+                == 200
+            )
+            assert (
+                client.delete(f"/api/v1/backups/{admin_file}", headers=admin_headers).status_code
+                == 204
+            )
+    finally:
+        app.state.engine.dispose()
+
+
+def test_backup_sha256_mismatch_persists_in_manifest_and_missing_file_flagged(
+    tmp_path: Path,
+) -> None:
+    """M-1 & L-4: Data tamper persists sha256_ok=False; missing file reports accurately."""
+    cfg = _make_backup_settings(tmp_path)
+    run_migrations_head(cfg.database_url)
+    app = create_app(cfg)
+    try:
+        with TestClient(app) as client:
+            headers = _setup_owner(client)
+            assert (
+                client.post(
+                    "/api/v1/workspaces",
+                    json={"name": "Clean WS", "slug": "clean-ws"},
+                    headers=headers,
+                ).status_code
+                == 201
+            )
+            created = client.post("/api/v1/backups", json={"prune": False}, headers=headers)
+            assert created.status_code == 201
+            filename = created.json()["backup"]["filename"]
+            assert created.json()["backup"]["sha256_ok"] is True
+            assert created.json()["backup"]["file_exists"] is True
+
+            # Modify valid SQLite row data without corrupting DB structure (flush into main .db)
+            backup_file = Path(cfg.backup_dir) / filename
+            conn = sqlite3.connect(str(backup_file))
+            try:
+                conn.execute("UPDATE workspaces SET name = 'Tampered WS'")
+                conn.commit()
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+                assert conn.execute("PRAGMA quick_check;").fetchall() == [("ok",)]
+            finally:
+                conn.close()
+
+            # Verify detects SHA-256 mismatch while structural checks stay True
+            ver = client.post(f"/api/v1/backups/{filename}/verify", headers=headers)
+            assert ver.status_code == 200
+            assert ver.json()["sha256_match"] is False
+            assert ver.json()["quick_check_ok"] is True
+            assert ver.json()["foreign_key_check_ok"] is True
+
+            # Manifest persists sha256_ok=False (and excludes ephemeral file_exists)
+            manifest = json.loads(
+                (Path(cfg.backup_dir) / "manifest.json").read_text(encoding="utf-8")
+            )
+            assert manifest["backups"][0]["sha256_ok"] is False
+            assert "file_exists" not in manifest["backups"][0]
+
+            # List surfaces unhealthy status and clears latest_healthy_at_utc
+            listing = client.get("/api/v1/backups", headers=headers).json()
+            assert listing["backups"][0]["sha256_ok"] is False
+            assert listing["backups"][0]["file_exists"] is True
+            assert listing["latest_healthy_at_utc"] is None
+
+            # Delete file directly from disk without updating manifest -> L-4 validation
+            backup_file.unlink()
+            listing_missing = client.get("/api/v1/backups", headers=headers).json()
+            rec = listing_missing["backups"][0]
+            assert rec["file_exists"] is False
+            assert rec["size_bytes"] == 0
+            assert listing_missing["total_size_bytes"] == 0
+            assert listing_missing["latest_healthy_at_utc"] is None
+    finally:
+        app.state.engine.dispose()

@@ -94,6 +94,9 @@ def test_csv_formula_injection_sanitization_and_negative_decimals() -> None:
     assert sanitize_csv_cell("  =1+1") == "'  =1+1"
     assert sanitize_csv_cell("\t=1+1") == "'\t=1+1"
     assert sanitize_csv_cell("\r=1+1") == "'\r=1+1"
+    assert sanitize_csv_cell("\n=1+1") == "'\n=1+1"
+    assert sanitize_csv_cell(" \n=1+1") == "' \n=1+1"
+    assert sanitize_csv_cell("\n+cmd") == "'\n+cmd"
     assert sanitize_csv_cell("normal text") == "normal text"
     assert sanitize_csv_cell(None) == ""
 
@@ -258,6 +261,16 @@ def test_export_json_csv_privacy_decimals_and_user_isolation(tmp_path: Path) -> 
             assert data["export_metadata"]["include_private"] is False
             assert data["tracker_entries"][0]["primary_numeric_value"] == "1234.5600"
             assert data["daily_scores"][0]["total_score"] == "82.50"
+
+            # L-2: Legacy float settings remain JSON numbers while Decimal stays exact string
+            targets = data["settings"]["targets_json"]
+            assert isinstance(targets["study_productivity"]["deep_work_ratio_target"], float)
+            assert targets["study_productivity"]["deep_work_ratio_target"] == 0.7
+            assert isinstance(targets["nutrition"]["calories_tolerance_pct"], float)
+            assert targets["nutrition"]["calories_tolerance_pct"] == 0.1
+            assert isinstance(targets["personal_habits"]["core_habit_weight"], float)
+            assert targets["personal_habits"]["core_habit_weight"] == 1.5
+            assert targets["financial_discipline"]["daily_spend_target"] == "300.00"
 
             # 3) Explicit opt-in includes private trackers & private snapshots
             optin_resp = client.get(

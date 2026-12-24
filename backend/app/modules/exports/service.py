@@ -18,6 +18,7 @@ import csv
 import io
 import json
 import logging
+import math
 import re
 import uuid
 import zipfile
@@ -47,7 +48,7 @@ logger = logging.getLogger(__name__)
 
 EXPORT_VERSION = "1.0.0"
 _PURE_DECIMAL_RE = re.compile(r"^-?\d+(?:\.\d+)?$")
-_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 
 
 def format_decimal_exact(value: Decimal) -> str:
@@ -59,6 +60,8 @@ def serialize_value(value: Any) -> Any:
     """Recursively serialize Python/SQLAlchemy values preserving exact Decimals."""
     if value is None or isinstance(value, (bool, int, str)):
         return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else str(value)
     if isinstance(value, Decimal):
         return format_decimal_exact(value)
     if isinstance(value, datetime):
@@ -104,7 +107,7 @@ def sanitize_csv_cell(value: Any, *, is_numeric_column: bool = False) -> str:
     if is_numeric_column and _PURE_DECIMAL_RE.match(text_val):
         return text_val
 
-    if text_val[0] in ("\t", "\r"):
+    if text_val[0] in ("\t", "\r", "\n"):
         return f"'{text_val}"
     stripped = text_val.lstrip(" ")
     if stripped and stripped[0] in _FORMULA_PREFIXES:

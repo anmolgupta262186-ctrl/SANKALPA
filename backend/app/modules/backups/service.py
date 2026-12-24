@@ -255,13 +255,22 @@ def read_manifest(backup_dir: Path) -> tuple[list[BackupRecord], str | None]:
     return records, warning
 
 
+def _is_record_healthy(record: BackupRecord) -> bool:
+    return (
+        record.file_exists
+        and record.sha256_ok
+        and record.quick_check_ok
+        and record.foreign_key_check_ok
+    )
+
+
 def write_manifest(backup_dir: Path, records: list[BackupRecord]) -> None:
     manifest_path = backup_dir / _MANIFEST_NAME
     tmp_path = backup_dir / f".manifest.{uuid.uuid4().hex}.tmp"
     ordered = sorted(records, key=lambda r: (r.created_at_utc, r.filename), reverse=True)
     payload = {
         "manifest_version": _MANIFEST_VERSION,
-        "backups": [r.model_dump(mode="json") for r in ordered],
+        "backups": [r.model_dump(mode="json", exclude={"file_exists"}) for r in ordered],
     }
     encoded = json.dumps(payload, indent=2, sort_keys=False) + "\n"
     fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, _FILE_MODE)
@@ -328,7 +337,9 @@ def compute_retention_keep_set(
     for rec in regular[:daily_limit]:
         keep.add(rec.filename)
 
-    verified_regular = [r for r in regular if r.quick_check_ok and r.foreign_key_check_ok]
+    verified_regular = [
+        r for r in regular if r.sha256_ok and r.quick_check_ok and r.foreign_key_check_ok
+    ]
     if verified_regular:
         keep.add(verified_regular[0].filename)
 
@@ -435,8 +446,10 @@ def create_backup_file_locked(
         size_bytes=size_bytes,
         sha256=digest,
         schema_revision=revision,
+        sha256_ok=True,
         quick_check_ok=qc_ok,
         foreign_key_check_ok=fk_ok,
+        file_exists=True,
         trigger=trigger,
         last_verified_at_utc=now_iso,
     )
@@ -486,11 +499,24 @@ def list_backups(settings: Settings) -> BackupListResponse:
     """List backups recorded in manifest.json without crashing on missing/corrupt files."""
     backup_dir = resolve_backup_dir(settings)
     records, warning = read_manifest(backup_dir)
+    total_size = 0
+    for rec in records:
+        target = backup_dir / rec.filename
+        exists = target.is_file() and not target.is_symlink()
+        rec.file_exists = exists
+        if exists:
+            try:
+                rec.size_bytes = target.stat().st_size
+            except OSError:
+                rec.file_exists = False
+                rec.size_bytes = 0
+        else:
+            rec.size_bytes = 0
+        total_size += rec.size_bytes
     latest_healthy = next(
-        (r.created_at_utc for r in records if r.quick_check_ok and r.foreign_key_check_ok),
+        (r.created_at_utc for r in records if _is_record_healthy(r)),
         None,
     )
-    total_size = sum(r.size_bytes for r in records)
     return BackupListResponse(
         backup_dir_label=format_backup_dir_label(settings),
         retention=BackupRetentionPolicy(
@@ -523,6 +549,7 @@ def verify_backup(settings: Settings, filename: str) -> BackupVerifyResponse:
         now_iso = _format_utc(_utc_now())
         if not target_path.is_file():
             if manifest_entry is not None:
+                manifest_entry.sha256_ok = False
                 manifest_entry.quick_check_ok = False
                 manifest_entry.foreign_key_check_ok = False
                 manifest_entry.last_verified_at_utc = now_iso
@@ -550,6 +577,7 @@ def verify_backup(settings: Settings, filename: str) -> BackupVerifyResponse:
             error_parts.append(err)
 
         if manifest_entry is not None:
+            manifest_entry.sha256_ok = sha_match
             manifest_entry.quick_check_ok = qc_ok
             manifest_entry.foreign_key_check_ok = fk_ok
             manifest_entry.last_verified_at_utc = now_iso

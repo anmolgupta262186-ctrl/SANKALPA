@@ -20,8 +20,10 @@ class BackupRecord(BaseModel):
     size_bytes: int
     sha256: str
     schema_revision: str | None
+    sha256_ok: bool = True
     quick_check_ok: bool
     foreign_key_check_ok: bool
+    file_exists: bool = True
     trigger: BackupTrigger
     last_verified_at_utc: str | None = None
 

@@ -135,6 +135,11 @@ def is_initialized(db: Session) -> bool:
     return repository.count_users(db) > 0
 
 
+def get_user_count(db: Session) -> int:
+    """Return total user count for instance-wide authorization checks (H-3)."""
+    return repository.count_users(db)
+
+
 def resolve_active_session_and_user(
     db: Session,
     *,
@@ -726,8 +731,24 @@ def _compact_sqlite_after_delete(settings: Settings) -> None:
     try:
         conn = sqlite3.connect(str(db_path), timeout=5.0, isolation_level=None)
         try:
-            conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+            conn.execute("PRAGMA busy_timeout = 5000;")
+            pre_ckpt = conn.execute("PRAGMA wal_checkpoint(TRUNCATE);").fetchone()
+            if pre_ckpt is not None and int(pre_ckpt[0]) != 0:
+                logger.warning(
+                    "Pre-VACUUM SQLite wal_checkpoint(TRUNCATE) busy=%s log=%s checkpointed=%s",
+                    pre_ckpt[0],
+                    pre_ckpt[1],
+                    pre_ckpt[2],
+                )
             conn.execute("VACUUM;")
+            post_ckpt = conn.execute("PRAGMA wal_checkpoint(TRUNCATE);").fetchone()
+            if post_ckpt is not None and int(post_ckpt[0]) != 0:
+                logger.warning(
+                    "Post-VACUUM SQLite wal_checkpoint(TRUNCATE) busy=%s log=%s checkpointed=%s",
+                    post_ckpt[0],
+                    post_ckpt[1],
+                    post_ckpt[2],
+                )
         finally:
             conn.close()
         ensure_sqlite_permissions(settings.database_url)
@@ -767,6 +788,7 @@ def delete_account(
     user_id = user.id
     repository.delete_user(db, user)
     db.commit()
+    db.close()
     logger.info("Account hard-deleted user_id=%s", user_id)
 
     _compact_sqlite_after_delete(settings)

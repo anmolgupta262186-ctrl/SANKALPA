@@ -323,5 +323,51 @@ def test_account_deletion_confirmation_cascade_and_vacuum(tmp_path: Path) -> Non
                 >= 1
             )
             assert conn.execute("SELECT COUNT(*) FROM scoring_formula_versions").fetchone()[0] >= 2
+        wal_path = Path(f"{db_path}-wal")
+        assert not wal_path.exists() or wal_path.stat().st_size == 0
+    finally:
+        app.state.engine.dispose()
+
+
+def test_account_deletion_succeeds_even_if_compaction_fails(
+    tmp_path: Path, monkeypatch: object
+) -> None:
+    """L-3: Post-deletion WAL checkpoint/VACUUM failure must not fail committed deletion."""
+    import sqlite3 as _sqlite3
+
+    import pytest
+
+    assert isinstance(monkeypatch, pytest.MonkeyPatch)
+    db_path = tmp_path / "data" / "delete_compaction_fail.db"
+    cfg = Settings(
+        app_env="test",
+        database_url=f"sqlite:///{db_path}",
+        jwt_secret_key=TEST_JWT_SECRET,
+        log_level="WARNING",
+    )
+    run_migrations_head(cfg.database_url)
+    app = create_app(cfg)
+    try:
+        with TestClient(app) as client:
+            token, _uid = _setup_owner(client)
+            headers = _auth_headers(token)
+
+            def _boom(_url: str, **_kwargs: object) -> object:
+                raise _sqlite3.OperationalError("simulated lock during vacuum")
+
+            monkeypatch.setattr(_sqlite3, "connect", _boom)
+
+            deleted = client.request(
+                "DELETE",
+                "/api/v1/account",
+                json={
+                    "current_password": "OldPassword123!",
+                    "confirm_email": "owner@example.com",
+                    "confirm_phrase": "DELETE MY ACCOUNT",
+                },
+                headers=headers,
+            )
+            assert deleted.status_code == 204
+            assert client.get("/api/v1/setup/status").json()["initialized"] is False
     finally:
         app.state.engine.dispose()
