@@ -126,7 +126,17 @@ def restore_database(
                 "trusted external backup files."
             )
 
-        qc_ok, fk_ok, revision, err = backups_service.inspect_sqlite_file(source_path)
+        sidecars = backups_service.find_backup_sidecars(source_path)
+        if sidecars:
+            names = ", ".join(p.name for p in sidecars)
+            raise RestoreError(
+                f"Unexpected SQLite sidecar file(s) found alongside backup ({names}). "
+                "Restore aborted to prevent unverified sidecar data from being loaded."
+            )
+
+        qc_ok, fk_ok, revision, err = backups_service.inspect_sqlite_file(
+            source_path, immutable=True
+        )
         if not qc_ok or not fk_ok:
             raise RestoreError(
                 f"Backup failed SQLite integrity check ({err or 'integrity error'}). "
@@ -152,11 +162,12 @@ def restore_database(
         fd = os.open(staged_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, _FILE_MODE)
         os.close(fd)
         try:
-            src_uri = f"file:{source_path.resolve()}?mode=ro"
+            src_uri = backups_service.build_sqlite_uri(source_path, immutable=True)
             src_conn = sqlite3.connect(src_uri, uri=True, timeout=10.0)
             dst_conn = sqlite3.connect(str(staged_path), timeout=10.0)
             try:
                 src_conn.backup(dst_conn, pages=256, sleep=0.05)
+                dst_conn.execute("PRAGMA journal_mode = DELETE;")
                 dst_qc = dst_conn.execute("PRAGMA quick_check;").fetchall()
                 if dst_qc != [("ok",)]:
                     raise RestoreError("Staged restore failed PRAGMA quick_check.")
@@ -165,20 +176,25 @@ def restore_database(
                 src_conn.close()
 
             os.chmod(staged_path, _FILE_MODE)
-            for suffix in ("-wal", "-shm"):
+            for suffix in ("-wal", "-shm", "-journal"):
                 sidecar = Path(f"{db_path}{suffix}")
                 if sidecar.exists():
                     sidecar.unlink()
             os.replace(staged_path, db_path)
             os.chmod(db_path, _FILE_MODE)
         except Exception:
+            for suffix in ("-wal", "-shm", "-journal"):
+                staged_sidecar = Path(f"{staged_path}{suffix}")
+                if staged_sidecar.exists() and not staged_sidecar.is_symlink():
+                    with contextlib.suppress(OSError):
+                        staged_sidecar.unlink()
             if staged_path.exists():
                 with contextlib.suppress(OSError):
                     staged_path.unlink()
             raise
 
         final_qc_ok, final_fk_ok, final_revision, final_err = backups_service.inspect_sqlite_file(
-            db_path
+            db_path, immutable=True
         )
         if not final_qc_ok or not final_fk_ok:
             raise RestoreError(

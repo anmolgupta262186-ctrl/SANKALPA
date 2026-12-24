@@ -514,3 +514,292 @@ def test_backup_sha256_mismatch_persists_in_manifest_and_missing_file_flagged(
             assert listing_missing["latest_healthy_at_utc"] is None
     finally:
         app.state.engine.dispose()
+
+
+def _craft_wal_sidecar_pair(backup_file: Path, scratch_dir: Path, sql: str) -> tuple[bytes, bytes]:
+    """Craft a valid matching (-wal, -shm) pair against a copy without touching backup_file."""
+    scratch_dir.mkdir(parents=True, exist_ok=True)
+    scratch_db = scratch_dir / "copy.db"
+    scratch_db.write_bytes(backup_file.read_bytes())
+    conn = sqlite3.connect(str(scratch_db))
+    try:
+        conn.execute("PRAGMA journal_mode = WAL;")
+        conn.execute("PRAGMA wal_autocheckpoint = 0;")
+        conn.execute(sql)
+        conn.commit()
+        wal_bytes = Path(f"{scratch_db}-wal").read_bytes()
+        shm_bytes = Path(f"{scratch_db}-shm").read_bytes()
+    finally:
+        conn.close()
+    return wal_bytes, shm_bytes
+
+
+def test_wal_mode_backup_is_self_contained_and_restores_cleanly(tmp_path: Path) -> None:
+    """Normal WAL-mode backup produces DELETE-mode file with zero sidecars and restores."""
+    cfg = _make_backup_settings(tmp_path)
+    run_migrations_head(cfg.database_url)
+    db_path = tmp_path / "data" / "test.db"
+    backup_dir = Path(cfg.backup_dir)
+
+    app = create_app(cfg)
+    try:
+        with TestClient(app) as client:
+            headers = _setup_owner(client)
+            assert (
+                client.post(
+                    "/api/v1/workspaces",
+                    json={"name": "Live WAL WS", "slug": "live-wal-ws"},
+                    headers=headers,
+                ).status_code
+                == 201
+            )
+            # Force an extra uncheckpointed write in WAL mode via raw connection
+            raw_conn = sqlite3.connect(str(db_path))
+            try:
+                raw_conn.execute("PRAGMA wal_autocheckpoint = 0;")
+                raw_conn.execute(
+                    "UPDATE workspaces SET name = 'WAL Uncheckpointed WS' "
+                    "WHERE slug = 'live-wal-ws'"
+                )
+                raw_conn.commit()
+                assert Path(f"{db_path}-wal").stat().st_size > 0
+            finally:
+                raw_conn.close()
+
+            created = client.post("/api/v1/backups", json={"prune": False}, headers=headers)
+            assert created.status_code == 201
+            filename = created.json()["backup"]["filename"]
+            backup_file = backup_dir / filename
+
+            # Self-contained DELETE-mode header (bytes 18-19 == 1, 1) and zero sidecars
+            hdr = backup_file.read_bytes()[:24]
+            assert (hdr[18], hdr[19]) == (1, 1)
+            assert backup_service.find_backup_sidecars(backup_file) == []
+            assert not any(p.name.startswith(".sankalpa_backup_") for p in backup_dir.iterdir())
+    finally:
+        app.state.engine.dispose()
+
+    # Mutate live DB, restore, and confirm restored DB reopens in WAL mode with exact data
+    live_conn = sqlite3.connect(str(db_path))
+    try:
+        live_conn.execute("UPDATE workspaces SET name = 'Mutated Live WS'")
+        live_conn.commit()
+    finally:
+        live_conn.close()
+
+    res = restore_cli.restore_database(
+        cfg, backup_arg=filename, confirm=True, check_server_running=False
+    )
+    assert res.restored_from == filename
+    assert backup_service.find_backup_sidecars(backup_dir / filename) == []
+
+    app2 = create_app(cfg)
+    try:
+        with TestClient(app2) as client:
+            health = client.get("/api/v1/health").json()
+            assert health["sqlite_journal_mode"] == "wal"
+            assert health["sqlite_foreign_keys"] is True
+            with sqlite3.connect(str(db_path)) as conn:
+                name = conn.execute(
+                    "SELECT name FROM workspaces WHERE slug = 'live-wal-ws'"
+                ).fetchone()[0]
+                assert name == "WAL Uncheckpointed WS"
+    finally:
+        app2.state.engine.dispose()
+
+
+def test_unexpected_and_malicious_wal_sidecars_rejected(tmp_path: Path) -> None:
+    """Unexpected or crafted malicious -wal/-shm sidecars cannot bypass SHA-256 on restore."""
+    cfg = _make_backup_settings(tmp_path)
+    run_migrations_head(cfg.database_url)
+    db_path = tmp_path / "data" / "test.db"
+    backup_dir = Path(cfg.backup_dir)
+
+    app = create_app(cfg)
+    try:
+        with TestClient(app) as client:
+            headers = _setup_owner(client)
+            assert (
+                client.post(
+                    "/api/v1/workspaces",
+                    json={"name": "Legit WS", "slug": "legit-ws"},
+                    headers=headers,
+                ).status_code
+                == 201
+            )
+            created = client.post("/api/v1/backups", json={"prune": False}, headers=headers)
+            assert created.status_code == 201
+            filename = created.json()["backup"]["filename"]
+            backup_file = backup_dir / filename
+            orig_sha = created.json()["backup"]["sha256"]
+
+            wal_bytes, shm_bytes = _craft_wal_sidecar_pair(
+                backup_file,
+                tmp_path / "scratch_attack",
+                "UPDATE workspaces SET name = 'PWNED_FROM_WAL' WHERE slug = 'legit-ws'",
+            )
+
+            # 1. Unexpected -wal sidecar only (backup bytes untouched, SHA still matches)
+            wal_path = Path(f"{backup_file}-wal")
+            shm_path = Path(f"{backup_file}-shm")
+            wal_path.write_bytes(wal_bytes)
+            assert backup_service.compute_sha256(backup_file) == orig_sha
+
+            ver_wal = client.post(f"/api/v1/backups/{filename}/verify", headers=headers).json()
+            assert ver_wal["sha256_match"] is True
+            assert ver_wal["quick_check_ok"] is False
+            assert "sidecar" in (ver_wal["error"] or "").lower()
+
+            listing_wal = client.get("/api/v1/backups", headers=headers).json()
+            assert listing_wal["latest_healthy_at_utc"] is None
+            assert listing_wal["backups"][0]["quick_check_ok"] is False
+            assert "sidecar" in (listing_wal["warning"] or "").lower()
+
+            try:
+                restore_cli.restore_database(
+                    cfg, backup_arg=filename, confirm=True, check_server_running=False
+                )
+                raise AssertionError("Expected RestoreError for unexpected -wal sidecar")
+            except restore_cli.RestoreError as exc:
+                assert "sidecar" in str(exc).lower()
+
+            # 2. Malicious matching -wal + -shm pair (backup bytes still untouched!)
+            shm_path.write_bytes(shm_bytes)
+            assert backup_service.compute_sha256(backup_file) == orig_sha
+
+            ver_mal = client.post(f"/api/v1/backups/{filename}/verify", headers=headers).json()
+            assert ver_mal["sha256_match"] is True
+            assert ver_mal["quick_check_ok"] is False
+            assert "sidecar" in (ver_mal["error"] or "").lower()
+
+            # Direct immutable inspect sees ONLY verified main .db state
+            qc_ok, fk_ok, _rev, _err = backup_service.inspect_sqlite_file(
+                backup_file, immutable=True
+            )
+            assert qc_ok is True and fk_ok is True
+            with sqlite3.connect(
+                backup_service.build_sqlite_uri(backup_file, immutable=True), uri=True
+            ) as ic:
+                name = ic.execute("SELECT name FROM workspaces WHERE slug = 'legit-ws'").fetchone()[
+                    0
+                ]
+                assert name == "Legit WS"
+    finally:
+        app.state.engine.dispose()
+
+    # Restore must abort and live DB must NEVER receive PWNED_FROM_WAL
+    try:
+        restore_cli.restore_database(
+            cfg, backup_arg=filename, confirm=True, check_server_running=False
+        )
+        raise AssertionError("Expected RestoreError for malicious -wal/-shm sidecars")
+    except restore_cli.RestoreError as exc:
+        assert "sidecar" in str(exc).lower()
+
+    with sqlite3.connect(str(db_path)) as conn:
+        name = conn.execute("SELECT name FROM workspaces WHERE slug = 'legit-ws'").fetchone()[0]
+        assert name == "Legit WS"
+
+
+def test_inconsistent_sidecars_rejected_and_recover_after_removal(tmp_path: Path) -> None:
+    """Corrupt -wal, orphaned -shm, and stray -journal are rejected; clean removal recovers."""
+    cfg = _make_backup_settings(tmp_path)
+    run_migrations_head(cfg.database_url)
+    backup_dir = Path(cfg.backup_dir)
+
+    app = create_app(cfg)
+    try:
+        with TestClient(app) as client:
+            headers = _setup_owner(client)
+            created = client.post("/api/v1/backups", json={"prune": False}, headers=headers)
+            assert created.status_code == 201
+            filename = created.json()["backup"]["filename"]
+            backup_file = backup_dir / filename
+
+            cases = [
+                (Path(f"{backup_file}-wal"), b"CORRUPT_WAL_BYTES"),
+                (Path(f"{backup_file}-shm"), b"ORPHAN_SHM_BYTES"),
+                (Path(f"{backup_file}-journal"), b"STRAY_JOURNAL_BYTES"),
+            ]
+            for sidecar_path, payload in cases:
+                sidecar_path.write_bytes(payload)
+                ver = client.post(f"/api/v1/backups/{filename}/verify", headers=headers).json()
+                assert ver["quick_check_ok"] is False
+                assert "sidecar" in (ver["error"] or "").lower()
+                try:
+                    restore_cli.restore_database(
+                        cfg, backup_arg=filename, confirm=True, check_server_running=False
+                    )
+                    raise AssertionError(f"Expected RestoreError for {sidecar_path.name}")
+                except restore_cli.RestoreError as exc:
+                    assert "sidecar" in str(exc).lower()
+                sidecar_path.unlink()
+
+            # Removing stray sidecars allows verify and restore to succeed cleanly
+            ver_clean = client.post(f"/api/v1/backups/{filename}/verify", headers=headers).json()
+            assert ver_clean["sha256_match"] is True
+            assert ver_clean["quick_check_ok"] is True
+            assert ver_clean["foreign_key_check_ok"] is True
+            assert ver_clean["error"] is None
+    finally:
+        app.state.engine.dispose()
+
+    res = restore_cli.restore_database(
+        cfg, backup_arg=filename, confirm=True, check_server_running=False
+    )
+    assert res.restored_from == filename
+
+
+def test_verify_creates_no_sidecars_and_allows_subsequent_restore(tmp_path: Path) -> None:
+    """Verification must never create sidecars or mutate the backup file before restore."""
+    cfg = _make_backup_settings(tmp_path)
+    run_migrations_head(cfg.database_url)
+    db_path = tmp_path / "data" / "test.db"
+    backup_dir = Path(cfg.backup_dir)
+
+    app = create_app(cfg)
+    try:
+        with TestClient(app) as client:
+            headers = _setup_owner(client)
+            assert (
+                client.post(
+                    "/api/v1/workspaces",
+                    json={"name": "Verified WS", "slug": "verified-ws"},
+                    headers=headers,
+                ).status_code
+                == 201
+            )
+            created = client.post("/api/v1/backups", json={"prune": False}, headers=headers)
+            assert created.status_code == 201
+            filename = created.json()["backup"]["filename"]
+            backup_file = backup_dir / filename
+            sha_before = backup_service.compute_sha256(backup_file)
+            mtime_before = backup_file.stat().st_mtime_ns
+
+            ver = client.post(f"/api/v1/backups/{filename}/verify", headers=headers)
+            assert ver.status_code == 200
+            assert ver.json()["sha256_match"] is True
+            assert ver.json()["quick_check_ok"] is True
+            assert ver.json()["foreign_key_check_ok"] is True
+            assert backup_service.find_backup_sidecars(backup_file) == []
+            assert backup_service.compute_sha256(backup_file) == sha_before
+            assert backup_file.stat().st_mtime_ns == mtime_before
+    finally:
+        app.state.engine.dispose()
+
+    # Mutate live DB and restore immediately after verification
+    conn = sqlite3.connect(str(db_path))
+    try:
+        conn.execute("UPDATE workspaces SET name = 'After Verify Mutation'")
+        conn.commit()
+    finally:
+        conn.close()
+
+    res = restore_cli.restore_database(
+        cfg, backup_arg=filename, confirm=True, check_server_running=False
+    )
+    assert res.restored_from == filename
+    assert backup_service.find_backup_sidecars(backup_dir / filename) == []
+    with sqlite3.connect(str(db_path)) as conn:
+        name = conn.execute("SELECT name FROM workspaces WHERE slug = 'verified-ws'").fetchone()[0]
+        assert name == "Verified WS"

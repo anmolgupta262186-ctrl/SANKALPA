@@ -16,6 +16,7 @@ from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import status
 
@@ -39,6 +40,37 @@ _DIR_MODE = 0o700
 _FILE_MODE = 0o600
 _MANIFEST_VERSION = 1
 _CHUNK_SIZE = 65536
+_SQLITE_SIDECAR_SUFFIXES: tuple[str, ...] = ("-wal", "-shm", "-journal")
+
+
+def build_sqlite_uri(path: Path, *, mode: str | None = None, immutable: bool = False) -> str:
+    """Build a properly percent-encoded SQLite file URI."""
+    encoded = quote(str(path.resolve()), safe="/")
+    if immutable:
+        return f"file:{encoded}?immutable=1"
+    if mode is not None:
+        return f"file:{encoded}?mode={mode}"
+    return f"file:{encoded}"
+
+
+def find_backup_sidecars(path: Path) -> list[Path]:
+    """Return any unexpected SQLite sidecar files (-wal, -shm, -journal) beside path."""
+    found: list[Path] = []
+    for suffix in _SQLITE_SIDECAR_SUFFIXES:
+        candidate = Path(f"{path}{suffix}")
+        if candidate.exists() or candidate.is_symlink():
+            found.append(candidate)
+    return found
+
+
+def _remove_sidecars_best_effort(path: Path) -> None:
+    """Remove non-symlink SQLite sidecars belonging to a temp or deleted backup file."""
+    for suffix in _SQLITE_SIDECAR_SUFFIXES:
+        candidate = Path(f"{path}{suffix}")
+        if candidate.exists() and not candidate.is_symlink():
+            with suppress(OSError):
+                candidate.unlink()
+
 
 _LOCKS_GUARD = threading.Lock()
 _DIR_LOCKS: dict[Path, threading.Lock] = {}
@@ -186,13 +218,18 @@ def compute_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def inspect_sqlite_file(path: Path) -> tuple[bool, bool, str | None, str | None]:
+def inspect_sqlite_file(
+    path: Path, *, immutable: bool = True
+) -> tuple[bool, bool, str | None, str | None]:
     """Run read-only PRAGMA quick_check, foreign_key_check, and read alembic_version.
+
+    Opens backups with immutable=1 by default so SQLite never reads or creates
+    -wal/-shm sidecars and never mutates the backup file.
 
     Returns (quick_check_ok, foreign_key_check_ok, schema_revision, error_message).
     """
     try:
-        uri = f"file:{path.resolve()}?mode=ro"
+        uri = build_sqlite_uri(path, immutable=immutable, mode=None if immutable else "ro")
         with sqlite3.connect(uri, uri=True, timeout=5.0) as conn:
             qc_rows = conn.execute("PRAGMA quick_check;").fetchall()
             qc_ok = qc_rows == [("ok",)]
@@ -387,18 +424,25 @@ def _prune_backups_locked(
 
 
 def create_sqlite_snapshot(src_db_path: Path, dst_path: Path) -> None:
-    """Copy a live WAL-mode SQLite database safely using sqlite3.Connection.backup()."""
+    """Copy a live WAL-mode SQLite DB into a self-contained DELETE-mode snapshot."""
     if not src_db_path.is_file():
         raise AppError(
             status_code=status.HTTP_404_NOT_FOUND,
             code="DATABASE_FILE_NOT_FOUND",
             message="Configured SQLite database file was not found.",
         )
-    src_uri = f"file:{src_db_path.resolve()}?mode=ro"
+    src_uri = build_sqlite_uri(src_db_path, mode="ro")
     src_conn = sqlite3.connect(src_uri, uri=True, timeout=10.0)
     dst_conn = sqlite3.connect(str(dst_path), timeout=10.0)
     try:
         src_conn.backup(dst_conn, pages=256, sleep=0.05)
+        jm_row = dst_conn.execute("PRAGMA journal_mode = DELETE;").fetchone()
+        if jm_row != ("delete",):
+            raise AppError(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                code="BACKUP_INTEGRITY_FAILED",
+                message="Failed to convert backup snapshot to self-contained DELETE journal mode.",
+            )
     finally:
         dst_conn.close()
         src_conn.close()
@@ -429,11 +473,19 @@ def create_backup_file_locked(
                 code="BACKUP_INTEGRITY_FAILED",
                 message=err or "Backup integrity check failed.",
             )
+        sidecars = find_backup_sidecars(tmp_path)
+        if sidecars:
+            raise AppError(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                code="BACKUP_SIDECAR_UNEXPECTED",
+                message="Backup snapshot unexpectedly produced SQLite sidecar files.",
+            )
         digest = compute_sha256(tmp_path)
         size_bytes = tmp_path.stat().st_size
         os.replace(tmp_path, final_path)
         os.chmod(final_path, _FILE_MODE)
     except Exception:
+        _remove_sidecars_best_effort(tmp_path)
         if tmp_path.exists():
             with suppress(OSError):
                 tmp_path.unlink()
@@ -500,6 +552,7 @@ def list_backups(settings: Settings) -> BackupListResponse:
     backup_dir = resolve_backup_dir(settings)
     records, warning = read_manifest(backup_dir)
     total_size = 0
+    sidecar_flagged: list[str] = []
     for rec in records:
         target = backup_dir / rec.filename
         exists = target.is_file() and not target.is_symlink()
@@ -510,9 +563,18 @@ def list_backups(settings: Settings) -> BackupListResponse:
             except OSError:
                 rec.file_exists = False
                 rec.size_bytes = 0
+            if find_backup_sidecars(target):
+                rec.quick_check_ok = False
+                sidecar_flagged.append(rec.filename)
         else:
             rec.size_bytes = 0
         total_size += rec.size_bytes
+    if sidecar_flagged:
+        sc_warning = (
+            "Unexpected SQLite sidecar file(s) detected alongside backup(s): "
+            f"{', '.join(sidecar_flagged)}."
+        )
+        warning = f"{warning} {sc_warning}".strip() if warning else sc_warning
     latest_healthy = next(
         (r.created_at_utc for r in records if _is_record_healthy(r)),
         None,
@@ -566,13 +628,20 @@ def verify_backup(settings: Settings, filename: str) -> BackupVerifyResponse:
 
         actual_sha = compute_sha256(target_path)
         sha_match = manifest_entry is not None and actual_sha == manifest_entry.sha256
-        qc_ok, fk_ok, _revision, err = inspect_sqlite_file(target_path)
+        qc_ok, fk_ok, _revision, err = inspect_sqlite_file(target_path, immutable=True)
+        sidecars = find_backup_sidecars(target_path)
 
         error_parts: list[str] = []
         if manifest_entry is None:
             error_parts.append("Backup is not recorded in manifest.json.")
         elif not sha_match:
             error_parts.append("SHA-256 checksum does not match manifest.")
+        if sidecars:
+            qc_ok = False
+            error_parts.append(
+                "Unexpected SQLite sidecar file(s) found alongside backup: "
+                f"{', '.join(p.name for p in sidecars)}."
+            )
         if err:
             error_parts.append(err)
 
@@ -612,6 +681,7 @@ def delete_backup(settings: Settings, filename: str) -> None:
             )
         if has_file:
             target_path.unlink()
+        _remove_sidecars_best_effort(target_path)
         updated = [r for r in records if r.filename != valid_name]
         if len(updated) != len(records):
             write_manifest(backup_dir, updated)
