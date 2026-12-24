@@ -3,7 +3,7 @@
 > **Milestone:** M7 (`milestone/m7-security-polish-v1`, branched from `master` @ `186146ea4337295a4248fb33036f7e1e8807db3a`)  
 > **Schema Target:** **Zero new database migrations** (`0004_gamification_events` remains single head; `20` active domain tables)  
 > **Version Target:** `1.0.0` (release candidate; NO merge to `master`, NO push, NO release tag)  
-> **Real Database:** Untouched (`backend/data/sankalpa.db` SHA-256 `c08eddebf1333bc1d9fc95f0a956a00b18797fd2cc0a6b862dcd60084d7f60c9`)
+> **Real Database Incident & Verification:** During an earlier isolated desktop drill (`2026-12-24 09:50:13 +0530`), `backend/data/sankalpa.db` (pre-M7 SHA-256 `c08eddebf1333bc1d9fc95f0a956a00b18797fd2cc0a6b862dcd60084d7f60c9`, revision `0001_initial_core_tables`) was accidentally migrated to `0004_gamification_events` (current SHA-256 `52326c1516251cf1a8010e686d91e888e5cca4295ee19562ff0a924fb762ab2e`). An immutable read-only audit confirmed `quick_check=ok`, `integrity_check=ok`, `foreign_key_check=[]`, intact user (`id=72c2452e...`, Argon2id hash), `user_settings` (`version=6`, `active_formula_version='v1.0.0'`), all `15` `auth_sessions`, preserved `v1.0.0` rubric + seeded `v2.0.0`, `10` starter templates, and `0` rows in all M2–M5 tables (purely additive migrations, full compatibility with `master`, no evidence of data loss). **Disclosure:** An exact pre-incident snapshot matching `c08eddeb...` (Dec 21 `16:08Z`) is unavailable; the only prior backup is the earlier Dec 21 `07:26Z` pre-recovery snapshot (`3d9252c31283c4632b0c40e15403864482a368ad8f26492122b62dec64f5ab5e`).
 
 ---
 
@@ -46,3 +46,15 @@
 4. Isolated temp-DB CLI backup, tamper rejection, and CLI restore drill.
 5. Isolated temp-env Ubuntu desktop fresh install (`.env` bootstrap), upgrade (`.env`/DB preserved), `--status`, `--restart`, `--stop`, and safe uninstall (plus `--purge-data` refusal without confirmation).
 6. Real headless Chrome CDP desktop (`1440×900`) & mobile (`390×844`) end-to-end flow check against production Uvicorn (`APP_ENV=production`, `SERVE_FRONTEND_DIST=true`) with security headers, CSP, keyboard shortcuts, RSS memory, and p95 latency measurements.
+
+---
+
+## 4. Pre-Merge Audit Remediation Batch
+
+Following the independent pre-merge safety audit (`APPROVE AFTER FIXES`):
+
+1. **Authoritative `SANKALPA_ENV_FILE` & Deterministic Path Resolution (`backend/app/core/config.py`):** Explicit `SANKALPA_ENV_FILE` loads only that file (never falls back to `backend/.env`), fails closed if empty or missing, preserves caller `os.environ` overrides (`DATABASE_URL`, `BACKUP_DIR`, etc.), and resolves relative SQLite and backup paths deterministically against the env file's parent directory.
+2. **Fail-Closed Alembic (`backend/alembic/env.py`, `backend/alembic.ini`):** Removed the silent `except Exception:` fallback to `alembic.ini`'s hardcoded `sqlite:///./data/sankalpa.db` and cleared `sqlalchemy.url` so invalid/missing config raises immediately.
+3. **Launcher, Installer & Systemd Consistency (`scripts/sankalpa-desktop.sh`, `scripts/install_desktop.sh`, `packaging/linux/sankalpa*.service.in`):** Removed duplicated inline Python env loaders in favor of `/usr/bin/env`, propagated `SANKALPA_ENV_FILE` consistently to `EnvironmentFile`, `ExecStartPre`, and `ExecStart` (and backup unit), made `--backup-before-upgrade` resolve the active DB from `SANKALPA_ENV_FILE`, prevented mismatched systemd units from running when `SANKALPA_ENV_FILE` is explicit, and validated loopback `APP_HOST` + `APP_PORT` consistently (including inline `# comments`).
+4. **Rate-Limit Consistency & Regression Tests (`backend/app/modules/auth/router.py`, `backend/tests/test_env_isolation_and_launcher.py`, `backend/tests/test_security_hardening_m7.py`):** Gated `failed_limiter.record()` on `settings.rate_limit_enabled`; added isolated env/Alembic/installer/launcher regression tests and missing `/setup`, `/auth/change-password`, login IP, success-clearing, and disabled-rate-limit tests.
+5. **Release Documentation Accuracy:** Updated `M7_PLAN.md`, `docs/RELEASE_CHECKLIST.md`, `docs/UBUNTU_DESKTOP.md`, `PROGRESS.md`, and `AGENTS.md`.

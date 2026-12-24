@@ -24,7 +24,7 @@ Every release candidate MUST pass all checks below before tagging or merging to 
 - [ ] HSTS disabled on local HTTP loopback (`cookie_secure=False`) and enabled when `cookie_secure=True`.
 - [ ] OpenAPI docs (`/docs`, `/redoc`, `/openapi.json`) disabled automatically when `APP_ENV=production`.
 - [ ] Auth, setup, password reset, password change, and account deletion rate limits return `429` + `Retry-After`.
-- [ ] Multi-user authorization checks verified (`user_id` isolation, admin guard on backups & global formula creation).
+- [ ] Multi-user authorization checks verified (`user_id` isolation, admin guard on instance-wide backups in multi-user mode, and per-user `owner_user_id` scoping on custom scoring formulas).
 - [ ] `npm audit --omit=dev` reports **0** production runtime vulnerabilities.
 - [ ] No secrets, `.env`, SQLite `.db`, backups, or local host paths committed (`git status`, `git diff`, repo grep).
 - [ ] Private trackers excluded from default lists, calendar, dashboard, command palette, analytics, and exports.
