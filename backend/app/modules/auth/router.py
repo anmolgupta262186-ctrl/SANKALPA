@@ -164,7 +164,11 @@ def login(
             ip_address=ip_address,
         )
     except AppError as exc:
-        if exc.code == "INVALID_CREDENTIALS" and failed_limiter is not None:
+        if (
+            settings.rate_limit_enabled
+            and exc.code == "INVALID_CREDENTIALS"
+            and failed_limiter is not None
+        ):
             failed_limiter.record(account_key)
         raise
     if failed_limiter is not None:

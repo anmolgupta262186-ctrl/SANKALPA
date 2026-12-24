@@ -3,30 +3,74 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND_DIR="$ROOT_DIR/backend"
-ENV_FILE="${SANKALPA_ENV_FILE:-$BACKEND_DIR/.env}"
+ENV_FILE_EXPLICIT=0
+if [[ -n "${SANKALPA_ENV_FILE+x}" ]]; then
+  if [[ -z "${SANKALPA_ENV_FILE// /}" ]]; then
+    echo "Error: SANKALPA_ENV_FILE is set but empty." >&2
+    exit 1
+  fi
+  ENV_FILE_EXPLICIT=1
+fi
+ENV_FILE_RAW="${SANKALPA_ENV_FILE:-$BACKEND_DIR/.env}"
+ENV_FILE="$(RAW_PATH="$ENV_FILE_RAW" python3 -c 'import os; from pathlib import Path; print(Path(os.environ["RAW_PATH"]).expanduser().resolve())')"
 FRONTEND_DIST="${SANKALPA_FRONTEND_DIST:-$ROOT_DIR/frontend/dist}"
 
 read_env_value() {
   local file="$1"
   local key="$2"
   [[ -f "$file" ]] || return 0
-  grep -E "^[[:space:]]*${key}=" "$file" | tail -n1 | cut -d'=' -f2- | tr -d "[:space:]\"'" || true
+  ENV_READ_FILE="$file" ENV_READ_KEY="$key" python3 - <<'PY'
+import os
+from pathlib import Path
+
+target = os.environ["ENV_READ_KEY"]
+value = ""
+for raw_line in Path(os.environ["ENV_READ_FILE"]).read_text(encoding="utf-8").splitlines():
+    line = raw_line.strip()
+    if not line or line.startswith("#") or "=" not in line:
+        continue
+    if line.startswith("export "):
+        line = line[len("export "):].strip()
+    key, val = line.split("=", 1)
+    if key.strip() != target:
+        continue
+    val = val.strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+        value = val[1:-1]
+    else:
+        if " #" in val:
+            val = val.split(" #", 1)[0]
+        elif "\t#" in val:
+            val = val.split("\t#", 1)[0]
+        value = val.strip()
+print(value, end="")
+PY
 }
 
-HOST="${SANKALPA_HOST:-127.0.0.1}"
+if [[ -n "${SANKALPA_HOST:-}" ]]; then
+  HOST="$SANKALPA_HOST"
+elif [[ -n "${APP_HOST:-}" ]]; then
+  HOST="$APP_HOST"
+else
+  HOST="$(read_env_value "$ENV_FILE" "APP_HOST")"
+  HOST="${HOST:-127.0.0.1}"
+fi
+
 if [[ -n "${SANKALPA_PORT:-}" ]]; then
   PORT="$SANKALPA_PORT"
+elif [[ -n "${APP_PORT:-}" ]]; then
+  PORT="$APP_PORT"
 else
   PORT="$(read_env_value "$ENV_FILE" "APP_PORT")"
   PORT="${PORT:-8000}"
 fi
 
 if [[ "$HOST" != "127.0.0.1" && "$HOST" != "localhost" ]]; then
-  echo "Error: SANKALPA_HOST must be a loopback address (127.0.0.1 or localhost), got '$HOST'." >&2
+  echo "Error: APP_HOST/SANKALPA_HOST must be a loopback address (127.0.0.1 or localhost), got '$HOST'." >&2
   exit 1
 fi
 if [[ ! "$PORT" =~ ^[0-9]+$ ]] || (( PORT < 1 || PORT > 65535 )); then
-  echo "Error: SANKALPA_PORT must be an integer between 1 and 65535, got '$PORT'." >&2
+  echo "Error: APP_PORT/SANKALPA_PORT must be an integer between 1 and 65535, got '$PORT'." >&2
   exit 1
 fi
 
@@ -145,7 +189,36 @@ has_systemd_unit() {
   if ! command -v systemctl >/dev/null 2>&1; then
     return 1
   fi
-  systemctl --user list-unit-files "$UNIT_NAME" 2>/dev/null | grep -q "^${UNIT_NAME}"
+  if ! systemctl --user list-unit-files "$UNIT_NAME" 2>/dev/null | grep -q "^${UNIT_NAME}"; then
+    return 1
+  fi
+  if [[ "$ENV_FILE_EXPLICIT" -eq 1 ]]; then
+    local unit_file="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$UNIT_NAME"
+    if [[ ! -f "$unit_file" ]]; then
+      return 1
+    fi
+    local unit_env=""
+    unit_env="$(UNIT_FILE="$unit_file" python3 - <<'PY'
+import os
+from pathlib import Path
+
+text = Path(os.environ["UNIT_FILE"]).read_text(encoding="utf-8")
+found = ""
+for raw in text.splitlines():
+    stripped = raw.strip()
+    if stripped.startswith("EnvironmentFile="):
+        val = stripped[len("EnvironmentFile="):].strip().lstrip("-")
+        val = val.replace("%%", "%")
+        if val:
+            found = str(Path(val).expanduser().resolve())
+print(found, end="")
+PY
+)"
+    if [[ -z "$unit_env" || "$unit_env" != "$ENV_FILE" ]]; then
+      return 1
+    fi
+  fi
+  return 0
 }
 
 show_status() {
@@ -239,41 +312,15 @@ stop_backend() {
   fi
 }
 
-run_with_env_file() {
-  local env_file="$1"
-  shift
-  SANKALPA_LOAD_ENV_FILE="$env_file" python3 - "$@" <<'PY'
-import os
-import sys
-from pathlib import Path
-
-env_path = Path(os.environ["SANKALPA_LOAD_ENV_FILE"])
-env = os.environ.copy()
-
-if env_path.is_file():
-    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        if line.startswith("export "):
-            line = line[len("export "):].strip()
-        key, val = line.split("=", 1)
-        key = key.strip()
-        if not key or not key.replace("_", "A").isalnum() or key[0].isdigit():
-            continue
-        val = val.strip()
-        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
-            val = val[1:-1]
-        env[key] = val
-
-# Desktop overrides always take precedence over .env values.
-for override_key in ("APP_ENV", "SERVE_FRONTEND_DIST", "FRONTEND_DIST_DIR", "APP_HOST", "APP_PORT"):
-    if override_key in os.environ:
-        env[override_key] = os.environ[override_key]
-
-cmd = sys.argv[1:]
-os.execvpe(cmd[0], cmd, env)
-PY
+run_with_desktop_env() {
+  /usr/bin/env \
+    "SANKALPA_ENV_FILE=$ENV_FILE" \
+    APP_ENV=production \
+    SERVE_FRONTEND_DIST=true \
+    "FRONTEND_DIST_DIR=$FRONTEND_DIST" \
+    "APP_HOST=$HOST" \
+    "APP_PORT=$PORT" \
+    "$@"
 }
 
 start_fallback_backend() {
@@ -300,83 +347,32 @@ start_fallback_backend() {
   if [[ "${SANKALPA_SKIP_MIGRATE:-0}" != "1" ]]; then
     (
       cd "$BACKEND_DIR"
-      export APP_ENV=production
-      export SERVE_FRONTEND_DIST=true
-      export FRONTEND_DIST_DIR="$FRONTEND_DIST"
-      export APP_HOST="$HOST"
-      export APP_PORT="$PORT"
-      run_with_env_file "$ENV_FILE" "$uv_bin" run alembic upgrade head >>"$LOG_FILE" 2>&1
+      run_with_desktop_env "$uv_bin" run alembic upgrade head >>"$LOG_FILE" 2>&1
     ) || {
       notify_user critical "SANKALPA" "Database migration failed. Check $LOG_FILE."
       exit 1
     }
   fi
 
+  local -a uvicorn_cmd
+  if [[ -x "$BACKEND_DIR/.venv/bin/uvicorn" ]]; then
+    uvicorn_cmd=("$BACKEND_DIR/.venv/bin/uvicorn")
+  else
+    uvicorn_cmd=("$uv_bin" run uvicorn)
+  fi
+
   (
     umask 077
     cd "$BACKEND_DIR"
-    export APP_ENV=production
-    export SERVE_FRONTEND_DIST=true
-    export FRONTEND_DIST_DIR="$FRONTEND_DIST"
-    export APP_HOST="$HOST"
-    export APP_PORT="$PORT"
-    if [[ -x "$BACKEND_DIR/.venv/bin/uvicorn" ]]; then
-      nohup env SANKALPA_LOAD_ENV_FILE="$ENV_FILE" python3 - "$BACKEND_DIR/.venv/bin/uvicorn" app.main:create_app --factory \
-        --host "$HOST" --port "$PORT" --workers 1 >>"$LOG_FILE" 2>&1 </dev/null <<'PY' &
-import os, sys
-from pathlib import Path
-env_path = Path(os.environ["SANKALPA_LOAD_ENV_FILE"])
-env = os.environ.copy()
-if env_path.is_file():
-    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        if line.startswith("export "):
-            line = line[len("export "):].strip()
-        key, val = line.split("=", 1)
-        key = key.strip()
-        if not key or not key.replace("_", "A").isalnum() or key[0].isdigit():
-            continue
-        val = val.strip()
-        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
-            val = val[1:-1]
-        env[key] = val
-for k in ("APP_ENV", "SERVE_FRONTEND_DIST", "FRONTEND_DIST_DIR", "APP_HOST", "APP_PORT"):
-    if k in os.environ:
-        env[k] = os.environ[k]
-cmd = sys.argv[1:]
-os.execvpe(cmd[0], cmd, env)
-PY
-    else
-      nohup env SANKALPA_LOAD_ENV_FILE="$ENV_FILE" python3 - "$uv_bin" run uvicorn app.main:create_app --factory \
-        --host "$HOST" --port "$PORT" --workers 1 >>"$LOG_FILE" 2>&1 </dev/null <<'PY' &
-import os, sys
-from pathlib import Path
-env_path = Path(os.environ["SANKALPA_LOAD_ENV_FILE"])
-env = os.environ.copy()
-if env_path.is_file():
-    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        if line.startswith("export "):
-            line = line[len("export "):].strip()
-        key, val = line.split("=", 1)
-        key = key.strip()
-        if not key or not key.replace("_", "A").isalnum() or key[0].isdigit():
-            continue
-        val = val.strip()
-        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
-            val = val[1:-1]
-        env[key] = val
-for k in ("APP_ENV", "SERVE_FRONTEND_DIST", "FRONTEND_DIST_DIR", "APP_HOST", "APP_PORT"):
-    if k in os.environ:
-        env[k] = os.environ[k]
-cmd = sys.argv[1:]
-os.execvpe(cmd[0], cmd, env)
-PY
-    fi
+    nohup /usr/bin/env \
+      "SANKALPA_ENV_FILE=$ENV_FILE" \
+      APP_ENV=production \
+      SERVE_FRONTEND_DIST=true \
+      "FRONTEND_DIST_DIR=$FRONTEND_DIST" \
+      "APP_HOST=$HOST" \
+      "APP_PORT=$PORT" \
+      "${uvicorn_cmd[@]}" app.main:create_app --factory \
+      --host "$HOST" --port "$PORT" --workers 1 >>"$LOG_FILE" 2>&1 </dev/null &
     local child_pid=$!
     local child_start=""
     child_start="$(get_proc_starttime "$child_pid" || true)"

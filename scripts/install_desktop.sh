@@ -61,13 +61,44 @@ if [[ "$SKIP_BUILD" -eq 0 ]]; then
   fi
 fi
 
-ENV_FILE="${SANKALPA_ENV_FILE:-$BACKEND_DIR/.env}"
+if [[ -n "${SANKALPA_ENV_FILE+x}" && -z "${SANKALPA_ENV_FILE// /}" ]]; then
+  echo "Error: SANKALPA_ENV_FILE is set but empty." >&2
+  exit 1
+fi
+ENV_FILE_RAW="${SANKALPA_ENV_FILE:-$BACKEND_DIR/.env}"
+ENV_FILE="$(RAW_PATH="$ENV_FILE_RAW" python3 -c 'import os; from pathlib import Path; print(Path(os.environ["RAW_PATH"]).expanduser().resolve())')"
 ENV_EXAMPLE="$BACKEND_DIR/.env.example"
 
 read_env_value() {
   local file="$1"
   local key="$2"
-  grep -E "^[[:space:]]*${key}=" "$file" | tail -n1 | cut -d'=' -f2- | tr -d "[:space:]\"'" || true
+  [[ -f "$file" ]] || return 0
+  ENV_READ_FILE="$file" ENV_READ_KEY="$key" python3 - <<'PY'
+import os
+from pathlib import Path
+
+target = os.environ["ENV_READ_KEY"]
+value = ""
+for raw_line in Path(os.environ["ENV_READ_FILE"]).read_text(encoding="utf-8").splitlines():
+    line = raw_line.strip()
+    if not line or line.startswith("#") or "=" not in line:
+        continue
+    if line.startswith("export "):
+        line = line[len("export "):].strip()
+    key, val = line.split("=", 1)
+    if key.strip() != target:
+        continue
+    val = val.strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+        value = val[1:-1]
+    else:
+        if " #" in val:
+            val = val.split(" #", 1)[0]
+        elif "\t#" in val:
+            val = val.split("\t#", 1)[0]
+        value = val.strip()
+print(value, end="")
+PY
 }
 
 if [[ ! -f "$ENV_FILE" ]]; then
@@ -117,15 +148,28 @@ else
   fi
 fi
 
-# Enforce loopback-only APP_HOST for desktop installation
-APP_HOST_VALUE="$(read_env_value "$ENV_FILE" "APP_HOST")"
-if [[ -n "$APP_HOST_VALUE" && "$APP_HOST_VALUE" != "127.0.0.1" && "$APP_HOST_VALUE" != "localhost" ]]; then
-  echo "Error: Desktop installer requires loopback APP_HOST (127.0.0.1 or localhost), got '$APP_HOST_VALUE'." >&2
+# Enforce loopback-only APP_HOST and valid APP_PORT consistently (caller env overrides env file).
+if [[ -n "${SANKALPA_HOST:-}" ]]; then
+  APP_HOST="$SANKALPA_HOST"
+elif [[ -n "${APP_HOST:-}" ]]; then
+  APP_HOST="$APP_HOST"
+else
+  APP_HOST_VALUE="$(read_env_value "$ENV_FILE" "APP_HOST")"
+  APP_HOST="${APP_HOST_VALUE:-127.0.0.1}"
+fi
+if [[ "$APP_HOST" != "127.0.0.1" && "$APP_HOST" != "localhost" ]]; then
+  echo "Error: Desktop installer requires loopback APP_HOST (127.0.0.1 or localhost), got '$APP_HOST'." >&2
   exit 1
 fi
 
-APP_PORT_VALUE="$(read_env_value "$ENV_FILE" "APP_PORT")"
-APP_PORT="${APP_PORT_VALUE:-8000}"
+if [[ -n "${SANKALPA_PORT:-}" ]]; then
+  APP_PORT="$SANKALPA_PORT"
+elif [[ -n "${APP_PORT:-}" ]]; then
+  APP_PORT="$APP_PORT"
+else
+  APP_PORT_VALUE="$(read_env_value "$ENV_FILE" "APP_PORT")"
+  APP_PORT="${APP_PORT_VALUE:-8000}"
+fi
 if [[ ! "$APP_PORT" =~ ^[0-9]+$ ]] || (( APP_PORT < 1 || APP_PORT > 65535 )); then
   echo "Error: APP_PORT in $ENV_FILE must be an integer between 1 and 65535, got '$APP_PORT'." >&2
   exit 1
@@ -149,9 +193,19 @@ if [[ "$SKIP_DEPS" -eq 0 ]]; then
   fi
 fi
 
-if [[ "$BACKUP_BEFORE_UPGRADE" -eq 1 && -f "$BACKEND_DIR/data/sankalpa.db" ]]; then
-  echo "Creating pre-upgrade online SQLite backup..."
-  (cd "$BACKEND_DIR" && "$UV_BIN" run python -m app.cli.backup --no-prune --trigger manual)
+if [[ "$BACKUP_BEFORE_UPGRADE" -eq 1 ]]; then
+  RESOLVED_DB_PATH="$(
+    cd "$BACKEND_DIR" && SANKALPA_ENV_FILE="$ENV_FILE" "$UV_BIN" run python -c '
+from app.core.config import Settings
+from app.core.database import resolve_sqlite_file_path
+p = resolve_sqlite_file_path(Settings().database_url)
+print(p if p is not None else "", end="")
+'
+  )"
+  if [[ -n "$RESOLVED_DB_PATH" && -f "$RESOLVED_DB_PATH" ]]; then
+    echo "Creating pre-upgrade online SQLite backup for $RESOLVED_DB_PATH ..."
+    (cd "$BACKEND_DIR" && SANKALPA_ENV_FILE="$ENV_FILE" "$UV_BIN" run python -m app.cli.backup --no-prune --trigger manual)
+  fi
 fi
 
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
@@ -175,13 +229,15 @@ mkdir -p "$SYSTEMD_USER_DIR" "$APPS_DIR" "$ICON_DIR"
 render_template() {
   local src="$1"
   local dst="$2"
-  TPL_SRC="$src" TPL_DST="$dst" TPL_ROOT="$ROOT_DIR" TPL_UV="$UV_BIN" TPL_PORT="$APP_PORT" python3 - <<'PY'
+  TPL_SRC="$src" TPL_DST="$dst" TPL_ROOT="$ROOT_DIR" TPL_UV="$UV_BIN" TPL_ENV_FILE="$ENV_FILE" TPL_HOST="$APP_HOST" TPL_PORT="$APP_PORT" python3 - <<'PY'
 import os
 from pathlib import Path
 
 src = Path(os.environ["TPL_SRC"]).read_text(encoding="utf-8")
 root = os.environ["TPL_ROOT"]
 uv_bin = os.environ["TPL_UV"]
+env_file = os.environ["TPL_ENV_FILE"]
+app_host = os.environ["TPL_HOST"]
 app_port = os.environ["TPL_PORT"]
 
 def esc_systemd_path(val: str) -> str:
@@ -202,8 +258,11 @@ def esc_desktop_arg(val: str) -> str:
 replacements = {
     "@REPO_ROOT_SYSTEMD_PATH@": esc_systemd_path(root),
     "@REPO_ROOT_SYSTEMD_ARG@": esc_systemd_arg(root),
+    "@ENV_FILE_SYSTEMD_PATH@": esc_systemd_path(env_file),
+    "@ENV_FILE_SYSTEMD_ARG@": esc_systemd_arg(env_file),
     "@UV_BIN_SYSTEMD_ARG@": esc_systemd_arg(uv_bin),
     "@REPO_ROOT_DESKTOP_ARG@": esc_desktop_arg(root),
+    "@APP_HOST@": app_host,
     "@APP_PORT@": app_port,
     "@REPO_ROOT@": root,
     "@UV_BIN@": uv_bin,
@@ -243,10 +302,10 @@ if command -v xdg-desktop-menu >/dev/null 2>&1; then
 fi
 
 if [[ "$SKIP_SYSTEMD" -eq 0 ]]; then
-  echo "Verifying SANKALPA backend health at http://127.0.0.1:${APP_PORT}/api/v1/health ..."
+  echo "Verifying SANKALPA backend health at http://${APP_HOST}:${APP_PORT}/api/v1/health ..."
   ok=0
   for _ in $(seq 1 50); do
-    if curl -fsS --max-time 1 "http://127.0.0.1:${APP_PORT}/api/v1/health" >/dev/null 2>&1; then
+    if curl -fsS --max-time 1 "http://${APP_HOST}:${APP_PORT}/api/v1/health" >/dev/null 2>&1; then
       ok=1
       break
     fi
@@ -260,7 +319,8 @@ if [[ "$SKIP_SYSTEMD" -eq 0 ]]; then
 fi
 
 echo "SANKALPA desktop integration installed successfully."
-echo "  URL:          http://127.0.0.1:${APP_PORT}"
+echo "  URL:          http://${APP_HOST}:${APP_PORT}"
+echo "  Env file:     $ENV_FILE"
 echo "  Service unit: $SYSTEMD_USER_DIR/sankalpa.service"
 echo "  Backup timer: $SYSTEMD_USER_DIR/sankalpa-backup.timer (enabled: $WITH_BACKUP_TIMER)"
 echo "  Desktop icon: $APPS_DIR/sankalpa.desktop"
