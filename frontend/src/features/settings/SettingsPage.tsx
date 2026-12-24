@@ -13,6 +13,7 @@ import {
 } from '../../lib/apiClient';
 import { ApiError, extractErrorMessage } from '../../lib/errors';
 import { formatUtcTimestamp } from '../../lib/format';
+import { purgeCachedScoringResponses } from '../../lib/offlineCache';
 import { AccountSecuritySection } from './AccountSecuritySection';
 import { BackupExportSection } from './BackupExportSection';
 import { PrivacySection, type PrivacyDraft } from './PrivacySection';
@@ -212,6 +213,9 @@ export function SettingsPage() {
       hydrateFromServer(updated);
       updateUserDisplayName(updated.display_name);
       setHidePrivateMode(updated.hide_private_mode);
+      if (updated.hide_private_mode) {
+        await purgeCachedScoringResponses();
+      }
       setSaveSuccess(true);
     } catch (err) {
       const extracted = extractErrorMessage(err);

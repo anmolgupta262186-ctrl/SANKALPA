@@ -145,6 +145,7 @@ export function AppRouter() {
         <Route
           element={
             <AppShell
+              key={user?.id ?? 'anon'}
               userDisplayName={user?.display_name}
               connectionStatus={connectionStatus}
               onLogout={() => void logout()}

@@ -67,8 +67,10 @@ const MOCK_BACKUP: BackupRecord = {
   size_bytes: 131072,
   sha256: 'abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890',
   schema_revision: '0004_gamification_events',
+  sha256_ok: true,
   quick_check_ok: true,
   foreign_key_check_ok: true,
+  file_exists: true,
   trigger: 'manual',
   last_verified_at_utc: '2026-12-23T12:00:00Z',
 };

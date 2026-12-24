@@ -268,7 +268,16 @@ export function BackupExportSection() {
               </thead>
               <tbody className="divide-border-subtle divide-y">
                 {backupState.backups.map((rec) => {
-                  const healthy = rec.quick_check_ok && rec.foreign_key_check_ok;
+                  const filePresent = rec.file_exists !== false;
+                  const healthy =
+                    filePresent && rec.sha256_ok && rec.quick_check_ok && rec.foreign_key_check_ok;
+                  const healthLabel = healthy
+                    ? 'OK'
+                    : !filePresent
+                      ? 'Missing'
+                      : !rec.sha256_ok
+                        ? 'Hash Mismatch'
+                        : 'Issue';
                   const rowBusy = busyFile === rec.filename;
                   return (
                     <tr key={rec.filename} className="text-text-secondary">
@@ -286,7 +295,7 @@ export function BackupExportSection() {
                         <Badge tone="neutral">{rec.trigger}</Badge>
                       </td>
                       <td className="py-2.5 pr-3">
-                        <Badge tone={healthy ? 'elite' : 'drift'}>{healthy ? 'OK' : 'Issue'}</Badge>
+                        <Badge tone={healthy ? 'elite' : 'drift'}>{healthLabel}</Badge>
                       </td>
                       <td className="py-2.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">

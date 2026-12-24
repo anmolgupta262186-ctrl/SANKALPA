@@ -209,8 +209,10 @@ export interface BackupRecord {
   size_bytes: number;
   sha256: string;
   schema_revision: string | null;
+  sha256_ok: boolean;
   quick_check_ok: boolean;
   foreign_key_check_ok: boolean;
+  file_exists?: boolean;
   trigger: BackupTrigger;
   last_verified_at_utc: string | null;
 }

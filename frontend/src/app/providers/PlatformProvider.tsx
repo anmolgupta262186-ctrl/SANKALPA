@@ -1,5 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { apiClient } from '../../lib/apiClient';
+import { purgeCachedScoringResponses } from '../../lib/offlineCache';
 import type { TrackerRead, WorkspaceRead } from '../../lib/platformTypes';
 
 interface PlatformContextValue {
@@ -34,6 +43,16 @@ export function PlatformProvider({
   const [hidePrivateMode, setHidePrivateMode] = useState(false);
   const [userTimezone, setUserTimezone] = useState('Asia/Kolkata');
   const [weekStartDay, setWeekStartDay] = useState(1);
+  const prevHidePrivateRef = useRef<boolean | null>(null);
+
+  const applyHidePrivateMode = useCallback((next: boolean) => {
+    const prev = prevHidePrivateRef.current;
+    prevHidePrivateRef.current = next;
+    setHidePrivateMode(next);
+    if (prev === false && next === true) {
+      void purgeCachedScoringResponses();
+    }
+  }, []);
 
   const refreshPlatform = useCallback(async () => {
     try {
@@ -44,13 +63,13 @@ export function PlatformProvider({
       ]);
       setWorkspaces(ws);
       setStandardTrackers(trks);
-      setHidePrivateMode(settings.hide_private_mode);
+      applyHidePrivateMode(settings.hide_private_mode);
       setUserTimezone(settings.timezone);
       setWeekStartDay(settings.week_start_day);
     } catch {
       // Keep current state cleanly if offline or mid-test mock
     }
-  }, []);
+  }, [applyHidePrivateMode]);
 
   useEffect(() => {
     let active = true;
@@ -64,7 +83,7 @@ export function PlatformProvider({
         if (!active) return;
         setWorkspaces(ws);
         setStandardTrackers(trks);
-        setHidePrivateMode(settings.hide_private_mode);
+        applyHidePrivateMode(settings.hide_private_mode);
         setUserTimezone(settings.timezone);
         setWeekStartDay(settings.week_start_day);
       } catch {
@@ -75,7 +94,7 @@ export function PlatformProvider({
     return () => {
       active = false;
     };
-  }, [refreshToken]);
+  }, [refreshToken, applyHidePrivateMode]);
 
   return (
     <PlatformContext.Provider
@@ -85,7 +104,7 @@ export function PlatformProvider({
         hidePrivateMode,
         userTimezone,
         weekStartDay,
-        setHidePrivateMode,
+        setHidePrivateMode: applyHidePrivateMode,
         refreshPlatform,
         openAddTracker: onOpenAddTracker,
         openCreateWorkspace: onOpenCreateWorkspace,

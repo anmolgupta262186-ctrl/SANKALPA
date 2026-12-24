@@ -77,6 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!setupStatus.initialized) {
         setAccessToken(null);
         setUser(null);
+        await purgeReadOnlyApiCache();
         setStatus('needs_setup');
         return;
       }
@@ -86,7 +87,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(refreshed.user);
         setStatus('authenticated');
       } else {
+        setAccessToken(null);
         setUser(null);
+        await purgeReadOnlyApiCache();
         setStatus('unauthenticated');
       }
     } catch (err) {
@@ -107,6 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!setupStatus.initialized) {
           setAccessToken(null);
           setUser(null);
+          await purgeReadOnlyApiCache();
+          if (!active) return;
           setStatus('needs_setup');
           return;
         }
@@ -117,7 +122,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(refreshed.user);
           setStatus('authenticated');
         } else {
+          setAccessToken(null);
           setUser(null);
+          await purgeReadOnlyApiCache();
+          if (!active) return;
           setStatus('unauthenticated');
         }
       } catch (err) {
@@ -168,6 +176,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (payload: LoginRequest) => {
       const response = await apiClient.login(payload);
+      await purgeReadOnlyApiCache();
       setAccessToken(response.access_token);
       setUser(response.user);
       setConnState('online');
@@ -179,6 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setup = useCallback(
     async (payload: SetupRequest) => {
       const response = await apiClient.runSetup(payload);
+      await purgeReadOnlyApiCache();
       setAccessToken(response.access_token);
       setUser(response.user);
       setConnState('online');
