@@ -3,9 +3,23 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND_DIR="$ROOT_DIR/backend"
+ENV_FILE="${SANKALPA_ENV_FILE:-$BACKEND_DIR/.env}"
 FRONTEND_DIST="${SANKALPA_FRONTEND_DIST:-$ROOT_DIR/frontend/dist}"
+
+read_env_value() {
+  local file="$1"
+  local key="$2"
+  [[ -f "$file" ]] || return 0
+  grep -E "^[[:space:]]*${key}=" "$file" | tail -n1 | cut -d'=' -f2- | tr -d "[:space:]\"'" || true
+}
+
 HOST="${SANKALPA_HOST:-127.0.0.1}"
-PORT="${SANKALPA_PORT:-8000}"
+if [[ -n "${SANKALPA_PORT:-}" ]]; then
+  PORT="$SANKALPA_PORT"
+else
+  PORT="$(read_env_value "$ENV_FILE" "APP_PORT")"
+  PORT="${PORT:-8000}"
+fi
 
 if [[ "$HOST" != "127.0.0.1" && "$HOST" != "localhost" ]]; then
   echo "Error: SANKALPA_HOST must be a loopback address (127.0.0.1 or localhost), got '$HOST'." >&2
@@ -41,7 +55,7 @@ notify_user() {
   fi
 }
 
-check_health() {
+fetch_health() {
   local raw curl_rc http_code payload
   set +e
   raw="$(curl -sS --max-time 1 -w $'\n%{http_code}' "$HEALTH_URL" 2>/dev/null)"
@@ -52,6 +66,7 @@ check_health() {
     http_code="${raw##*$'\n'}"
     payload="${raw%$'\n'*}"
     if [[ "$http_code" == "200" && "$payload" == *'"status":"ok"'* && "$payload" == *'"db":"ok"'* && "$payload" == *'"schema_revision"'* ]]; then
+      printf '%s\n' "$payload"
       return 0
     fi
     return 2
@@ -67,6 +82,10 @@ check_health() {
     return 2
   fi
   return 1
+}
+
+check_health() {
+  fetch_health >/dev/null
 }
 
 get_proc_starttime() {
@@ -129,6 +148,53 @@ has_systemd_unit() {
   systemctl --user list-unit-files "$UNIT_NAME" 2>/dev/null | grep -q "^${UNIT_NAME}"
 }
 
+show_status() {
+  local mode="none"
+  local unit_state="not installed"
+  if has_systemd_unit; then
+    mode="systemd"
+    unit_state="$(systemctl --user is-active "$UNIT_NAME" 2>/dev/null || true)"
+  elif [[ -f "$PID_FILE" ]]; then
+    local pid="" expected_start=""
+    read -r pid expected_start _ < "$PID_FILE" || true
+    if is_verified_sankalpa_pid "$pid" "$expected_start"; then
+      mode="fallback (PID $pid)"
+    else
+      mode="stale PID file"
+    fi
+  fi
+
+  echo "SANKALPA URL:     $BASE_URL"
+  echo "Service mode:     $mode"
+  if [[ "$mode" == "systemd" ]]; then
+    echo "systemd status:   ${unit_state:-unknown}"
+  fi
+
+  local payload=""
+  if payload="$(fetch_health)"; then
+    if command -v python3 >/dev/null 2>&1; then
+      HEALTH_JSON="$payload" python3 - <<'PY'
+import json, os
+data = json.loads(os.environ["HEALTH_JSON"])
+print(f"Health:           {data.get('status')} (db: {data.get('db')})")
+print(f"App version:      {data.get('app_version')}")
+print(f"Schema revision:  {data.get('schema_revision')}")
+PY
+    else
+      echo "Health:           ok ($payload)"
+    fi
+    return 0
+  else
+    local rc=$?
+    if [[ "$rc" -eq 2 ]]; then
+      echo "Health:           port $PORT occupied by a non-SANKALPA service"
+    else
+      echo "Health:           stopped / unreachable"
+    fi
+    return 1
+  fi
+}
+
 stop_backend() {
   local stopped=0
   if has_systemd_unit; then
@@ -173,7 +239,53 @@ stop_backend() {
   fi
 }
 
+run_with_env_file() {
+  local env_file="$1"
+  shift
+  SANKALPA_LOAD_ENV_FILE="$env_file" python3 - "$@" <<'PY'
+import os
+import sys
+from pathlib import Path
+
+env_path = Path(os.environ["SANKALPA_LOAD_ENV_FILE"])
+env = os.environ.copy()
+
+if env_path.is_file():
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        if line.startswith("export "):
+            line = line[len("export "):].strip()
+        key, val = line.split("=", 1)
+        key = key.strip()
+        if not key or not key.replace("_", "A").isalnum() or key[0].isdigit():
+            continue
+        val = val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1]
+        env[key] = val
+
+# Desktop overrides always take precedence over .env values.
+for override_key in ("APP_ENV", "SERVE_FRONTEND_DIST", "FRONTEND_DIST_DIR", "APP_HOST", "APP_PORT"):
+    if override_key in os.environ:
+        env[override_key] = os.environ[override_key]
+
+cmd = sys.argv[1:]
+os.execvpe(cmd[0], cmd, env)
+PY
+}
+
 start_fallback_backend() {
+  if [[ ! -f "$ENV_FILE" ]]; then
+    notify_user critical "SANKALPA" "Missing $ENV_FILE. Run scripts/install_desktop.sh first."
+    exit 1
+  fi
+  if [[ ! -f "$FRONTEND_DIST/index.html" ]]; then
+    notify_user critical "SANKALPA" "Missing $FRONTEND_DIST/index.html. Run 'cd frontend && npm run build' or scripts/install_desktop.sh."
+    exit 1
+  fi
+
   mkdir -p "$STATE_DIR"
   chmod 700 "$STATE_DIR"
   touch "$LOG_FILE"
@@ -185,19 +297,85 @@ start_fallback_backend() {
     exit 1
   fi
 
+  if [[ "${SANKALPA_SKIP_MIGRATE:-0}" != "1" ]]; then
+    (
+      cd "$BACKEND_DIR"
+      export APP_ENV=production
+      export SERVE_FRONTEND_DIST=true
+      export FRONTEND_DIST_DIR="$FRONTEND_DIST"
+      export APP_HOST="$HOST"
+      export APP_PORT="$PORT"
+      run_with_env_file "$ENV_FILE" "$uv_bin" run alembic upgrade head >>"$LOG_FILE" 2>&1
+    ) || {
+      notify_user critical "SANKALPA" "Database migration failed. Check $LOG_FILE."
+      exit 1
+    }
+  fi
+
   (
     umask 077
     cd "$BACKEND_DIR"
+    export APP_ENV=production
     export SERVE_FRONTEND_DIST=true
     export FRONTEND_DIST_DIR="$FRONTEND_DIST"
     export APP_HOST="$HOST"
     export APP_PORT="$PORT"
     if [[ -x "$BACKEND_DIR/.venv/bin/uvicorn" ]]; then
-      nohup "$BACKEND_DIR/.venv/bin/uvicorn" app.main:create_app --factory \
-        --host "$HOST" --port "$PORT" --workers 1 >>"$LOG_FILE" 2>&1 </dev/null &
+      nohup env SANKALPA_LOAD_ENV_FILE="$ENV_FILE" python3 - "$BACKEND_DIR/.venv/bin/uvicorn" app.main:create_app --factory \
+        --host "$HOST" --port "$PORT" --workers 1 >>"$LOG_FILE" 2>&1 </dev/null <<'PY' &
+import os, sys
+from pathlib import Path
+env_path = Path(os.environ["SANKALPA_LOAD_ENV_FILE"])
+env = os.environ.copy()
+if env_path.is_file():
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        if line.startswith("export "):
+            line = line[len("export "):].strip()
+        key, val = line.split("=", 1)
+        key = key.strip()
+        if not key or not key.replace("_", "A").isalnum() or key[0].isdigit():
+            continue
+        val = val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1]
+        env[key] = val
+for k in ("APP_ENV", "SERVE_FRONTEND_DIST", "FRONTEND_DIST_DIR", "APP_HOST", "APP_PORT"):
+    if k in os.environ:
+        env[k] = os.environ[k]
+cmd = sys.argv[1:]
+os.execvpe(cmd[0], cmd, env)
+PY
     else
-      nohup "$uv_bin" run uvicorn app.main:create_app --factory \
-        --host "$HOST" --port "$PORT" --workers 1 >>"$LOG_FILE" 2>&1 </dev/null &
+      nohup env SANKALPA_LOAD_ENV_FILE="$ENV_FILE" python3 - "$uv_bin" run uvicorn app.main:create_app --factory \
+        --host "$HOST" --port "$PORT" --workers 1 >>"$LOG_FILE" 2>&1 </dev/null <<'PY' &
+import os, sys
+from pathlib import Path
+env_path = Path(os.environ["SANKALPA_LOAD_ENV_FILE"])
+env = os.environ.copy()
+if env_path.is_file():
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        if line.startswith("export "):
+            line = line[len("export "):].strip()
+        key, val = line.split("=", 1)
+        key = key.strip()
+        if not key or not key.replace("_", "A").isalnum() or key[0].isdigit():
+            continue
+        val = val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1]
+        env[key] = val
+for k in ("APP_ENV", "SERVE_FRONTEND_DIST", "FRONTEND_DIST_DIR", "APP_HOST", "APP_PORT"):
+    if k in os.environ:
+        env[k] = os.environ[k]
+cmd = sys.argv[1:]
+os.execvpe(cmd[0], cmd, env)
+PY
     fi
     local child_pid=$!
     local child_start=""
@@ -205,6 +383,52 @@ start_fallback_backend() {
     printf '%s %s\n' "$child_pid" "$child_start" > "$PID_FILE"
     chmod 600 "$PID_FILE"
   )
+}
+
+wait_for_health() {
+  local ready=0
+  for _ in $(seq 1 50); do
+    if check_health; then
+      ready=1
+      break
+    else
+      local rc=$?
+      if [[ "$rc" -eq 2 ]]; then
+        notify_user critical "SANKALPA" "Port $PORT on $HOST responded with a non-SANKALPA payload. Inspect with: ss -tlnp | grep :$PORT"
+        exit 1
+      fi
+    fi
+    sleep 0.2
+  done
+
+  if [[ "$ready" -ne 1 ]]; then
+    if has_systemd_unit; then
+      notify_user critical "SANKALPA" "Backend failed to become healthy within 10s. Check: journalctl --user -u sankalpa.service -n 50 --no-pager"
+    else
+      notify_user critical "SANKALPA" "Backend failed to become healthy within 10s. Check: $LOG_FILE"
+    fi
+    exit 1
+  fi
+}
+
+start_backend_only() {
+  if check_health; then
+    return 0
+  else
+    local rc=$?
+    if [[ "$rc" -eq 2 ]]; then
+      notify_user critical "SANKALPA" "Port $PORT on $HOST is already in use by another service. Check: ss -tlnp | grep :$PORT or change APP_PORT in backend/.env."
+      exit 1
+    fi
+  fi
+
+  if has_systemd_unit; then
+    systemctl --user start "$UNIT_NAME"
+  else
+    start_fallback_backend
+  fi
+
+  wait_for_health
 }
 
 launch_browser() {
@@ -241,55 +465,27 @@ case "${1:-}" in
     stop_backend
     exit 0
     ;;
+  --status)
+    show_status
+    exit $?
+    ;;
+  --restart)
+    stop_backend
+    start_backend_only
+    echo "SANKALPA backend restarted and healthy at $BASE_URL."
+    exit 0
+    ;;
   --help|-h)
-    echo "Usage: $0 [--stop]"
+    echo "Usage: $0 [--status|--restart|--stop]"
     exit 0
     ;;
   "")
     ;;
   *)
-    echo "Unknown argument: $1" >&2
+    echo "Unknown argument: $1. Usage: $0 [--status|--restart|--stop]" >&2
     exit 2
     ;;
 esac
 
-if check_health; then
-  launch_browser
-  exit 0
-else
-  rc=$?
-  if [[ "$rc" -eq 2 ]]; then
-    notify_user critical "SANKALPA" "Port $PORT on $HOST is already in use by another service."
-    exit 1
-  fi
-fi
-
-# Start backend via systemd --user or fallback detached uvicorn
-if has_systemd_unit; then
-  systemctl --user start "$UNIT_NAME"
-else
-  start_fallback_backend
-fi
-
-# Poll readiness up to 10s (50 x 200ms)
-ready=0
-for _ in $(seq 1 50); do
-  if check_health; then
-    ready=1
-    break
-  else
-    rc=$?
-    if [[ "$rc" -eq 2 ]]; then
-      notify_user critical "SANKALPA" "Port $PORT on $HOST responded with a non-SANKALPA payload."
-      exit 1
-    fi
-  fi
-  sleep 0.2
-done
-
-if [[ "$ready" -ne 1 ]]; then
-  notify_user critical "SANKALPA" "Backend failed to become healthy within 10s. Check: journalctl --user -u sankalpa.service"
-  exit 1
-fi
-
+start_backend_only
 launch_browser

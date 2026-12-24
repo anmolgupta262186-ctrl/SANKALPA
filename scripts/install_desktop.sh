@@ -8,19 +8,35 @@ PACKAGING_DIR="$ROOT_DIR/packaging/linux"
 
 WITH_BACKUP_TIMER=0
 SKIP_BUILD=0
+SKIP_DEPS=0
 SKIP_SYSTEMD=0
+BACKUP_BEFORE_UPGRADE=0
 
 for arg in "$@"; do
   case "$arg" in
     --with-backup-timer) WITH_BACKUP_TIMER=1 ;;
     --skip-build) SKIP_BUILD=1 ;;
+    --skip-deps) SKIP_DEPS=1 ;;
     --skip-systemd) SKIP_SYSTEMD=1 ;;
+    --backup-before-upgrade) BACKUP_BEFORE_UPGRADE=1 ;;
     --help|-h)
-      echo "Usage: $0 [--with-backup-timer] [--skip-build] [--skip-systemd]"
+      cat <<EOF
+Usage: $0 [options]
+
+Options:
+  --with-backup-timer     Enable the daily automated SQLite backup timer
+  --backup-before-upgrade Create an online SQLite backup before restarting
+  --skip-deps             Skip Python/Node dependency installation
+  --skip-build            Skip building frontend/dist
+  --skip-systemd          Render templates/desktop files without calling systemctl
+  --help, -h              Show this help message
+
+Preserves existing backend/.env, backend/data/sankalpa.db, and backups across upgrades.
+EOF
       exit 0
       ;;
     *)
-      echo "Unknown option: $arg" >&2
+      echo "Error: Unknown option '$arg'. Run with --help for usage." >&2
       exit 2
       ;;
   esac
@@ -29,6 +45,12 @@ done
 UV_BIN="${UV_BIN:-$(command -v uv || true)}"
 if [[ -z "$UV_BIN" ]]; then
   echo "Error: 'uv' is required but not found on PATH." >&2
+  echo "Install uv: https://docs.astral.sh/uv/getting-started/installation/" >&2
+  exit 1
+fi
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "Error: 'python3' is required for template rendering and .env bootstrap." >&2
   exit 1
 fi
 
@@ -40,16 +62,96 @@ if [[ "$SKIP_BUILD" -eq 0 ]]; then
 fi
 
 ENV_FILE="${SANKALPA_ENV_FILE:-$BACKEND_DIR/.env}"
+ENV_EXAMPLE="$BACKEND_DIR/.env.example"
+
+read_env_value() {
+  local file="$1"
+  local key="$2"
+  grep -E "^[[:space:]]*${key}=" "$file" | tail -n1 | cut -d'=' -f2- | tr -d "[:space:]\"'" || true
+}
+
 if [[ ! -f "$ENV_FILE" ]]; then
-  echo "Error: Missing $ENV_FILE. Copy backend/.env.example to backend/.env first." >&2
-  exit 1
+  if [[ ! -f "$ENV_EXAMPLE" ]]; then
+    echo "Error: Missing $ENV_EXAMPLE; cannot bootstrap $ENV_FILE." >&2
+    exit 1
+  fi
+  echo "First-run setup: creating $ENV_FILE with a generated JWT_SECRET_KEY (mode 0600)..."
+  mkdir -p "$(dirname "$ENV_FILE")"
+  (
+    umask 077
+    ENV_SRC="$ENV_EXAMPLE" ENV_DST="$ENV_FILE" python3 - <<'PY'
+import os
+import secrets
+from pathlib import Path
+
+src = Path(os.environ["ENV_SRC"]).read_text(encoding="utf-8")
+secret = secrets.token_urlsafe(48)
+lines = []
+for line in src.splitlines():
+    if line.startswith("JWT_SECRET_KEY="):
+        lines.append(f"JWT_SECRET_KEY={secret}")
+    elif line.startswith("APP_ENV="):
+        lines.append("APP_ENV=production")
+    elif line.startswith("SERVE_FRONTEND_DIST="):
+        lines.append("SERVE_FRONTEND_DIST=true")
+    elif line.startswith("APP_PUBLIC_BASE_URL="):
+        lines.append("APP_PUBLIC_BASE_URL=http://127.0.0.1:8000")
+    else:
+        lines.append(line)
+dst = Path(os.environ["ENV_DST"])
+dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
+os.chmod(dst, 0o600)
+PY
+  )
+else
+  # Preserve existing .env untouched; only tighten permissions if looser than 0600.
+  current_mode="$(stat -c '%a' "$ENV_FILE" 2>/dev/null || echo "")"
+  if [[ -n "$current_mode" && "$current_mode" != "600" && "$current_mode" != "400" ]]; then
+    chmod 600 "$ENV_FILE"
+  fi
+  existing_secret="$(read_env_value "$ENV_FILE" "JWT_SECRET_KEY")"
+  if [[ -z "$existing_secret" || "${#existing_secret}" -lt 32 || "$existing_secret" == *"REPLACE_WITH"* ]]; then
+    echo "Error: JWT_SECRET_KEY in $ENV_FILE is missing, too short (<32 chars), or still a placeholder." >&2
+    echo "Generate a strong key with: python3 -c \"import secrets; print(secrets.token_urlsafe(48))\"" >&2
+    exit 1
+  fi
 fi
 
 # Enforce loopback-only APP_HOST for desktop installation
-APP_HOST_VALUE="$(grep -E '^[[:space:]]*APP_HOST=' "$ENV_FILE" | tail -n1 | cut -d'=' -f2- | tr -d "[:space:]\"'" || true)"
+APP_HOST_VALUE="$(read_env_value "$ENV_FILE" "APP_HOST")"
 if [[ -n "$APP_HOST_VALUE" && "$APP_HOST_VALUE" != "127.0.0.1" && "$APP_HOST_VALUE" != "localhost" ]]; then
   echo "Error: Desktop installer requires loopback APP_HOST (127.0.0.1 or localhost), got '$APP_HOST_VALUE'." >&2
   exit 1
+fi
+
+APP_PORT_VALUE="$(read_env_value "$ENV_FILE" "APP_PORT")"
+APP_PORT="${APP_PORT_VALUE:-8000}"
+if [[ ! "$APP_PORT" =~ ^[0-9]+$ ]] || (( APP_PORT < 1 || APP_PORT > 65535 )); then
+  echo "Error: APP_PORT in $ENV_FILE must be an integer between 1 and 65535, got '$APP_PORT'." >&2
+  exit 1
+fi
+
+if [[ "$SKIP_DEPS" -eq 0 ]]; then
+  if [[ -f "$BACKEND_DIR/pyproject.toml" ]]; then
+    echo "Syncing backend Python dependencies..."
+    if [[ -f "$BACKEND_DIR/uv.lock" ]]; then
+      (cd "$BACKEND_DIR" && "$UV_BIN" sync --frozen)
+    else
+      (cd "$BACKEND_DIR" && "$UV_BIN" sync)
+    fi
+  elif [[ "$SKIP_BUILD" -eq 0 || "$SKIP_SYSTEMD" -eq 0 ]]; then
+    echo "Error: Missing $BACKEND_DIR/pyproject.toml; cannot sync backend dependencies." >&2
+    exit 1
+  fi
+  if [[ "$SKIP_BUILD" -eq 0 && ! -d "$FRONTEND_DIR/node_modules" ]]; then
+    echo "Installing frontend dependencies..."
+    (cd "$FRONTEND_DIR" && npm ci)
+  fi
+fi
+
+if [[ "$BACKUP_BEFORE_UPGRADE" -eq 1 && -f "$BACKEND_DIR/data/sankalpa.db" ]]; then
+  echo "Creating pre-upgrade online SQLite backup..."
+  (cd "$BACKEND_DIR" && "$UV_BIN" run python -m app.cli.backup --no-prune --trigger manual)
 fi
 
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
@@ -73,13 +175,14 @@ mkdir -p "$SYSTEMD_USER_DIR" "$APPS_DIR" "$ICON_DIR"
 render_template() {
   local src="$1"
   local dst="$2"
-  TPL_SRC="$src" TPL_DST="$dst" TPL_ROOT="$ROOT_DIR" TPL_UV="$UV_BIN" python3 - <<'PY'
+  TPL_SRC="$src" TPL_DST="$dst" TPL_ROOT="$ROOT_DIR" TPL_UV="$UV_BIN" TPL_PORT="$APP_PORT" python3 - <<'PY'
 import os
 from pathlib import Path
 
 src = Path(os.environ["TPL_SRC"]).read_text(encoding="utf-8")
 root = os.environ["TPL_ROOT"]
 uv_bin = os.environ["TPL_UV"]
+app_port = os.environ["TPL_PORT"]
 
 def esc_systemd_path(val: str) -> str:
     return val.replace("%", "%%")
@@ -101,6 +204,7 @@ replacements = {
     "@REPO_ROOT_SYSTEMD_ARG@": esc_systemd_arg(root),
     "@UV_BIN_SYSTEMD_ARG@": esc_systemd_arg(uv_bin),
     "@REPO_ROOT_DESKTOP_ARG@": esc_desktop_arg(root),
+    "@APP_PORT@": app_port,
     "@REPO_ROOT@": root,
     "@UV_BIN@": uv_bin,
 }
@@ -123,7 +227,9 @@ chmod +x "$ROOT_DIR/scripts/sankalpa-desktop.sh"
 
 if [[ "$SKIP_SYSTEMD" -eq 0 ]] && command -v systemctl >/dev/null 2>&1; then
   systemctl --user daemon-reload
-  systemctl --user enable --now sankalpa.service
+  systemctl --user enable sankalpa.service
+  # Always restart so upgrades apply ExecStartPre migrations and load updated code.
+  systemctl --user restart sankalpa.service
   if [[ "$WITH_BACKUP_TIMER" -eq 1 ]]; then
     systemctl --user enable --now sankalpa-backup.timer
   fi
@@ -137,22 +243,25 @@ if command -v xdg-desktop-menu >/dev/null 2>&1; then
 fi
 
 if [[ "$SKIP_SYSTEMD" -eq 0 ]]; then
-  echo "Verifying SANKALPA backend health..."
+  echo "Verifying SANKALPA backend health at http://127.0.0.1:${APP_PORT}/api/v1/health ..."
   ok=0
   for _ in $(seq 1 50); do
-    if curl -fsS --max-time 1 "http://127.0.0.1:8000/api/v1/health" >/dev/null 2>&1; then
+    if curl -fsS --max-time 1 "http://127.0.0.1:${APP_PORT}/api/v1/health" >/dev/null 2>&1; then
       ok=1
       break
     fi
     sleep 0.2
   done
   if [[ "$ok" -ne 1 ]]; then
-    echo "Warning: Backend health check did not respond within 10s. Check: journalctl --user -u sankalpa.service" >&2
+    echo "Error: Backend health check did not respond within 10s." >&2
+    echo "Troubleshoot: journalctl --user -u sankalpa.service -n 50 --no-pager" >&2
     exit 1
   fi
 fi
 
 echo "SANKALPA desktop integration installed successfully."
+echo "  URL:          http://127.0.0.1:${APP_PORT}"
 echo "  Service unit: $SYSTEMD_USER_DIR/sankalpa.service"
 echo "  Backup timer: $SYSTEMD_USER_DIR/sankalpa-backup.timer (enabled: $WITH_BACKUP_TIMER)"
 echo "  Desktop icon: $APPS_DIR/sankalpa.desktop"
+echo "  Status check: $ROOT_DIR/scripts/sankalpa-desktop.sh --status"
