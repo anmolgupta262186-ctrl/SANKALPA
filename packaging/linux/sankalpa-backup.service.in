@@ -3,8 +3,8 @@ Description=SANKALPA Scheduled Online SQLite Backup
 
 [Service]
 Type=oneshot
-WorkingDirectory=@REPO_ROOT@/backend
-EnvironmentFile=@REPO_ROOT@/backend/.env
-ExecStart=@UV_BIN@ run python -m app.cli.backup --prune --trigger scheduled
+WorkingDirectory=@REPO_ROOT_SYSTEMD_PATH@/backend
+EnvironmentFile=@REPO_ROOT_SYSTEMD_PATH@/backend/.env
+ExecStart="@UV_BIN_SYSTEMD_ARG@" run python -m app.cli.backup --prune --trigger scheduled
 NoNewPrivileges=yes
 PrivateTmp=yes

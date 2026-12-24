@@ -73,10 +73,43 @@ mkdir -p "$SYSTEMD_USER_DIR" "$APPS_DIR" "$ICON_DIR"
 render_template() {
   local src="$1"
   local dst="$2"
-  sed \
-    -e "s|@REPO_ROOT@|$ROOT_DIR|g" \
-    -e "s|@UV_BIN@|$UV_BIN|g" \
-    "$src" > "$dst"
+  TPL_SRC="$src" TPL_DST="$dst" TPL_ROOT="$ROOT_DIR" TPL_UV="$UV_BIN" python3 - <<'PY'
+import os
+from pathlib import Path
+
+src = Path(os.environ["TPL_SRC"]).read_text(encoding="utf-8")
+root = os.environ["TPL_ROOT"]
+uv_bin = os.environ["TPL_UV"]
+
+def esc_systemd_path(val: str) -> str:
+    return val.replace("%", "%%")
+
+def esc_systemd_arg(val: str) -> str:
+    return val.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%")
+
+def esc_desktop_arg(val: str) -> str:
+    return (
+        val.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("$", "\\$")
+        .replace("`", "\\`")
+        .replace("%", "%%")
+    )
+
+replacements = {
+    "@REPO_ROOT_SYSTEMD_PATH@": esc_systemd_path(root),
+    "@REPO_ROOT_SYSTEMD_ARG@": esc_systemd_arg(root),
+    "@UV_BIN_SYSTEMD_ARG@": esc_systemd_arg(uv_bin),
+    "@REPO_ROOT_DESKTOP_ARG@": esc_desktop_arg(root),
+    "@REPO_ROOT@": root,
+    "@UV_BIN@": uv_bin,
+}
+out = src
+for token, value in replacements.items():
+    out = out.replace(token, value)
+
+Path(os.environ["TPL_DST"]).write_text(out, encoding="utf-8")
+PY
 }
 
 render_template "$PACKAGING_DIR/sankalpa.service.in" "$SYSTEMD_USER_DIR/sankalpa.service"

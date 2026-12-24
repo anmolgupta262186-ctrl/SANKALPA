@@ -4,14 +4,12 @@ After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=@REPO_ROOT@/backend
-EnvironmentFile=@REPO_ROOT@/backend/.env
-Environment=SERVE_FRONTEND_DIST=true
-Environment=FRONTEND_DIST_DIR=@REPO_ROOT@/frontend/dist
-Environment=APP_HOST=127.0.0.1
-Environment=APP_PORT=8000
-ExecStartPre=@UV_BIN@ run alembic upgrade head
-ExecStart=@UV_BIN@ run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --workers 1
+WorkingDirectory=@REPO_ROOT_SYSTEMD_PATH@/backend
+EnvironmentFile=@REPO_ROOT_SYSTEMD_PATH@/backend/.env
+ExecStartPre="@UV_BIN_SYSTEMD_ARG@" run alembic upgrade head
+# Use /usr/bin/env so desktop SPA & loopback settings always override backend/.env
+# (systemd applies EnvironmentFile= after Environment= regardless of line order).
+ExecStart=/usr/bin/env SERVE_FRONTEND_DIST=true "FRONTEND_DIST_DIR=@REPO_ROOT_SYSTEMD_ARG@/frontend/dist" APP_HOST=127.0.0.1 APP_PORT=8000 "@UV_BIN_SYSTEMD_ARG@" run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --workers 1
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=yes

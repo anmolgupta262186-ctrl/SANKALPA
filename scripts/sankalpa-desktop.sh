@@ -6,6 +6,16 @@ BACKEND_DIR="$ROOT_DIR/backend"
 FRONTEND_DIST="${SANKALPA_FRONTEND_DIST:-$ROOT_DIR/frontend/dist}"
 HOST="${SANKALPA_HOST:-127.0.0.1}"
 PORT="${SANKALPA_PORT:-8000}"
+
+if [[ "$HOST" != "127.0.0.1" && "$HOST" != "localhost" ]]; then
+  echo "Error: SANKALPA_HOST must be a loopback address (127.0.0.1 or localhost), got '$HOST'." >&2
+  exit 1
+fi
+if [[ ! "$PORT" =~ ^[0-9]+$ ]] || (( PORT < 1 || PORT > 65535 )); then
+  echo "Error: SANKALPA_PORT must be an integer between 1 and 65535, got '$PORT'." >&2
+  exit 1
+fi
+
 BASE_URL="http://${HOST}:${PORT}"
 HEALTH_URL="${BASE_URL}/api/v1/health"
 
@@ -32,14 +42,81 @@ notify_user() {
 }
 
 check_health() {
-  local payload
-  if ! payload="$(curl -fsS --max-time 1 "$HEALTH_URL" 2>/dev/null)"; then
+  local raw curl_rc http_code payload
+  set +e
+  raw="$(curl -sS --max-time 1 -w $'\n%{http_code}' "$HEALTH_URL" 2>/dev/null)"
+  curl_rc=$?
+  set -e
+
+  if [[ "$curl_rc" -eq 0 ]]; then
+    http_code="${raw##*$'\n'}"
+    payload="${raw%$'\n'*}"
+    if [[ "$http_code" == "200" && "$payload" == *'"status":"ok"'* && "$payload" == *'"db":"ok"'* && "$payload" == *'"schema_revision"'* ]]; then
+      return 0
+    fi
+    return 2
+  fi
+
+  # CURLE_COULDNT_CONNECT (7) indicates nothing is listening on the port.
+  if [[ "$curl_rc" -eq 7 ]]; then
     return 1
   fi
-  if [[ "$payload" == *'"status":"ok"'* && "$payload" == *'"db":"ok"'* && "$payload" == *'"schema_revision"'* ]]; then
-    return 0
+
+  # For non-HTTP TCP replies/timeouts, probe raw TCP connectivity to detect occupied ports.
+  if timeout 0.5 bash -c "exec 3<>/dev/tcp/${HOST}/${PORT}" >/dev/null 2>&1; then
+    return 2
   fi
-  return 2
+  return 1
+}
+
+get_proc_starttime() {
+  local pid="$1"
+  if [[ ! -r "/proc/${pid}/stat" ]]; then
+    return 1
+  fi
+  awk '{n=split($0,a,") "); split(a[n],b," "); print b[20]}' "/proc/${pid}/stat" 2>/dev/null
+}
+
+is_verified_sankalpa_pid() {
+  local pid="$1"
+  local expected_start="${2:-}"
+
+  if [[ -z "$pid" || ! "$pid" =~ ^[0-9]+$ || ! -d "/proc/${pid}" ]]; then
+    return 1
+  fi
+
+  local proc_uid my_uid
+  proc_uid="$(stat -c '%u' "/proc/${pid}" 2>/dev/null || true)"
+  my_uid="$(id -u)"
+  if [[ -z "$proc_uid" || "$proc_uid" != "$my_uid" ]]; then
+    return 1
+  fi
+
+  if [[ -n "$expected_start" ]]; then
+    local actual_start
+    actual_start="$(get_proc_starttime "$pid" || true)"
+    if [[ -z "$actual_start" || "$actual_start" != "$expected_start" ]]; then
+      return 1
+    fi
+  fi
+
+  if [[ ! -r "/proc/${pid}/cmdline" ]]; then
+    return 1
+  fi
+  local cmdline
+  cmdline="$(tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null || true)"
+  if [[ "$cmdline" != *"uvicorn"* || "$cmdline" != *"app.main:create_app"* ]]; then
+    return 1
+  fi
+
+  local proc_cwd expected_cwd
+  proc_cwd="$(readlink -f "/proc/${pid}/cwd" 2>/dev/null || true)"
+  expected_cwd="$(readlink -f "$BACKEND_DIR" 2>/dev/null || true)"
+  if [[ -z "$proc_cwd" || -z "$expected_cwd" || "$proc_cwd" != "$expected_cwd" ]]; then
+    return 1
+  fi
+
+  return 0
 }
 
 has_systemd_unit() {
@@ -63,9 +140,14 @@ stop_backend() {
   fi
 
   if [[ -f "$PID_FILE" ]]; then
-    local pid
-    pid="$(tr -d '[:space:]' < "$PID_FILE" || true)"
+    local pid="" expected_start=""
+    read -r pid expected_start _ < "$PID_FILE" || true
     if [[ -n "$pid" && "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+      if ! is_verified_sankalpa_pid "$pid" "$expected_start"; then
+        echo "Error: Refusing to terminate PID $pid: process identity does not match SANKALPA backend (reused or unrelated PID)." >&2
+        rm -f "$PID_FILE"
+        exit 1
+      fi
       pkill -TERM -P "$pid" 2>/dev/null || true
       kill -TERM "$pid" 2>/dev/null || true
       for _ in $(seq 1 25); do
@@ -75,8 +157,10 @@ stop_backend() {
         sleep 0.1
       done
       if kill -0 "$pid" 2>/dev/null; then
-        pkill -KILL -P "$pid" 2>/dev/null || true
-        kill -KILL "$pid" 2>/dev/null || true
+        if is_verified_sankalpa_pid "$pid" "$expected_start"; then
+          pkill -KILL -P "$pid" 2>/dev/null || true
+          kill -KILL "$pid" 2>/dev/null || true
+        fi
       fi
       echo "Stopped fallback backend process (PID $pid)."
       stopped=1
@@ -102,6 +186,7 @@ start_fallback_backend() {
   fi
 
   (
+    umask 077
     cd "$BACKEND_DIR"
     export SERVE_FRONTEND_DIST=true
     export FRONTEND_DIST_DIR="$FRONTEND_DIST"
@@ -114,7 +199,11 @@ start_fallback_backend() {
       nohup "$uv_bin" run uvicorn app.main:create_app --factory \
         --host "$HOST" --port "$PORT" --workers 1 >>"$LOG_FILE" 2>&1 </dev/null &
     fi
-    echo $! > "$PID_FILE"
+    local child_pid=$!
+    local child_start=""
+    child_start="$(get_proc_starttime "$child_pid" || true)"
+    printf '%s %s\n' "$child_pid" "$child_start" > "$PID_FILE"
+    chmod 600 "$PID_FILE"
   )
 }
 
