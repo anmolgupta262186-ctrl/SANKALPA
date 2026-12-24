@@ -39,7 +39,7 @@ export const APP_ROUTES: RouteMeta[] = [
     label: 'Dashboard',
     group: 'Core System',
     icon: LayoutDashboard,
-    milestone: 'M5 Live',
+    milestone: 'Live',
     description: 'Calm Command Centre with live Scoring v2.0.0, Analytics trends, and Progression.',
     plannedCapabilities: [
       'Onboarding & quick actions',
@@ -53,12 +53,13 @@ export const APP_ROUTES: RouteMeta[] = [
     label: 'Daily',
     group: 'Core System',
     icon: CalendarCheck,
-    milestone: 'M2 Live',
-    description: 'Date-scoped inspector for day flags, overall marks, tracker logs, and ratings.',
+    milestone: 'Live',
+    description:
+      'Date-scoped inspector for day flags, overall marks, tracker logs, ratings, and reflections.',
     plannedCapabilities: [
       'Day flags & manual mark',
       'Tracker summaries & ratings',
-      'Reflections (M4)',
+      'Daily reflections',
     ],
   },
   {
@@ -66,12 +67,12 @@ export const APP_ROUTES: RouteMeta[] = [
     label: 'Calendar',
     group: 'Core System',
     icon: Calendar,
-    milestone: 'M2 Live',
-    description: 'Calendar-first monthly view supporting zero-tracker marks and custom presets.',
+    milestone: 'Live',
+    description: 'Calendar-first Month, Year heatmap, and Week matrix with custom presets.',
     plannedCapabilities: [
       'Monthly view & quick-mark popover',
       'Overall vs per-tracker switcher',
-      'Year heatmap & Week matrix (M3)',
+      'Year heatmap & Week matrix',
     ],
     mobilePrimary: true,
   },
@@ -80,7 +81,7 @@ export const APP_ROUTES: RouteMeta[] = [
     label: 'Tracker Studio',
     group: 'Core System',
     icon: Layers,
-    milestone: 'M2 Live',
+    milestone: 'Live',
     description:
       'Create and manage custom trackers, starter templates, private trackers, and archive.',
     plannedCapabilities: [
@@ -94,7 +95,7 @@ export const APP_ROUTES: RouteMeta[] = [
     label: 'Scoring',
     group: 'Core System',
     icon: Gauge,
-    milestone: 'M4 Live',
+    milestone: 'Live',
     description:
       'Configurable Scoring v2.0.0 breakdown, per-tracker rules, formula versions, and safe recalculation.',
     plannedCapabilities: [
@@ -108,7 +109,7 @@ export const APP_ROUTES: RouteMeta[] = [
     label: 'Analytics',
     group: 'Core System',
     icon: BarChart3,
-    milestone: 'M5 Live',
+    milestone: 'Live',
     description:
       'Long-range trends, period comparisons, Pearson correlations, and decoupled XP progression.',
     plannedCapabilities: [
@@ -122,7 +123,7 @@ export const APP_ROUTES: RouteMeta[] = [
     label: 'Telemetry',
     group: 'System',
     icon: Radio,
-    milestone: 'M6',
+    milestone: 'v1.1 (M8)',
     description:
       'Android UsageStatsManager device pairing and app classification over Tailscale HTTPS.',
     plannedCapabilities: ['Paired device health', 'App classification & limits', 'Manual fallback'],
@@ -132,12 +133,13 @@ export const APP_ROUTES: RouteMeta[] = [
     label: 'Settings',
     group: 'System',
     icon: Settings,
-    milestone: 'M2 Live',
-    description: 'Profile, scoring policy, privacy posture, and legacy target compatibility.',
+    milestone: 'Live',
+    description:
+      'Profile, scoring policy, privacy posture, backups, data export, and account security.',
     plannedCapabilities: [
       'Sticky Save/Discard bar',
-      'Privacy & R-06 posture',
-      'Legacy targets accordion',
+      'Online backups & JSON/CSV export',
+      'Password, sessions & account lifecycle',
     ],
   },
 ];

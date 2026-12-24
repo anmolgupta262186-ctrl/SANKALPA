@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { WifiOff } from 'lucide-react';
 import { CommandPalette } from '../../components/CommandPalette';
@@ -31,14 +31,25 @@ export function AppShell({
   const [addTrackerOpen, setAddTrackerOpen] = useState(false);
   const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
+  const gChordTimerRef = useRef<number | null>(null);
+  const gChordPendingRef = useRef(false);
 
   const meta = getRouteMeta(location.pathname);
   const pageTitle = location.pathname.startsWith('/w/') ? 'Workspace' : (meta?.label ?? 'SANKALPA');
 
   useEffect(() => {
+    const clearChord = () => {
+      gChordPendingRef.current = false;
+      if (gChordTimerRef.current !== null) {
+        window.clearTimeout(gChordTimerRef.current);
+        gChordTimerRef.current = null;
+      }
+    };
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        clearChord();
         setPaletteOpen((prev) => !prev);
         return;
       }
@@ -51,15 +62,56 @@ export function AppShell({
           target.tagName === 'SELECT' ||
           target.isContentEditable);
 
-      if (!isTyping && event.key === '[') {
+      if (isTyping || event.metaKey || event.ctrlKey || event.altKey) {
+        clearChord();
+        return;
+      }
+
+      const anyDialogOpen = document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
+      if (anyDialogOpen) {
+        clearChord();
+        return;
+      }
+
+      if (event.key === '[') {
         event.preventDefault();
+        clearChord();
         setSidebarCollapsed((prev) => !prev);
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+      if (gChordPendingRef.current) {
+        clearChord();
+        const routeMap: Record<string, string> = {
+          d: '/',
+          c: '/calendar',
+          t: '/trackers',
+          s: '/scoring',
+          a: '/analytics',
+        };
+        const dest = routeMap[key];
+        if (dest) {
+          event.preventDefault();
+          navigate(dest);
+        }
+        return;
+      }
+
+      if (key === 'g') {
+        gChordPendingRef.current = true;
+        gChordTimerRef.current = window.setTimeout(() => {
+          clearChord();
+        }, 1000);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+    return () => {
+      clearChord();
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [navigate]);
 
   return (
     <PlatformProvider
@@ -68,6 +120,12 @@ export function AppShell({
       onOpenCreateWorkspace={() => setCreateWorkspaceOpen(true)}
     >
       <div className="bg-canvas text-text-primary flex min-h-screen w-full">
+        <a
+          href="#main-content"
+          className="bg-accent focus:text-white sr-only rounded-[var(--radius-sm)] px-3 py-2 text-xs font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
         <Sidebar
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
@@ -96,7 +154,11 @@ export function AppShell({
             </div>
           )}
 
-          <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-5 pb-24 md:px-6 md:pb-8">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-5 pb-24 focus:outline-none md:px-6 md:pb-8"
+          >
             <Outlet />
           </main>
         </div>

@@ -28,7 +28,8 @@ import {
 import { OnboardingChoiceCard } from '../onboarding/OnboardingChoiceCard';
 import { QuickLogEntryModal } from '../trackers/QuickLogEntryModal';
 import { AddWidgetModal } from './AddWidgetModal';
-import { getWidgetTitle, renderWidgetBody } from './DashboardWidgets';
+import { DashboardWidgetBody } from './DashboardWidgets';
+import { getWidgetTitle } from './widgetUtils';
 import { WidgetCard } from './WidgetCard';
 
 export function DashboardPage() {
@@ -194,8 +195,8 @@ export function DashboardPage() {
           <h2 className="text-text-primary text-lg font-semibold tracking-tight">Dashboard</h2>
           <p className="text-text-muted text-xs">
             Today is <span className="metric-value text-text-secondary">{todayIso}</span>
-            {dashboard?.timezone ? ` (${dashboard.timezone})` : ''} · Scoring v2.0.0, Analytics &
-            Progression live
+            {dashboard?.timezone ? ` (${dashboard.timezone})` : ''} · Calm command centre ·
+            Local-first
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -327,12 +328,12 @@ export function DashboardPage() {
                   onMove={(w, dir) => void handleMove(w, dir)}
                   onRemove={(w) => void handleRemove(w)}
                 >
-                  {renderWidgetBody({
-                    widget,
-                    data: dashboard,
-                    standardTrackers,
-                    onQuickLog: (t) => setQuickLogTracker(t),
-                  })}
+                  <DashboardWidgetBody
+                    widget={widget}
+                    data={dashboard}
+                    standardTrackers={standardTrackers}
+                    onQuickLog={(t) => setQuickLogTracker(t)}
+                  />
                 </WidgetCard>
               );
             })}

@@ -48,6 +48,7 @@ export function BackupExportSection() {
 
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [copiedCmd, setCopiedCmd] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   const [includePrivate, setIncludePrivate] = useState(false);
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
@@ -176,9 +177,11 @@ export function BackupExportSection() {
     try {
       await navigator.clipboard.writeText(restoreCmd);
       setCopiedCmd(true);
+      setCopyFailed(false);
       window.setTimeout(() => setCopiedCmd(false), 2000);
     } catch {
-      // Clipboard may be unavailable in restricted contexts.
+      setCopyFailed(true);
+      window.setTimeout(() => setCopyFailed(false), 3000);
     }
   };
 
@@ -340,10 +343,17 @@ export function BackupExportSection() {
             </Button>
           </div>
           <p className="text-text-secondary text-xs leading-relaxed">
-            Database restore is intentionally CLI-only while the backend is stopped to prevent live
+            Database restore is intentionally CLI-only while the backend is stopped (use{' '}
+            <code className="font-mono">systemctl --user stop sankalpa.service</code> or{' '}
+            <code className="font-mono">scripts/sankalpa-desktop.sh --stop</code>) to prevent live
             WAL-mode corruption. Restoring automatically saves a{' '}
             <code className="font-mono">pre_restore_*.db</code> safety copy first.
           </p>
+          {copyFailed && (
+            <p className="text-warning text-[11px]">
+              Clipboard access unavailable — select and copy the command manually.
+            </p>
+          )}
           <pre className="bg-canvas border-border-subtle text-text-primary overflow-x-auto rounded-[var(--radius-sm)] border px-2.5 py-2 font-mono text-[11px]">
             {restoreCmd}
           </pre>
