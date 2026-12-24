@@ -61,12 +61,12 @@ if [[ "$SKIP_BUILD" -eq 0 ]]; then
   fi
 fi
 
-if [[ -n "${SANKALPA_ENV_FILE+x}" && -z "${SANKALPA_ENV_FILE// /}" ]]; then
+if [[ -n "${SANKALPA_ENV_FILE+x}" && -z "${SANKALPA_ENV_FILE//[[:space:]]/}" ]]; then
   echo "Error: SANKALPA_ENV_FILE is set but empty." >&2
   exit 1
 fi
 ENV_FILE_RAW="${SANKALPA_ENV_FILE:-$BACKEND_DIR/.env}"
-ENV_FILE="$(RAW_PATH="$ENV_FILE_RAW" python3 -c 'import os; from pathlib import Path; print(Path(os.environ["RAW_PATH"]).expanduser().resolve())')"
+ENV_FILE="$(RAW_PATH="$ENV_FILE_RAW" python3 -c 'import os; from pathlib import Path; print(Path(os.environ["RAW_PATH"].strip()).expanduser().resolve())')"
 ENV_EXAMPLE="$BACKEND_DIR/.env.example"
 
 read_env_value() {
@@ -170,7 +170,12 @@ else
   APP_PORT_VALUE="$(read_env_value "$ENV_FILE" "APP_PORT")"
   APP_PORT="${APP_PORT_VALUE:-8000}"
 fi
-if [[ ! "$APP_PORT" =~ ^[0-9]+$ ]] || (( APP_PORT < 1 || APP_PORT > 65535 )); then
+if [[ ! "$APP_PORT" =~ ^[0-9]+$ ]]; then
+  echo "Error: APP_PORT in $ENV_FILE must be an integer between 1 and 65535, got '$APP_PORT'." >&2
+  exit 1
+fi
+APP_PORT=$((10#$APP_PORT))
+if (( APP_PORT < 1 || APP_PORT > 65535 )); then
   echo "Error: APP_PORT in $ENV_FILE must be an integer between 1 and 65535, got '$APP_PORT'." >&2
   exit 1
 fi
@@ -260,6 +265,7 @@ replacements = {
     "@REPO_ROOT_SYSTEMD_ARG@": esc_systemd_arg(root),
     "@ENV_FILE_SYSTEMD_PATH@": esc_systemd_path(env_file),
     "@ENV_FILE_SYSTEMD_ARG@": esc_systemd_arg(env_file),
+    "@ENV_FILE_DESKTOP_ARG@": esc_desktop_arg(env_file),
     "@UV_BIN_SYSTEMD_ARG@": esc_systemd_arg(uv_bin),
     "@REPO_ROOT_DESKTOP_ARG@": esc_desktop_arg(root),
     "@APP_HOST@": app_host,

@@ -5,14 +5,18 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND_DIR="$ROOT_DIR/backend"
 ENV_FILE_EXPLICIT=0
 if [[ -n "${SANKALPA_ENV_FILE+x}" ]]; then
-  if [[ -z "${SANKALPA_ENV_FILE// /}" ]]; then
+  if [[ -z "${SANKALPA_ENV_FILE//[[:space:]]/}" ]]; then
     echo "Error: SANKALPA_ENV_FILE is set but empty." >&2
     exit 1
   fi
   ENV_FILE_EXPLICIT=1
 fi
 ENV_FILE_RAW="${SANKALPA_ENV_FILE:-$BACKEND_DIR/.env}"
-ENV_FILE="$(RAW_PATH="$ENV_FILE_RAW" python3 -c 'import os; from pathlib import Path; print(Path(os.environ["RAW_PATH"]).expanduser().resolve())')"
+ENV_FILE="$(RAW_PATH="$ENV_FILE_RAW" python3 -c 'import os; from pathlib import Path; print(Path(os.environ["RAW_PATH"].strip()).expanduser().resolve())')"
+if [[ "$ENV_FILE_EXPLICIT" -eq 1 && ! -f "$ENV_FILE" ]]; then
+  echo "Error: SANKALPA_ENV_FILE does not exist or is not a regular file: $ENV_FILE" >&2
+  exit 1
+fi
 FRONTEND_DIST="${SANKALPA_FRONTEND_DIST:-$ROOT_DIR/frontend/dist}"
 
 read_env_value() {
@@ -69,7 +73,12 @@ if [[ "$HOST" != "127.0.0.1" && "$HOST" != "localhost" ]]; then
   echo "Error: APP_HOST/SANKALPA_HOST must be a loopback address (127.0.0.1 or localhost), got '$HOST'." >&2
   exit 1
 fi
-if [[ ! "$PORT" =~ ^[0-9]+$ ]] || (( PORT < 1 || PORT > 65535 )); then
+if [[ ! "$PORT" =~ ^[0-9]+$ ]]; then
+  echo "Error: APP_PORT/SANKALPA_PORT must be an integer between 1 and 65535, got '$PORT'." >&2
+  exit 1
+fi
+PORT=$((10#$PORT))
+if (( PORT < 1 || PORT > 65535 )); then
   echo "Error: APP_PORT/SANKALPA_PORT must be an integer between 1 and 65535, got '$PORT'." >&2
   exit 1
 fi
@@ -193,28 +202,52 @@ has_systemd_unit() {
     return 1
   fi
   if [[ "$ENV_FILE_EXPLICIT" -eq 1 ]]; then
-    local unit_file="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$UNIT_NAME"
-    if [[ ! -f "$unit_file" ]]; then
+    local unit_file=""
+    unit_file="$(systemctl --user show -p FragmentPath --value "$UNIT_NAME" 2>/dev/null || true)"
+    if [[ -z "$unit_file" || ! -f "$unit_file" ]]; then
       return 1
     fi
-    local unit_env=""
-    unit_env="$(UNIT_FILE="$unit_file" python3 - <<'PY'
+    local env_match=""
+    env_match="$(UNIT_FILE="$unit_file" EXPECTED_ENV="$ENV_FILE" python3 - <<'PY'
 import os
+import shlex
 from pathlib import Path
 
 text = Path(os.environ["UNIT_FILE"]).read_text(encoding="utf-8")
-found = ""
+expected = str(Path(os.environ["EXPECTED_ENV"]).expanduser().resolve())
+discovered: set[str] = set()
+
+def unescape_systemd(val: str) -> str:
+    return val.replace("%%", "%")
+
+def parse_tokens(raw_val: str) -> list[str]:
+    try:
+        return shlex.split(raw_val)
+    except ValueError:
+        return raw_val.split()
+
 for raw in text.splitlines():
     stripped = raw.strip()
     if stripped.startswith("EnvironmentFile="):
         val = stripped[len("EnvironmentFile="):].strip().lstrip("-")
-        val = val.replace("%%", "%")
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1]
+        val = unescape_systemd(val).strip()
         if val:
-            found = str(Path(val).expanduser().resolve())
-print(found, end="")
+            discovered.add(str(Path(val).expanduser().resolve()))
+    elif stripped.startswith(("Environment=", "ExecStartPre=", "ExecStart=")):
+        _, val = stripped.split("=", 1)
+        for token in parse_tokens(val.strip()):
+            if token.startswith("SANKALPA_ENV_FILE="):
+                env_val = unescape_systemd(token[len("SANKALPA_ENV_FILE="):]).strip()
+                if env_val:
+                    discovered.add(str(Path(env_val).expanduser().resolve()))
+
+if discovered == {expected}:
+    print("ok", end="")
 PY
 )"
-    if [[ -z "$unit_env" || "$unit_env" != "$ENV_FILE" ]]; then
+    if [[ "$env_match" != "ok" ]]; then
       return 1
     fi
   fi
@@ -413,7 +446,7 @@ start_backend_only() {
   else
     local rc=$?
     if [[ "$rc" -eq 2 ]]; then
-      notify_user critical "SANKALPA" "Port $PORT on $HOST is already in use by another service. Check: ss -tlnp | grep :$PORT or change APP_PORT in backend/.env."
+      notify_user critical "SANKALPA" "Port $PORT on $HOST is already in use by another service. Check: ss -tlnp | grep :$PORT or change APP_PORT in $ENV_FILE."
       exit 1
     fi
   fi

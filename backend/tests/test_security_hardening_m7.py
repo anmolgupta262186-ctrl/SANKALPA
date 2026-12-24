@@ -636,6 +636,29 @@ def test_rate_limit_disabled_allows_repeated_requests_and_skips_recording(tmp_pa
         )
         assert r.status_code == 401
 
+    # /auth/forgot-password with email recovery enabled > 10 attempts never 429 and skips recording
+    class _NoopEmailProvider:
+        def send(self, message: object) -> None:
+            return None
+
+    em_client, _ = _build_prod_app(
+        tmp_path / "email_no_rl",
+        rate_limit_enabled=False,
+        email_recovery_enabled=True,
+        resend_api_key="re_test_valid_key_1234567890",
+        resend_from_email="SANKALPA <noreply@example.com>",
+    )
+    em_client.app.state.email_provider = _NoopEmailProvider()  # type: ignore[attr-defined]
+    for _ in range(12):
+        r = em_client.post(
+            "/api/v1/auth/forgot-password",
+            json={"email": "unknown@example.com"},
+            headers=CSRF,
+        )
+        assert r.status_code == 202
+    reset_ip_limiter: SlidingWindowRateLimiter = em_client.app.state.reset_ip_rate_limiter  # type: ignore[attr-defined]
+    assert reset_ip_limiter._hits == {}  # noqa: SLF001
+
 
 def test_postgresql_16_dialect_ddl_dry_run() -> None:
     pg_dialect = PGDialect()  # type: ignore[no-untyped-call]

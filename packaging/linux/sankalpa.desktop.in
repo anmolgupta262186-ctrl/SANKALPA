@@ -2,7 +2,7 @@
 Type=Application
 Name=SANKALPA
 Comment=Personal Discipline & Performance Intelligence Platform
-Exec="@REPO_ROOT_DESKTOP_ARG@/scripts/sankalpa-desktop.sh"
+Exec=/usr/bin/env "SANKALPA_ENV_FILE=@ENV_FILE_DESKTOP_ARG@" "SANKALPA_HOST=@APP_HOST@" "SANKALPA_PORT=@APP_PORT@" "@REPO_ROOT_DESKTOP_ARG@/scripts/sankalpa-desktop.sh"
 Icon=sankalpa
 Categories=Utility;Office;
 Terminal=false
@@ -12,4 +12,4 @@ Actions=StopBackend;
 
 [Desktop Action StopBackend]
 Name=Stop SANKALPA Backend
-Exec="@REPO_ROOT_DESKTOP_ARG@/scripts/sankalpa-desktop.sh" --stop
+Exec=/usr/bin/env "SANKALPA_ENV_FILE=@ENV_FILE_DESKTOP_ARG@" "SANKALPA_HOST=@APP_HOST@" "SANKALPA_PORT=@APP_PORT@" "@REPO_ROOT_DESKTOP_ARG@/scripts/sankalpa-desktop.sh" --stop
