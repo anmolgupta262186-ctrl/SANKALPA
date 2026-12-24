@@ -4,7 +4,7 @@
 > **Version:** 2.0.0 (**ARD Approved `ARD-01`–`ARD-15`, 2026-12-21**)  
 > **Supersedes:** M0 fixed 10-module baseline (`v1.0.0` scoring preserved historically)  
 > **Last Updated:** 2026-12-21  
-> **Related Docs:** [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md)
+> **Related Docs:** [PRODUCT_ARCHITECTURE_REVISION.md](PRODUCT_ARCHITECTURE_REVISION.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE.md](DATABASE.md) · [SCORING.md](SCORING.md) · [UI_UX.md](UI_UX.md)
 
 ---
 
@@ -58,7 +58,7 @@ Research conducted on `2026-12-20` across habit tracking, productivity, screen-t
 
 ## 3. Core Platform Capabilities (`P01`–`P10`)
 
-Each capability maps directly to [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md), [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md), and [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md).
+Each capability maps directly to [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md), and [UI_UX.md](UI_UX.md).
 
 ### P01: Customizable Home Dashboard (`/` — `ARD-06`)
 - **Purpose:** Serve as a calm, user-curated daily landing page summarizing active widgets without clutter.
@@ -112,7 +112,7 @@ Each capability maps directly to [ARCHITECTURE.md](file:///home/anmol-gupta/Proj
 
 ### P06: Configurable Scoring Engine `v2.0.0` (`ARD-05` — 8 Mandatory Conditions, `ARD-09`)
 - **Purpose:** Provide transparent, opt-in, objective scoring while strictly separating tracking, calendar status, per-tracker ratings, and overall performance evaluation.
-- **Requirements:** All 8 `ARD-05` conditions enforced in [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md):
+- **Requirements:** All 8 `ARD-05` conditions enforced in [SCORING.md](SCORING.md):
   1. Activity tracking, calendar status, per-tracker rating, and overall performance scoring remain independent concepts.
   2. Missing data never automatically means failure.
   3. Coverage threshold (`user_settings.scoring_min_coverage_pct`, default `50.00%`) is user-configurable.

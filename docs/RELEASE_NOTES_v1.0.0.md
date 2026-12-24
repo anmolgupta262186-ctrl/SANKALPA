@@ -1,8 +1,10 @@
-# SANKALPA v1.0.0 — Desktop Release Candidate Notes
+# SANKALPA v1.0.0 — Release Notes
 
-> **Status:** Release Candidate on branch `milestone/m7-security-polish-v1` (NOT yet merged to `master`, tagged, or pushed).  
+> **Status:** M0–M7 completed and merged into `master` @ `046874cd4ea5a9944645366d0eb89e5ab6eb0f73` (**no `v1.0.0` tag yet; not yet pushed or published**).  
+> **License:** `AGPL-3.0-only` (see [LICENSE](../LICENSE) and [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md))  
 > **Date:** 2026-12-24  
 > **Schema Revision:** `0004_gamification_events` (single head, `20` active domain tables; zero new migrations in M6–M7).
+> **Post-Merge Baseline:** `166` backend pytest passed, `84` frontend Vitest passed. Existing tags: `m0-complete`, `m2-complete`.
 
 ---
 

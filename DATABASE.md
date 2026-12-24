@@ -573,7 +573,7 @@ Notation: `PK` = Primary Key, `FK` = Foreign Key, `UQ` = Unique, `NN` = NOT NULL
 4. **Private User-Created Trackers vs. Gated Private Vault (`ARD-11` / `Q7` vs `ARD-07` / `Q9`):**
    - `trackers.visibility = 'private'` stores typed records, notes, ratings, and separate calendar marks inside standard SQLite tables using **session authentication, `hide_private_mode`, and strict backend authorization** (default-excluded from lists, Overall Calendar, Dashboard widgets [`422`], `Cmd/Ctrl + K`, Analytics, and Default Exports; `notes`/`values_json`/names scrubbed from logs & errors). It is **NOT encryption and NOT a separate security boundary**.
    - `private_vault_entries` remains completely separate and gated on an independent `gocryptfs` (or equivalent user-space encrypted storage) evaluation (`Q9` — does not block M1 sign-off or M2 planning) before adding `000x_private_vault`.
-5. **Host Storage Posture (`R-06`):** Host Ubuntu root (`/dev/nvme0n1p7`) is currently unencrypted `ext4` (preserved without in-place LUKS conversion). Owner-only POSIX permissions (`0o700` dir / `0o600` DB) provide OS access control only — **not** encryption at rest.
+5. **Host Storage Posture (`R-06`):** Host Ubuntu root is currently unencrypted `ext4` (preserved without in-place LUKS conversion). Owner-only POSIX permissions (`0o700` dir / `0o600` DB) provide OS access control only — **not** encryption at rest.
 
 ---
 

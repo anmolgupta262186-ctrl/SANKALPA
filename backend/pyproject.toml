@@ -2,6 +2,7 @@
 name = "sankalpa-backend"
 version = "1.0.0"
 description = "SANKALPA Personal Discipline & Performance Intelligence System — Backend API"
+license = "AGPL-3.0-only"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.165.0,<0.169.0",

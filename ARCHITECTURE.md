@@ -5,7 +5,7 @@
 > **Status:** **Approved Platform Architecture v2.0 (`ARD-01`–`ARD-15`, 2026-12-21)**  
 > **Research Date:** 2026-12-20  
 > **Last Updated:** 2026-12-24 *(M7 RC on `milestone/m7-security-polish-v1`: global OWASP headers/CSP, production OpenAPI disable, bounded rate limiting, strict `X-Request-ID`, Alembic `NullPool`, PG 16+ DDL compile verified)*  
-> **Related Docs:** [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) · [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md)
+> **Related Docs:** [AGENTS.md](AGENTS.md) · [PRODUCT_ARCHITECTURE_REVISION.md](PRODUCT_ARCHITECTURE_REVISION.md) · [SPEC.md](SPEC.md) · [DATABASE.md](DATABASE.md) · [SCORING.md](SCORING.md)
 
 ---
 
@@ -322,7 +322,7 @@ sequenceDiagram
 
 ## 6. Database & Migration Strategy
 
-Full table-by-table design lives in [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md).
+Full table-by-table design lives in [DATABASE.md](DATABASE.md).
 - **Engine:** SQLite 3 (WAL mode, `foreign_keys = ON`, `busy_timeout = 5000`, `synchronous = NORMAL`) via SQLAlchemy 2.0.
 - **Portability Rules:** Use only `Uuid`, `DateTime(timezone=True)`, `Numeric(p, s)`, `Date`, `Integer`, `Boolean`, `String`, `Text`, and `JSON`. Zero SQLite-only functions (`strftime`, `GLOB`) inside core domain queries.
 - **Migrations:** Alembic with `render_as_batch=True` in `alembic/env.py` for both online and offline modes.
@@ -339,7 +339,7 @@ Full table-by-table design lives in [DATABASE.md](file:///home/anmol-gupta/Proje
 | **Web Session** | Short-lived JWT access token (`15 min`, in-memory) + persistent server-side `auth_sessions` hashed opaque refresh token (`SHA-256` in DB) delivered via `HttpOnly`, `SameSite=Lax` cookie (`14 days`) with single-use rotation, persistent logout revocation, expiration, family-wide reuse detection, immediate access-token revocation (`SEC-M1`), placeholder secret rejection (`SEC-L1`), dummy Argon2id timing protection (`SEC-L2`), atomic conditional rotation (`SEC-L3`), cookie/token log redaction (`SEC-L4`), and frontend Web Locks cross-tab refresh coordination (`8f21e00`) | Same + `Secure` flag over HTTPS + strict CSRF/CORS |
 | **Android Companion Auth** | One-time QR/code pairing issues random 256-bit device token; only SHA-256 hash stored in `sync_devices.token_hash`; revocable anytime | Same + per-device rate limiting & token expiry |
 | **Private Vault (`M07`)** | Separate Argon2id vault passcode verifier + ephemeral AES-256-GCM key cached in memory (`5 min` TTL, zeroed on lock) | Option to move AES-256-GCM encryption client-side (zero-knowledge E2EE) |
-| **Database at Rest** | **M1 `R-06` Amendment:** Host Ubuntu root (`/dev/nvme0n1p7`) is currently unencrypted `ext4` (preserved without in-place LUKS conversion). Owner-only filesystem permissions (`0o700` dir / `0o600` DB) provide OS user-level access control only—**not** encryption at rest. Evaluate `gocryptfs` or equivalent user-space encrypted storage before M2 Private Vault (`OD-02`, no `sqlcipher3` in v1.0). Never store sensitive personal records in plaintext | Managed PostgreSQL encrypted storage + client-side vault E2EE |
+| **Database at Rest** | **M1 `R-06` Amendment:** Host Ubuntu root is currently unencrypted `ext4` (preserved without in-place LUKS conversion). Owner-only filesystem permissions (`0o700` dir / `0o600` DB) provide OS user-level access control only—**not** encryption at rest. Evaluate `gocryptfs` or equivalent user-space encrypted storage before M2 Private Vault (`OD-02`, no `sqlcipher3` in v1.0). Never store sensitive personal records in plaintext | Managed PostgreSQL encrypted storage + client-side vault E2EE |
 | **API Transport** | `127.0.0.1` loopback by default; **Tailscale HTTPS** for Android sync (`OD-03`) | Reverse proxy (Caddy/Nginx) with TLS 1.3 |
 | **Multi-User Isolation** | Every query scoped by `user_id == current_user.id` from day one | Same + optional PostgreSQL Row-Level Security (RLS) |
 

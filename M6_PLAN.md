@@ -4,7 +4,7 @@
 > **Schema Target:** **Zero new database migrations** (`0004_gamification_events` remains single head; `20` active tables of `25` canonical target)  
 > **Architecture Baseline:** Modular monolith, local-first SQLite 3 WAL, strict `127.0.0.1` loopback binding, zero microservices/Redis/Celery/Docker/Electron/Tauri  
 > **Status:** **Implemented & Verified on `milestone/m6-desktop-sovereignty-pwa` — awaiting explicit user approval for integration (NO merge/tag/push yet)**  
-> **Related Docs:** [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) · [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) · [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md)
+> **Related Docs:** [AGENTS.md](AGENTS.md) · [PLANS.md](PLANS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE.md](DATABASE.md) · [UI_UX.md](UI_UX.md) · [PROGRESS.md](PROGRESS.md)
 
 ---
 

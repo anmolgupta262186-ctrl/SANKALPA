@@ -3,7 +3,7 @@
 > **Project:** SANKALPA (संकल्प) — Personal Discipline & Performance Intelligence Platform  
 > **Design Language:** Obsidian Minimal Platform UI/UX v2.0 — **Dark-Only v1.0 (`OD-09`)**, Notion-Like Calm Precision (`ARD-01`–`ARD-15` approved, 2026-12-21)  
 > **Last Updated:** 2026-12-24 *(M7 RC on `milestone/m7-security-polish-v1`: `v1.0.0` badge, `Trackers` mobile tab, skip-to-content link, `G D`/`G C`/`G T`/`G S`/`G A` chords, `MoreDrawer` `Escape`, `Modal` focus restore & scroll cap, `0` ESLint warnings)*  
-> **Related Docs:** [PRODUCT_ARCHITECTURE_REVISION.md](file:///home/anmol-gupta/Projects/SANKALPA/PRODUCT_ARCHITECTURE_REVISION.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md)
+> **Related Docs:** [PRODUCT_ARCHITECTURE_REVISION.md](PRODUCT_ARCHITECTURE_REVISION.md) · [SPEC.md](SPEC.md) · [SCORING.md](SCORING.md) · [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ---
 

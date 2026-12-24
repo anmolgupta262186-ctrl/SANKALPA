@@ -44,8 +44,16 @@ Every release candidate MUST pass all checks below before tagging or merging to 
 - [ ] Real Chrome CDP desktop (`1440×900`) and mobile (`390×844`) smoke checks pass with `0` console/page/CSP errors and `scrollWidth <= innerWidth`.
 - [ ] RSS memory `<= 500 MiB` and key endpoint p95 latency `< 150ms`.
 
+### Open-Source & Legal Readiness
+- [ ] `LICENSE` contains the exact official `AGPL-3.0-only` text.
+- [ ] `backend/pyproject.toml` and `frontend/package.json` declare `"AGPL-3.0-only"`.
+- [ ] `THIRD_PARTY_NOTICES.md`, `SECURITY.md`, and `CONTRIBUTING.md` are present and accurate.
+- [ ] Zero absolute local paths (`/home/<user>/...`) or machine-specific partition names remain in tracked files.
+- [ ] No invented repository URLs or public contact emails remain.
+
 ### Release Approval (Manual Only)
 - [ ] Release notes reviewed (`docs/RELEASE_NOTES_vX.Y.Z.md`).
+- [ ] GitHub noreply email identity confirmed before any public history rewrite (only if explicitly authorized).
 - [ ] Explicit user approval granted before merging to `master`, creating release tag (`v1.0.0`), or pushing to GitHub.
 
 ---

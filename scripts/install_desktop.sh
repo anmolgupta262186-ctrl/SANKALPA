@@ -45,18 +45,38 @@ done
 UV_BIN="${UV_BIN:-$(command -v uv || true)}"
 if [[ -z "$UV_BIN" ]]; then
   echo "Error: 'uv' is required but not found on PATH." >&2
-  echo "Install uv: https://docs.astral.sh/uv/getting-started/installation/" >&2
+  echo "Install uv: curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
+  echo "Or see: https://docs.astral.sh/uv/getting-started/installation/" >&2
   exit 1
 fi
 
 if ! command -v python3 >/dev/null 2>&1; then
   echo "Error: 'python3' is required for template rendering and .env bootstrap." >&2
+  echo "Install on Ubuntu: sudo apt update && sudo apt install -y python3" >&2
+  exit 1
+fi
+if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)'; then
+  echo "Error: Python 3.10+ is required for installer scripts (found: $(python3 --version 2>&1))." >&2
+  echo "Note: The backend itself uses Python 3.12 managed automatically by 'uv'." >&2
+  exit 1
+fi
+
+if ! command -v curl >/dev/null 2>&1; then
+  echo "Error: 'curl' is required for health checks and desktop launcher readiness probes." >&2
+  echo "Install on Ubuntu: sudo apt update && sudo apt install -y curl" >&2
   exit 1
 fi
 
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
   if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
-    echo "Error: node and npm are required to build frontend/dist." >&2
+    echo "Error: 'node' (20+) and 'npm' are required to build frontend/dist." >&2
+    echo "Install Node.js LTS from https://nodejs.org/ or via nvm (https://github.com/nvm-sh/nvm)." >&2
+    exit 1
+  fi
+  NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+  if [[ ! "$NODE_MAJOR" =~ ^[0-9]+$ ]] || (( NODE_MAJOR < 20 )); then
+    echo "Error: Node.js 20 or newer is required to build frontend/dist (found: $(node -v 2>&1))." >&2
+    echo "Upgrade Node.js from https://nodejs.org/ or via nvm." >&2
     exit 1
   fi
 fi
@@ -101,6 +121,43 @@ print(value, end="")
 PY
 }
 
+# Resolve and validate loopback APP_HOST and APP_PORT before first-run .env bootstrap
+# so APP_PUBLIC_BASE_URL matches the actual configured endpoint.
+if [[ -n "${SANKALPA_HOST:-}" ]]; then
+  APP_HOST="$SANKALPA_HOST"
+elif [[ -n "${APP_HOST:-}" ]]; then
+  APP_HOST="$APP_HOST"
+elif [[ -f "$ENV_FILE" ]]; then
+  APP_HOST_VALUE="$(read_env_value "$ENV_FILE" "APP_HOST")"
+  APP_HOST="${APP_HOST_VALUE:-127.0.0.1}"
+else
+  APP_HOST="127.0.0.1"
+fi
+if [[ "$APP_HOST" != "127.0.0.1" && "$APP_HOST" != "localhost" ]]; then
+  echo "Error: Desktop installer requires loopback APP_HOST (127.0.0.1 or localhost), got '$APP_HOST'." >&2
+  exit 1
+fi
+
+if [[ -n "${SANKALPA_PORT:-}" ]]; then
+  APP_PORT="$SANKALPA_PORT"
+elif [[ -n "${APP_PORT:-}" ]]; then
+  APP_PORT="$APP_PORT"
+elif [[ -f "$ENV_FILE" ]]; then
+  APP_PORT_VALUE="$(read_env_value "$ENV_FILE" "APP_PORT")"
+  APP_PORT="${APP_PORT_VALUE:-8000}"
+else
+  APP_PORT="8000"
+fi
+if [[ ! "$APP_PORT" =~ ^[0-9]+$ ]]; then
+  echo "Error: APP_PORT in $ENV_FILE must be an integer between 1 and 65535, got '$APP_PORT'." >&2
+  exit 1
+fi
+APP_PORT=$((10#$APP_PORT))
+if (( APP_PORT < 1 || APP_PORT > 65535 )); then
+  echo "Error: APP_PORT in $ENV_FILE must be an integer between 1 and 65535, got '$APP_PORT'." >&2
+  exit 1
+fi
+
 if [[ ! -f "$ENV_FILE" ]]; then
   if [[ ! -f "$ENV_EXAMPLE" ]]; then
     echo "Error: Missing $ENV_EXAMPLE; cannot bootstrap $ENV_FILE." >&2
@@ -110,12 +167,14 @@ if [[ ! -f "$ENV_FILE" ]]; then
   mkdir -p "$(dirname "$ENV_FILE")"
   (
     umask 077
-    ENV_SRC="$ENV_EXAMPLE" ENV_DST="$ENV_FILE" python3 - <<'PY'
+    ENV_SRC="$ENV_EXAMPLE" ENV_DST="$ENV_FILE" ENV_APP_HOST="$APP_HOST" ENV_APP_PORT="$APP_PORT" python3 - <<'PY'
 import os
 import secrets
 from pathlib import Path
 
 src = Path(os.environ["ENV_SRC"]).read_text(encoding="utf-8")
+app_host = os.environ["ENV_APP_HOST"]
+app_port = os.environ["ENV_APP_PORT"]
 secret = secrets.token_urlsafe(48)
 lines = []
 for line in src.splitlines():
@@ -123,10 +182,14 @@ for line in src.splitlines():
         lines.append(f"JWT_SECRET_KEY={secret}")
     elif line.startswith("APP_ENV="):
         lines.append("APP_ENV=production")
+    elif line.startswith("APP_HOST="):
+        lines.append(f"APP_HOST={app_host}")
+    elif line.startswith("APP_PORT="):
+        lines.append(f"APP_PORT={app_port}")
     elif line.startswith("SERVE_FRONTEND_DIST="):
         lines.append("SERVE_FRONTEND_DIST=true")
     elif line.startswith("APP_PUBLIC_BASE_URL="):
-        lines.append("APP_PUBLIC_BASE_URL=http://127.0.0.1:8000")
+        lines.append(f"APP_PUBLIC_BASE_URL=http://{app_host}:{app_port}")
     else:
         lines.append(line)
 dst = Path(os.environ["ENV_DST"])
@@ -148,38 +211,6 @@ else
   fi
 fi
 
-# Enforce loopback-only APP_HOST and valid APP_PORT consistently (caller env overrides env file).
-if [[ -n "${SANKALPA_HOST:-}" ]]; then
-  APP_HOST="$SANKALPA_HOST"
-elif [[ -n "${APP_HOST:-}" ]]; then
-  APP_HOST="$APP_HOST"
-else
-  APP_HOST_VALUE="$(read_env_value "$ENV_FILE" "APP_HOST")"
-  APP_HOST="${APP_HOST_VALUE:-127.0.0.1}"
-fi
-if [[ "$APP_HOST" != "127.0.0.1" && "$APP_HOST" != "localhost" ]]; then
-  echo "Error: Desktop installer requires loopback APP_HOST (127.0.0.1 or localhost), got '$APP_HOST'." >&2
-  exit 1
-fi
-
-if [[ -n "${SANKALPA_PORT:-}" ]]; then
-  APP_PORT="$SANKALPA_PORT"
-elif [[ -n "${APP_PORT:-}" ]]; then
-  APP_PORT="$APP_PORT"
-else
-  APP_PORT_VALUE="$(read_env_value "$ENV_FILE" "APP_PORT")"
-  APP_PORT="${APP_PORT_VALUE:-8000}"
-fi
-if [[ ! "$APP_PORT" =~ ^[0-9]+$ ]]; then
-  echo "Error: APP_PORT in $ENV_FILE must be an integer between 1 and 65535, got '$APP_PORT'." >&2
-  exit 1
-fi
-APP_PORT=$((10#$APP_PORT))
-if (( APP_PORT < 1 || APP_PORT > 65535 )); then
-  echo "Error: APP_PORT in $ENV_FILE must be an integer between 1 and 65535, got '$APP_PORT'." >&2
-  exit 1
-fi
-
 if [[ "$SKIP_DEPS" -eq 0 ]]; then
   if [[ -f "$BACKEND_DIR/pyproject.toml" ]]; then
     echo "Syncing backend Python dependencies..."
@@ -192,9 +223,38 @@ if [[ "$SKIP_DEPS" -eq 0 ]]; then
     echo "Error: Missing $BACKEND_DIR/pyproject.toml; cannot sync backend dependencies." >&2
     exit 1
   fi
-  if [[ "$SKIP_BUILD" -eq 0 && ! -d "$FRONTEND_DIR/node_modules" ]]; then
-    echo "Installing frontend dependencies..."
-    (cd "$FRONTEND_DIR" && npm ci)
+  if [[ "$SKIP_BUILD" -eq 0 ]]; then
+    LOCK_STAMP="$FRONTEND_DIR/node_modules/.sankalpa-lockhash"
+    CURRENT_LOCK_HASH="$(FRONTEND_HASH_DIR="$FRONTEND_DIR" python3 - <<'PY'
+import hashlib, os
+from pathlib import Path
+root = Path(os.environ["FRONTEND_HASH_DIR"])
+h = hashlib.sha256()
+for name in ("package.json", "package-lock.json"):
+    p = root / name
+    if p.is_file():
+        h.update(name.encode("utf-8"))
+        h.update(b"\0")
+        h.update(p.read_bytes())
+        h.update(b"\0")
+print(h.hexdigest(), end="")
+PY
+)"
+    RECORDED_LOCK_HASH=""
+    if [[ -f "$LOCK_STAMP" ]]; then
+      RECORDED_LOCK_HASH="$(cat "$LOCK_STAMP" 2>/dev/null || true)"
+    fi
+    if [[ ! -d "$FRONTEND_DIR/node_modules" || "$RECORDED_LOCK_HASH" != "$CURRENT_LOCK_HASH" ]]; then
+      echo "Installing frontend dependencies (lockfile-aware)..."
+      if [[ -f "$FRONTEND_DIR/package-lock.json" ]]; then
+        (cd "$FRONTEND_DIR" && npm ci)
+      else
+        echo "Warning: frontend/package-lock.json not found; falling back to npm install." >&2
+        (cd "$FRONTEND_DIR" && npm install)
+      fi
+      mkdir -p "$FRONTEND_DIR/node_modules"
+      printf '%s' "$CURRENT_LOCK_HASH" > "$LOCK_STAMP"
+    fi
   fi
 fi
 
@@ -288,7 +348,7 @@ render_template "$PACKAGING_DIR/sankalpa.desktop.in" "$APPS_DIR/sankalpa.desktop
 chmod 644 "$SYSTEMD_USER_DIR/sankalpa.service" "$SYSTEMD_USER_DIR/sankalpa-backup.service" "$SYSTEMD_USER_DIR/sankalpa-backup.timer" "$APPS_DIR/sankalpa.desktop"
 cp "$FRONTEND_DIR/public/favicon.svg" "$ICON_DIR/sankalpa.svg"
 chmod 644 "$ICON_DIR/sankalpa.svg"
-chmod +x "$ROOT_DIR/scripts/sankalpa-desktop.sh"
+chmod +x "$ROOT_DIR/scripts/"*.sh
 
 if [[ "$SKIP_SYSTEMD" -eq 0 ]] && command -v systemctl >/dev/null 2>&1; then
   systemctl --user daemon-reload

@@ -5,7 +5,7 @@
 > **Baseline:** M0 Approved (`master` @ `af0b0e825ce7cf4af3ffb70a5acf8bc62cc6ec4b`, tag `m0-complete`)  
 > **Status:** Implemented & Verified on `milestone/m1-foundation` — Ready for User Review  
 > **Prepared:** 2026-12-21  
-> **Canonical References:** [AGENTS.md](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md) · [SPEC.md](file:///home/anmol-gupta/Projects/SANKALPA/SPEC.md) · [ARCHITECTURE.md](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) · [DATABASE.md](file:///home/anmol-gupta/Projects/SANKALPA/DATABASE.md) · [SCORING.md](file:///home/anmol-gupta/Projects/SANKALPA/SCORING.md) · [UI_UX.md](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md) · [PLANS.md](file:///home/anmol-gupta/Projects/SANKALPA/PLANS.md) · [PROGRESS.md](file:///home/anmol-gupta/Projects/SANKALPA/PROGRESS.md)
+> **Canonical References:** [AGENTS.md](AGENTS.md) · [SPEC.md](SPEC.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE.md](DATABASE.md) · [SCORING.md](SCORING.md) · [UI_UX.md](UI_UX.md) · [PLANS.md](PLANS.md) · [PROGRESS.md](PROGRESS.md)
 
 ---
 
@@ -19,7 +19,7 @@
 | **Python & `uv`** | System `/usr/bin/python3` is `3.14.4`; `uv 0.13.14` is installed with **`cpython-3.12.16`** already available at `~/.local/bin/python3.12` | Satisfies `OD-01` immediately via `uv` + `.python-version = 3.12` (zero extra toolchain installs needed) |
 | **SQLite in Python 3.12** | SQLite `3.54.1`, `sqlite3.Connection.backup` confirmed `True` | Full WAL, foreign keys, partial unique index, and safe online backup support built in |
 | **Node / npm** | Node `v24.22.3` (nvm), npm `11.19.1`, `git 2.53.0` | Exceeds Vite 8, Vitest 5 (`>=22.12`), and Tailwind v4 minimum requirements |
-| **Host Disk Encryption** | `lsblk -f -e7` shows root `/dev/nvme0n1p7` is unencrypted **`ext4`** (no `crypto_LUKS` layer detected) | **Amendment A (`R-06`):** Preserve current Ubuntu installation (no in-place LUKS conversion). Apply owner-only `0o700`/`0o600` permissions (OS access control only, NOT encryption at rest). Evaluate `gocryptfs`/equivalent before M2 Private Vault; Private Vault stays out of M1 |
+| **Host Disk Encryption** | `lsblk -f -e7` shows the host root partition is unencrypted **`ext4`** (no `crypto_LUKS` layer detected) | **Amendment A (`R-06`):** Preserve current Ubuntu installation (no in-place LUKS conversion). Apply owner-only `0o700`/`0o600` permissions (OS access control only, NOT encryption at rest). Evaluate `gocryptfs`/equivalent before M2 Private Vault; Private Vault stays out of M1 |
 
 ### 0.2 Strict M1 Scope Guardrails
 - **In Scope for M1:** Backend modular-monolith foundation (FastAPI, SQLAlchemy 2.0, Alembic, SQLite WAL + FK pragmas + `0o700`/`0o600` permissions, 5 core tables incl. `auth_sessions` + `v1.0.0` seed, setup wizard, Argon2id + JWT access + persistent hashed opaque refresh cookie with rotation, logout revocation, expiry, and reuse detection, `/api/v1/health`, `/api/v1/setup*`, `/api/v1/auth/*`, `/api/v1/settings`, error envelope, `pytest` + `ruff` + `mypy`), Frontend Obsidian dark app shell (React 19, TypeScript strict, Vite, Tailwind CSS v4 `@theme`, all 11 routes registered, reusable UI primitives + Recharts `ChartCard` + `ScoreRing`, `Cmd/Ctrl+K` navigation shell, responsive desktop/tablet/mobile navigation, Setup Wizard & Login, Dashboard `/` placeholder with **clearly labelled synthetic sample data**, live `/settings` foundation, loading/empty/error states, `Vitest` + ESLint + Prettier + `tsc`), local dev runner (`scripts/dev.sh`), and documentation sync.
@@ -29,7 +29,7 @@
 
 ## 1. Exact Proposed Repository Structure
 
-Strictly aligned with [AGENTS.md §3](file:///home/anmol-gupta/Projects/SANKALPA/AGENTS.md), creating **only** the directories and files needed for M1 (no empty placeholder directories for M2–M8 modules or `android/`):
+Strictly aligned with [AGENTS.md §3](AGENTS.md), creating **only** the directories and files needed for M1 (no empty placeholder directories for M2–M8 modules or `android/`):
 
 ```text
 SANKALPA/
@@ -326,7 +326,7 @@ Defined as a strict Pydantic v2 model `ScoringTargets` in `backend/app/modules/s
 ## 5. M1 API Endpoint List (`/api/v1`)
 
 ### 5.1 Standardized Error Envelope
-All `4xx`/`5xx` responses (including FastAPI/Pydantic `422` validation errors and unhandled `500`s) return the exact envelope from [ARCHITECTURE.md §5.1](file:///home/anmol-gupta/Projects/SANKALPA/ARCHITECTURE.md) plus `X-Request-ID` response header:
+All `4xx`/`5xx` responses (including FastAPI/Pydantic `422` validation errors and unhandled `500`s) return the exact envelope from [ARCHITECTURE.md §5.1](ARCHITECTURE.md) plus `X-Request-ID` response header:
 ```json
 {
   "error": {
@@ -380,7 +380,7 @@ Unhandled exceptions log the stack trace server-side with `request_id` and retur
 ## 7. Frontend Route, Design System & Component Plan
 
 ### 7.1 Obsidian Dark Design System (`frontend/src/styles/theme.css`)
-- Implements the exact Tailwind CSS v4 `@import "tailwindcss";` + `@theme` block from [UI_UX.md §4](file:///home/anmol-gupta/Projects/SANKALPA/UI_UX.md):
+- Implements the exact Tailwind CSS v4 `@import "tailwindcss";` + `@theme` block from [UI_UX.md §4](UI_UX.md):
   - Surfaces: `#0b0d10` canvas, `#12161c` surface, `#181e27` elevated, `#1f2733` hover.
   - Borders: `#1f2631` subtle, `#252d3a` default, `#364152` strong (flat `1px` hairlines; subtle elevation shadow on floating modals only).
   - Text: `#f3f5f8` primary, `#9aa6b8` secondary, `#6e7b8f` muted (WCAG 2.1 AA contrast `>= 4.5:1`).
@@ -484,7 +484,7 @@ Unhandled exceptions log the stack trace server-side with `request_id` and retur
 
 | ID | Risk | Likelihood | Impact | Mitigation in M1 | Fallback Option |
 | :--- | :--- | :---: | :---: | :--- | :--- |
-| **M1-R1** | **Host Ubuntu root partition (`/dev/nvme0n1p7`) is unencrypted `ext4` (no LUKS)** — observed via `lsblk`, directly affecting `OD-02` / `R-06` | Observed (100%) | High | **Amendment A:** Preserve current Ubuntu installation (no in-place LUKS conversion). Apply owner-only permissions (`chmod 700` on `backend/data/`, `chmod 600` on SQLite files) — clearly distinguished from encryption at rest. Keep Private Vault out of M1; never store sensitive personal records in plaintext | Evaluate **`gocryptfs`** or equivalent user-space encrypted storage before implementing Private Vault in M2 |
+| **M1-R1** | **Host Ubuntu root partition is unencrypted `ext4` (no LUKS)** — observed via `lsblk`, directly affecting `OD-02` / `R-06` | Observed (100%) | High | **Amendment A:** Preserve current Ubuntu installation (no in-place LUKS conversion). Apply owner-only permissions (`chmod 700` on `backend/data/`, `chmod 600` on SQLite files) — clearly distinguished from encryption at rest. Keep Private Vault out of M1; never store sensitive personal records in plaintext | Evaluate **`gocryptfs`** or equivalent user-space encrypted storage before implementing Private Vault in M2 |
 | **M1-R2** | **Recharts 3 + React 19 `react-is` blank chart or peer warning** (`R-10`) | Medium | Low | Pin `react-is@^19.3.1` + `"overrides": { "react-is": "^19.3.1" }` in `package.json` and enforce explicit height on `ChartCard` container | Pin `recharts@^2.15.4` with the same `react-is` override |
 | **M1-R3** | **Vite 8 Rolldown + `@tailwindcss/vite` LightningCSS build edge case** | Low | Medium | Pin `tailwindcss@^4.3.5` + `@tailwindcss/vite@^4.3.5` (native Vite 8 support since `4.2.2`) and verify `npm run build` in Stage F1 | Downgrade build pair to `vite@^7.3.x` + `vitest@^4.x` (zero app code changes) |
 | **M1-R4** | **TypeScript 7 Go compiler breaks `typescript-eslint` type-aware linting** | High if unpinned | Medium | Pin `typescript@~6.0.0` (final Node-API JS compiler) alongside `typescript-eslint@^8.76.0` | Keep TS 6 until `typescript-eslint` ships native TS 7 support |
@@ -553,7 +553,7 @@ Per M1 planning rules, **zero** M0 documents were modified while creating `M1_PL
    - **Proposed Update (once M1 is authorized):** Mark M0 as **Completed (`af0b0e8`, tag `m0-complete`)** and set Active Milestone to **M1 — In Progress** in `PROGRESS.md`, `PLANS.md`, and `AGENTS.md`.
 2. **Host Disk Encryption Discrepancy (`OD-02` / Risk `R-06`):**
    - `OD-02` and `PLANS.md` Risk `R-06` assume Ubuntu LUKS full-disk encryption protects non-vault SQLite tables and direct verifying LUKS during M1.
-   - Live inspection (`lsblk -f -e7`) shows root `/dev/nvme0n1p7` is unencrypted `ext4`.
+   - Live inspection (`lsblk -f -e7`) shows the host root partition is unencrypted `ext4`.
    - **Proposed Update:** Do **not** alter `OD-02`; record the observed LUKS status under `PROGRESS.md` and `PLANS.md` `R-06` mitigation notes once M1 starts, and apply `chmod 700/600` + optional `gocryptfs` guidance for `backend/data/`.
 3. **Minor Clarification — `vite-plugin-pwa` Milestone Timing (`AGENTS.md §4.2` vs `PLANS.md`):**
    - `AGENTS.md §4.2` lists `vite-plugin-pwa` in the general frontend stack, whereas `PLANS.md` explicitly assigns PWA manifest, service worker, and IndexedDB outbox to **M7**.

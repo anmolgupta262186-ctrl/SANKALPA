@@ -36,10 +36,21 @@ fi
 
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 SYSTEMD_USER_DIR="$CONFIG_HOME/systemd/user"
 APPS_DIR="$DATA_HOME/applications"
 ICON_PATH="$DATA_HOME/icons/hicolor/scalable/apps/sankalpa.svg"
 DATA_ROOT="${SANKALPA_DATA_ROOT:-$ROOT_DIR/backend}"
+STATE_DIR="$STATE_HOME/sankalpa"
+
+EXPLICIT_ENV_FILE=""
+if [[ -n "${SANKALPA_ENV_FILE+x}" && -n "${SANKALPA_ENV_FILE//[[:space:]]/}" ]]; then
+  if command -v python3 >/dev/null 2>&1; then
+    EXPLICIT_ENV_FILE="$(RAW_PATH="$SANKALPA_ENV_FILE" python3 -c 'import os; from pathlib import Path; print(Path(os.environ["RAW_PATH"].strip()).expanduser().resolve())')"
+  else
+    EXPLICIT_ENV_FILE="$SANKALPA_ENV_FILE"
+  fi
+fi
 
 if [[ "$SKIP_SYSTEMD" -eq 0 ]] && command -v systemctl >/dev/null 2>&1; then
   systemctl --user disable --now sankalpa-backup.timer 2>/dev/null || true
@@ -71,12 +82,24 @@ fi
 echo "SANKALPA desktop units, launcher, and icon removed."
 
 if [[ "$PURGE_DATA" -eq 1 && "$CONFIRM_PURGE" -eq 1 ]]; then
-  rm -rf "$DATA_ROOT/data" "$DATA_ROOT/.env" "$DATA_HOME/sankalpa"
-  echo "Purged user data under $DATA_ROOT and $DATA_HOME/sankalpa as explicitly confirmed."
+  rm -rf "$DATA_ROOT/data" "$DATA_ROOT/.env" "$DATA_HOME/sankalpa" "$STATE_DIR"
+  echo "Purged user data under $DATA_ROOT, $DATA_HOME/sankalpa, and $STATE_DIR as explicitly confirmed."
+  if [[ -n "$EXPLICIT_ENV_FILE" && "$EXPLICIT_ENV_FILE" != "$DATA_ROOT/.env" ]]; then
+    if [[ -f "$EXPLICIT_ENV_FILE" ]]; then
+      rm -f "$EXPLICIT_ENV_FILE"
+      echo "Purged explicit SANKALPA_ENV_FILE: $EXPLICIT_ENV_FILE"
+    else
+      echo "Note: Explicit SANKALPA_ENV_FILE was not found (nothing to remove): $EXPLICIT_ENV_FILE"
+    fi
+  fi
 else
   echo "Preserved user data (NOT deleted):"
   echo "  - $DATA_ROOT/data/sankalpa.db"
   echo "  - $DATA_ROOT/data/backups/"
   echo "  - $DATA_ROOT/.env"
+  if [[ -n "$EXPLICIT_ENV_FILE" && "$EXPLICIT_ENV_FILE" != "$DATA_ROOT/.env" ]]; then
+    echo "  - $EXPLICIT_ENV_FILE (explicit SANKALPA_ENV_FILE)"
+  fi
   echo "  - $DATA_HOME/sankalpa/chrome-profile"
+  echo "  - $STATE_DIR/"
 fi
