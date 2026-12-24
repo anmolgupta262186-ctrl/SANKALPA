@@ -10,10 +10,11 @@ from app.core.email import build_email_provider
 from app.core.errors import RequestIDMiddleware, register_exception_handlers
 from app.core.health import router as health_router
 from app.core.logging import configure_logging
+from app.core.rate_limit import SlidingWindowRateLimiter
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.core.static_spa import mount_frontend_spa
 from app.modules.analytics.router import router as analytics_router
 from app.modules.auth.router import router as auth_router
-from app.modules.auth.service import SlidingWindowRateLimiter
 from app.modules.backups.router import router as backups_router
 from app.modules.calendar.router import router as calendar_router
 from app.modules.dashboard.router import router as dashboard_router
@@ -47,6 +48,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=cfg.app_version,
         description="Personal Discipline & Performance Intelligence System — Backend API",
         lifespan=lifespan,
+        docs_url="/docs" if cfg.effective_openapi_docs_enabled else None,
+        redoc_url="/redoc" if cfg.effective_openapi_docs_enabled else None,
+        openapi_url="/openapi.json" if cfg.effective_openapi_docs_enabled else None,
     )
 
     app.state.settings = cfg
@@ -57,6 +61,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         max_requests=10,
         window_seconds=900,
     )
+    app.state.login_failed_account_limiter = SlidingWindowRateLimiter(
+        max_requests=10,
+        window_seconds=900,
+    )
+    app.state.login_ip_rate_limiter = SlidingWindowRateLimiter(
+        max_requests=60,
+        window_seconds=900,
+    )
+    app.state.setup_ip_rate_limiter = SlidingWindowRateLimiter(
+        max_requests=10,
+        window_seconds=900,
+    )
+    app.state.reset_confirm_ip_rate_limiter = SlidingWindowRateLimiter(
+        max_requests=10,
+        window_seconds=900,
+    )
+    app.state.change_password_user_limiter = SlidingWindowRateLimiter(
+        max_requests=10,
+        window_seconds=900,
+    )
+    app.state.delete_account_user_limiter = SlidingWindowRateLimiter(
+        max_requests=5,
+        window_seconds=900,
+    )
 
     app.add_middleware(
         CORSMiddleware,
@@ -64,9 +92,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_credentials=True,
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Requested-With", "X-Request-ID"],
-        expose_headers=["X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
     )
     app.add_middleware(RequestIDMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware, settings=cfg)
 
     register_exception_handlers(app)
     app.include_router(health_router, prefix="/api/v1")

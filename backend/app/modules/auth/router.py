@@ -68,6 +68,24 @@ def _client_meta(request: Request) -> tuple[str | None, str | None]:
     return user_agent, ip_address
 
 
+def _enforce_rate_limit(
+    limiter: service.SlidingWindowRateLimiter | None,
+    key: str,
+    settings: Settings,
+    message: str,
+) -> None:
+    if not settings.rate_limit_enabled or limiter is None:
+        return
+    allowed, retry_after = limiter.check_and_record(key)
+    if not allowed:
+        raise AppError(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            code="RATE_LIMITED",
+            message=message,
+            headers={"Retry-After": str(max(1, retry_after))},
+        )
+
+
 @router.get("/setup/status", response_model=SetupStatusResponse)
 def setup_status(db: Annotated[Session, Depends(get_db)]) -> SetupStatusResponse:
     """Report whether the local installation has completed first-run setup."""
@@ -84,6 +102,15 @@ def setup(
 ) -> AuthTokenResponse:
     """One-time onboarding creating primary user, settings, and initial session."""
     user_agent, ip_address = _client_meta(request)
+    setup_limiter: service.SlidingWindowRateLimiter | None = getattr(
+        request.app.state, "setup_ip_rate_limiter", None
+    )
+    _enforce_rate_limit(
+        setup_limiter,
+        ip_address or "unknown",
+        settings,
+        "Too many setup attempts. Please try again later.",
+    )
     token_response, raw_refresh = service.run_setup(
         db,
         payload,
@@ -105,13 +132,43 @@ def login(
 ) -> AuthTokenResponse:
     """Authenticate credentials and issue access JWT + HttpOnly opaque refresh cookie."""
     user_agent, ip_address = _client_meta(request)
-    token_response, raw_refresh = service.login(
-        db,
-        payload,
-        settings,
-        user_agent=user_agent,
-        ip_address=ip_address,
+    ip_key = ip_address or "unknown"
+    account_key = f"{ip_key}:{payload.email.strip().lower()}"
+    ip_limiter: service.SlidingWindowRateLimiter | None = getattr(
+        request.app.state, "login_ip_rate_limiter", None
     )
+    failed_limiter: service.SlidingWindowRateLimiter | None = getattr(
+        request.app.state, "login_failed_account_limiter", None
+    )
+    _enforce_rate_limit(
+        ip_limiter,
+        ip_key,
+        settings,
+        "Too many sign-in attempts. Please try again later.",
+    )
+    if settings.rate_limit_enabled and failed_limiter is not None:
+        blocked, retry_after = failed_limiter.is_blocked(account_key)
+        if blocked:
+            raise AppError(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                code="RATE_LIMITED",
+                message="Too many failed sign-in attempts. Please try again later.",
+                headers={"Retry-After": str(max(1, retry_after))},
+            )
+    try:
+        token_response, raw_refresh = service.login(
+            db,
+            payload,
+            settings,
+            user_agent=user_agent,
+            ip_address=ip_address,
+        )
+    except AppError as exc:
+        if exc.code == "INVALID_CREDENTIALS" and failed_limiter is not None:
+            failed_limiter.record(account_key)
+        raise
+    if failed_limiter is not None:
+        failed_limiter.clear(account_key)
     _set_refresh_cookie(response, raw_refresh, settings)
     return token_response
 
@@ -209,12 +266,23 @@ def forgot_password(
 @router.post("/auth/reset-password", response_model=ResetPasswordResponse)
 def reset_password(
     payload: ResetPasswordRequest,
+    request: Request,
     response: Response,
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> ResetPasswordResponse:
     """Consume a single-use reset token, update password, and revoke all active sessions."""
     response.headers["Referrer-Policy"] = "no-referrer"
+    _user_agent, ip_address = _client_meta(request)
+    confirm_limiter: service.SlidingWindowRateLimiter | None = getattr(
+        request.app.state, "reset_confirm_ip_rate_limiter", None
+    )
+    _enforce_rate_limit(
+        confirm_limiter,
+        ip_address or "unknown",
+        settings,
+        "Too many password reset attempts. Please try again later.",
+    )
     result = service.confirm_password_reset(db, payload)
     _clear_refresh_cookie(response, settings)
     return result
@@ -235,6 +303,15 @@ def change_password(
 ) -> ChangePasswordResponse:
     """Update password, revoke other sessions & reset tokens, and rotate current session."""
     user_agent, ip_address = _client_meta(request)
+    pw_limiter: service.SlidingWindowRateLimiter | None = getattr(
+        request.app.state, "change_password_user_limiter", None
+    )
+    _enforce_rate_limit(
+        pw_limiter,
+        str(auth.user.id),
+        settings,
+        "Too many password change attempts. Please try again later.",
+    )
     result, new_raw_refresh = service.change_password(
         db,
         auth.user,
@@ -313,12 +390,22 @@ def revoke_session(
 )
 def delete_account(
     payload: DeleteAccountRequest,
+    request: Request,
     response: Response,
     auth: Annotated[AuthenticatedSession, Depends(get_current_auth)],
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> Response:
     """Permanently delete the authenticated user account and all owned data."""
+    del_limiter: service.SlidingWindowRateLimiter | None = getattr(
+        request.app.state, "delete_account_user_limiter", None
+    )
+    _enforce_rate_limit(
+        del_limiter,
+        str(auth.user.id),
+        settings,
+        "Too many account deletion attempts. Please try again later.",
+    )
     service.delete_account(db, auth.user, payload, settings)
     _clear_refresh_cookie(response, settings)
     response.status_code = status.HTTP_204_NO_CONTENT

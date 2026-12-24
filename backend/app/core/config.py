@@ -49,10 +49,12 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "SANKALPA"
-    app_version: str = "0.1.0-m1"
+    app_version: str = "1.0.0"
     app_env: Literal["development", "test", "production"] = "development"
     app_host: str = "127.0.0.1"
     app_port: int = Field(default=8000, ge=1, le=65535)
+    openapi_docs_enabled: bool | None = None
+    rate_limit_enabled: bool = True
 
     database_url: str = "sqlite:///./data/sankalpa.db"
 
@@ -142,6 +144,13 @@ class Settings(BaseSettings):
                 "RESEND_FROM_EMAIL must be a valid sender address when EMAIL_RECOVERY_ENABLED=true"
             )
         return self
+
+    @property
+    def effective_openapi_docs_enabled(self) -> bool:
+        """Disable OpenAPI/Swagger UI automatically in production unless explicitly enabled."""
+        if self.openapi_docs_enabled is not None:
+            return self.openapi_docs_enabled
+        return self.app_env != "production"
 
 
 @lru_cache(maxsize=1)
